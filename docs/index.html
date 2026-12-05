@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Life Hub</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <style>
 /* VOICE: ruhig, persönlich, Apple-schlicht. Öffnen, das Wichtigste sehen, fertig.
    IDEA: ein dunkles Armaturenbrett fürs Leben, jede Kachel ein Instrument.
@@ -140,6 +140,9 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .check .t{flex:1} .check .x{font-size:13px;color:var(--mute);white-space:nowrap}
 .plan .row select{max-width:62%}
 .empty{color:var(--mute);font-size:14px;padding:8px 0}
+.mlogo{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0 0 14px;font-weight:700;font-size:16px;cursor:pointer;color:var(--ink)}
+.mlogo b{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,var(--r),var(--or) 55%,var(--bl));box-shadow:0 0 14px rgba(255,138,31,.5)}
+@media(min-width:900px){.mlogo{display:none}}
 .loading{display:grid;place-items:center;height:60vh;color:var(--mute)}
 </style>
 </head>
@@ -449,7 +452,7 @@ const amt = b => `<span class="a ${b < 0 ? 'neg' : 'pos'}">${b < 0 ? '−' : '+'
 const dateBox = d => `<div class="date">${WD[d.getDay()]}<b>${d.getDate()}</b></div>`;
 const occRow = o => `<div class="row" data-act="edit" data-t="${o.t}" data-id="${esc(o.id)}">${dateBox(o.d)}<span class="t">${esc(o.name)}</span>${amt(o.betrag)}</div>`;
 const chips = () => GROUP(state.page) ? `<div class="chips">${GROUP(state.page).map(p => `<button data-act="nav" data-p="${p}" class="${state.page === p ? 'on' : ''}">${TITLE[p]}</button>`).join('')}</div>` : '';
-const head = (title, sub, right = '') => `${chips()}<header class="hd"><div>${sub ? `<p class="mute">${sub}</p>` : ''}<h1>${title}</h1></div>${right}</header>`;
+const head = (title, sub, right = '') => `<button class="mlogo" data-act="home" aria-label="Neu laden und zu Heute"><b></b>Life Hub</button>${chips()}<header class="hd"><div>${sub ? `<p class="mute">${sub}</p>` : ''}<h1>${title}</h1></div>${right}</header>`;
 const addBtn = (t, label) => `<button class="btn pri" data-act="add" data-t="${t}">${ico('plus')}${label}</button>`;
 
 /* Alltag-Helfer */
@@ -730,7 +733,7 @@ const RENDER = {heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sa
 
 function navHTML() {
   const grpL = {todos:'Alltag', finanzen:'Geld', dokumente:'Mehr'};
-  $('#side').innerHTML = `<div class="logo"><b></b>Life Hub</div>` + PAGES.map(([p, l]) => `${grpL[p] ? `<div class="grp">${grpL[p]}</div>` : ''}<button data-act="nav" data-p="${p}" class="${state.page === p ? 'on' : ''}">${ico(p)}${l}</button>`).join('');
+  $('#side').innerHTML = `<div class="logo" data-act="home" role="button" tabindex="0" title="Neu laden und zu Heute" style="cursor:pointer"><b></b>Life Hub</div>` + PAGES.map(([p, l]) => `${grpL[p] ? `<div class="grp">${grpL[p]}</div>` : ''}<button data-act="nav" data-p="${p}" class="${state.page === p ? 'on' : ''}">${ico(p)}${l}</button>`).join('');
   const bar = [['heute','Heute','heute',['heute']],['todos','Alltag','alltag',ALLTAG],['finanzen','Geld','finanzen',GELD],['einstellungen','Mehr','mehr',['dokumente','backup','einstellungen']]];
   $('#bar').innerHTML = bar.map(([p, l, i, grp]) => `<button data-act="nav" data-p="${p}" class="${grp.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
 }
@@ -850,7 +853,8 @@ let tt; function toast(msg) { const el = $('#toast'); el.textContent = msg; el.c
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) { if (e.target.id === 'ov') closeForm(); return; }
   const a = el.dataset.act;
-  if (a === 'nav') go(el.dataset.p);
+  if (a === 'home') { history.replaceState(null, '', location.pathname + '#heute'); location.reload(); }
+  else if (a === 'nav') go(el.dataset.p);
   else if (a === 'add') openForm(el.dataset.t);
   else if (a === 'edit') openForm(el.dataset.t, el.dataset.id);
   else if (a === 'close') closeForm();
