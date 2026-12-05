@@ -1,0 +1,6 @@
+# Nie hochladen: Geheimnisse und Daten
+*.env
+*.csv
+*.xlsx
+backup*/
+geheim*
