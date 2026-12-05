@@ -195,6 +195,7 @@ const IC = {
   finanzen:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>',
   abos:'<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
   schulden:'<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+  fixkosten:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/>',
   steuer:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/>',
   essen:'<path d="M5 2v8a3 3 0 0 0 6 0V2M8 2v20M17 2c-2 2-3 5-3 8h3v12"/>',
   dokumente:'<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -212,10 +213,10 @@ const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[k
 
 const PAGES = [
   ['heute','Heute'],['todos','To-Dos'],['termine','Termine'],['essen','Essen'],['sachen','Meine Sachen'],
-  ['finanzen','Finanzen'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],
+  ['finanzen','Finanzen'],['fixkosten','Fixkosten'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],
   ['dokumente','Dokumente'],['backup','Backup'],['einstellungen','Einstellungen']];
 const ALLTAG = ['todos','termine','essen','sachen'];
-const GELD = ['finanzen','kalender','abos','schulden','steuer'];
+const GELD = ['finanzen','fixkosten','kalender','abos','schulden','steuer'];
 const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : null;
 const TITLE = Object.fromEntries(PAGES);
 
@@ -413,7 +414,8 @@ function schuldInfo(s) {
 const inMonth = (u, y, m) => { const d = parseD(u.datum); return d && d.getFullYear() === y && d.getMonth() === m; };
 function fin(y, m) {
   const occ = occMonth(y, m), t = today0();
-  const um = DB.umsaetze.filter(u => inMonth(u, y, m) && u.kategorie !== 'Posten');
+  const um = DB.umsaetze.filter(u => { if (!inMonth(u, y, m) || u.kategorie === 'Posten') return false;
+    const pm = +u.betrag < 0 && postenMatch(u.text, u.betrag); return !(pm && occ.some(o => o.id === pm.id)); });
   const ein = occ.filter(o => o.betrag > 0).reduce((a, o) => a + o.betrag, 0) + um.filter(u => +u.betrag > 0).reduce((a, u) => a + +u.betrag, 0);
   const fix = occ.filter(o => o.betrag < 0 && o.t === 'posten').reduce((a, o) => a - o.betrag, 0);
   const raten = occ.filter(o => o.t === 'schulden').reduce((a, o) => a - o.betrag, 0);
@@ -623,6 +625,29 @@ function pAbos() {
   <h2>Versicherungen</h2><div class="grid">${grp('Versicherung').map(card).join('') || '<p class="empty">Keine.</p>'}</div>`;
 }
 
+function pFixkosten() {
+  const proMonat = p => +p.betrag / (STEP[p.rhythmus] || 1);
+  const L = DB.posten.filter(p => p.kategorie !== 'Einnahme' && (!parseD(p.ende) || parseD(p.ende) >= today0()))
+    .map(p => ({name:p.name, art:p.kategorie || 'Fixkosten', tag:p.tag, mon:proMonat(p), t:'posten', id:p.id, rh:p.rhythmus || 'monatlich'}));
+  DB.schulden.map(schuldInfo).filter(x => x.rest > 0).forEach(x => L.push({name:x.s.glaeubiger, art:'Schulden-Rate', tag:x.s.tag, mon:+x.s.rate, t:'schulden', id:x.s.id, rh:'monatlich'}));
+  L.sort((a, b) => b.mon - a.mon);
+  const sum = L.reduce((a, x) => a + x.mon, 0), max = L.length ? L[0].mon : 1;
+  const ein = DB.posten.filter(p => p.kategorie === 'Einnahme').reduce((a, p) => a + proMonat(p), 0);
+  const arten = ['Fixkosten', 'Abo', 'Versicherung', 'Schulden-Rate'].map(k => [k, L.filter(x => x.art === k).reduce((a, x) => a + x.mon, 0)]).filter(x => x[1] > 0);
+  const nameArt = {Fixkosten:'Fixkosten', Abo:'Abos', Versicherung:'Versicherungen', 'Schulden-Rate':'Schulden-Raten'};
+  return `${head('Fixkosten', 'Was jeden Monat fest weggeht', addBtn('posten', 'Neu'))}
+  <div class="grid">
+    <section class="tile"><p class="lbl">Jeden Monat fest weg</p><p class="num neg">${money(sum)}</p><p class="small mute">${money(sum * 12)} im Jahr · ${L.length} Posten</p>
+      ${ein ? `<p class="small" style="margin-top:8px">Nach Fixkosten bleiben <b class="${ein - sum >= 0 ? 'pos' : 'neg'}">${money(ein - sum)}</b> von ${money(ein)} Einnahmen</p>` : ''}</section>
+    <section class="tile"><p class="lbl">Aufgeteilt</p>
+      ${arten.map(([k, v]) => `<div class="row"><span class="t">${nameArt[k]}</span><span class="a neg">${money(v)}</span></div>`).join('') || '<p class="empty">Noch nichts eingetragen.</p>'}</section>
+  </div>
+  <h2>Alle festen Kosten · größte zuerst</h2>
+  <div class="tile">${L.map(x => `<div data-act="edit" data-t="${x.t}" data-id="${esc(x.id)}" style="cursor:pointer;padding:8px 0">
+    <div class="row" style="padding:0"><span class="t">${esc(x.name)} <span class="small mute">${esc(nameArt[x.art] || x.art)} · am ${esc(x.tag)}.${x.rh !== 'monatlich' ? ' · ' + esc(x.rh) : ''}</span></span><span class="a neg">${money(x.mon)}</span></div>
+    <div class="prog" style="margin:6px 0 0"><i style="width:${x.mon / max * 100}%"></i></div></div>`).join('') || '<p class="empty">Noch keine festen Kosten. Trag sie unter „Neu“ ein.</p>'}</div>`;
+}
+
 function pSchulden() {
   const L = DB.schulden.map(schuldInfo), rest = L.reduce((a, x) => a + x.rest, 0), rate = L.filter(x => x.rest > 0).reduce((a, x) => a + +x.s.rate, 0);
   const end = L.filter(x => x.rest > 0).map(x => x.end).sort((a, b) => b - a)[0];
@@ -729,7 +754,7 @@ function pBackup() {
   <p class="small mute" style="margin-top:12px">Falls mal etwas schiefgeht: Backup öffnen, dort sind alle Daten. Claude kann sie dann zurückspielen.</p>`;
 }
 
-const RENDER = {heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
+const RENDER = {heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
 
 function navHTML() {
   const grpL = {todos:'Alltag', finanzen:'Geld', dokumente:'Mehr'};
@@ -784,9 +809,14 @@ function guessKat(text, b) {
   if (/amazon|zalando|otto|ebay|mediamarkt|saturn/.test(s)) return 'Shopping';
   return 'Sonstiges';
 }
+function postenMatch(text, b) {
+  const s = String(text || '').toLowerCase(), a = Math.abs(b);
+  const words = n => String(n).toLowerCase().split(/[^a-zäöüß0-9]+/).filter(w => w.length >= 4);
+  return DB.posten.find(p => p.name && p.kategorie !== 'Einnahme' && (s.includes(String(p.name).toLowerCase()) || words(p.name).some(w => s.includes(w))) && Math.abs(a - +p.betrag) <= +p.betrag * .15);
+}
 function matchPosten(text, b) {
   const s = text.toLowerCase(), a = Math.abs(b);
-  return DB.posten.some(p => p.name && s.includes(String(p.name).toLowerCase()) && Math.abs(a - +p.betrag) <= +p.betrag * .15)
+  return !!postenMatch(text, b)
       || DB.schulden.some(x => x.glaeubiger && s.includes(String(x.glaeubiger).toLowerCase()) && Math.abs(a - +x.rate) <= +x.rate * .15);
 }
 function parseCSV(txt) {
