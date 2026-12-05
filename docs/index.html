@@ -97,6 +97,12 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .chips{display:flex;gap:8px;overflow-x:auto;margin:-4px -4px 18px;padding:4px;scrollbar-width:none}
 .chips button{flex:none;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;font-size:14px}
 .chips button.on{background:rgba(255,138,31,.15);border-color:rgba(255,138,31,.5);color:var(--or)}
+/* Geld-Reiter: rot = geht weg, grün = kommt rein, Finanzen = grün-rot */
+.side button[data-p=kalender]:hover,.chips button[data-p=kalender]:hover,.side button[data-p=fixkosten]:hover,.chips button[data-p=fixkosten]:hover,.side button[data-p=abos]:hover,.chips button[data-p=abos]:hover,.side button[data-p=schulden]:hover,.chips button[data-p=schulden]:hover,.side button[data-p=kalender].on,.chips button[data-p=kalender].on,.side button[data-p=fixkosten].on,.chips button[data-p=fixkosten].on,.side button[data-p=abos].on,.chips button[data-p=abos].on,.side button[data-p=schulden].on,.chips button[data-p=schulden].on{background:rgba(255,69,58,.13);border-color:rgba(255,69,58,.5);color:#ff7b73;box-shadow:0 0 18px rgba(255,69,58,.3)}
+.side button[data-p=steuer]:hover,.chips button[data-p=steuer]:hover,.side button[data-p=steuer].on,.chips button[data-p=steuer].on{background:rgba(52,199,89,.13);border-color:rgba(52,199,89,.5);color:#5fe07f;box-shadow:0 0 18px rgba(52,199,89,.3)}
+.side button[data-p=finanzen]:hover,.chips button[data-p=finanzen]:hover,.side button[data-p=finanzen].on,.chips button[data-p=finanzen].on{background:linear-gradient(90deg,rgba(52,199,89,.16),rgba(255,69,58,.16));border-color:rgba(255,138,31,.35);color:var(--ink);box-shadow:-8px 0 18px rgba(52,199,89,.22),8px 0 18px rgba(255,69,58,.22)}
+.side button[data-p=finanzen]:hover .ico,.side button[data-p=finanzen].on .ico,.chips button[data-p=finanzen].on{color:var(--ink)}
+.side button[data-p=finanzen]:hover .ico,.side button[data-p=finanzen].on .ico{color:var(--g)}
 .mnav{display:flex;align-items:center;gap:8px}
 .mnav b{min-width:140px;text-align:center}
 .ib{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;display:grid;place-items:center}
