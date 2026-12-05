@@ -156,6 +156,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 {
 /* ============ Grundlagen ============ */
 const CFG_KEY = 'lifehub-verbindung';
+try { const m = /^#verbinden=(.+)$/.exec(location.hash); if (m) { const c = parseCode(decodeURIComponent(m[1])); if (c) localStorage.setItem(CFG_KEY, JSON.stringify(c)); history.replaceState(null, '', location.pathname); } } catch (e) {}
 const CFG = (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); } catch (e) { return null; } })();
 const IS_GAS = !!(CFG && CFG.url && CFG.key);
 const $ = s => document.querySelector(s);
