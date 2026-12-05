@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Life Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhig, persönlich, Apple-schlicht. Öffnen, das Wichtigste sehen, fertig.
+   IDEA: ein dunkles Armaturenbrett fürs Leben, jede Kachel ein Instrument.
+   PICTURE: die große "Noch übrig"-Zahl auf der Heute-Seite.
+   COLOUR and TYPE: Schwarz, Orange (Hauptfarbe), Blau (Alltag), Rot (dringend/raus), Grün = rein. Glow beim Hovern. Inter.
+   LAYOUT: PC Seitenleiste links, Handy Leiste unten; Kacheln im Raster. */
+:root{color-scheme:dark;--bg:#08080a;--card:#141418;--card2:#1e1e24;--line:#2a2a32;--ink:#f5f5f7;--mute:#9b9ba5;--or:#ff8a1f;--or2:#ffb066;--bl:#3d8bff;--bl2:#8ab8ff;--g:#34c759;--r:#ff453a;--rad:20px;
+  --sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{background:radial-gradient(900px 500px at 100% -10%,rgba(61,139,255,.10),transparent 60%),radial-gradient(700px 400px at -10% 110%,rgba(255,69,58,.08),transparent 60%),var(--bg);background-attachment:fixed}
+body{font:16px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--or2)}
+button,input,select{font:inherit;color:inherit}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:2px 0 0;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:18px;margin:28px 0 12px;font-weight:600}
+h3{font-size:15px;margin:0 0 8px;font-weight:600}
+p{margin:0}
+.mute{color:var(--mute)} .pos{color:var(--g)} .neg{color:var(--r)} .acc{color:var(--or)} .blu{color:var(--bl2)}
+.small{font-size:13px}
+/* Layout */
+.app{display:flex;min-height:100vh}
+.side{display:none}
+main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;margin:0 auto;width:100%}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;background:rgba(14,14,17,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:6px 4px calc(6px + var(--sb));z-index:20}
+.bar button{flex:1;background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mute);padding:6px 0;min-height:48px;cursor:pointer}
+.bar button.on{color:var(--or)}
+.ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media(min-width:900px){
+  .bar{display:none}
+  .side{display:flex;flex-direction:column;gap:2px;width:236px;flex:none;position:sticky;top:0;height:100vh;padding:24px 14px;border-right:1px solid var(--line);background:#0e0e11}
+  .side .logo{font-weight:700;font-size:19px;padding:4px 12px 20px;display:flex;align-items:center;gap:10px}
+  .side .logo b{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--r),var(--or) 55%,var(--bl));box-shadow:0 0 18px rgba(255,138,31,.55)}
+  .side .grp{font-size:12px;color:var(--mute);padding:14px 12px 4px;opacity:.8}
+  .side button{display:flex;align-items:center;gap:12px;background:none;border:0;padding:11px 12px;border-radius:12px;color:var(--mute);cursor:pointer;text-align:left;font-size:15px}
+  .side button:hover{background:var(--card);color:var(--ink)}
+  .side button.on{background:rgba(255,138,31,.12);color:var(--or)}
+  .side .sep{height:1px;background:var(--line);margin:10px 8px}
+  main{padding:32px 40px 48px}
+  .chips{display:none!important}
+}
+/* Tiles */
+.hd{margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.span2{grid-column:span 2} @media(max-width:640px){.span2{grid-column:auto}}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:18px;transition:box-shadow .25s,transform .25s,border-color .25s;position:relative}
+.tile[data-act]{cursor:pointer}
+@media(hover:hover){.tile:hover{border-color:rgba(255,138,31,.6);box-shadow:0 0 0 1px rgba(255,138,31,.3),0 0 34px rgba(255,138,31,.28);transform:translateY(-2px)}
+  .tile.b:hover{border-color:rgba(61,139,255,.65);box-shadow:0 0 0 1px rgba(61,139,255,.3),0 0 34px rgba(61,139,255,.3)}
+  .tile.rd:hover{border-color:rgba(255,69,58,.6);box-shadow:0 0 0 1px rgba(255,69,58,.3),0 0 34px rgba(255,69,58,.28)}
+  .btn:hover{box-shadow:0 0 16px rgba(255,138,31,.3)} .ib:hover{border-color:var(--or);box-shadow:0 0 14px rgba(255,138,31,.35)}
+  .side button:hover{box-shadow:0 0 18px rgba(255,138,31,.12)}}
+.tile:active{border-color:rgba(255,138,31,.6);box-shadow:0 0 28px rgba(255,138,31,.3);transform:scale(.99)}
+.tile.b:active{border-color:rgba(61,139,255,.65);box-shadow:0 0 28px rgba(61,139,255,.3)}
+.tile .lbl .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--or);box-shadow:0 0 8px var(--or)}
+.tile.b .lbl .dot{background:var(--bl);box-shadow:0 0 8px var(--bl)} .tile.rd .lbl .dot{background:var(--r);box-shadow:0 0 8px var(--r)}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover,.tile:active{transform:none}}
+.lbl{font-size:13px;color:var(--mute);margin-bottom:6px}
+.num{font-size:clamp(34px,7vw,54px);font-weight:700;letter-spacing:-.03em;line-height:1.05;white-space:nowrap;font-variant-numeric:tabular-nums}
+.num.m{font-size:28px}
+.split{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px;color:var(--mute)}
+.split i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.split i.g{background:var(--g)} .split i.r{background:var(--r)}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .a{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.row[data-act]{cursor:pointer} .row[data-act]:hover .t{color:var(--or2)}
+.date{flex:none;width:46px;text-align:center;background:var(--card2);border-radius:10px;padding:4px 0;font-size:12px;line-height:1.2;color:var(--mute)}
+.date b{display:block;font-size:17px;color:var(--ink)}
+.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--mute);white-space:nowrap}
+.badge.or{background:rgba(255,138,31,.15);color:var(--or2)} .badge.red{background:rgba(255,69,58,.15);color:#ff7b73} .badge.blue{background:rgba(61,139,255,.15);color:var(--bl2)}
+.warn{background:rgba(255,138,31,.1);border:1px solid rgba(255,138,31,.4);color:var(--or2);border-radius:14px;padding:10px 14px;font-size:14px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--card2);cursor:pointer;font-weight:500;font-size:15px}
+.btn:hover{border-color:var(--or)} .btn.pri{background:var(--or);border-color:var(--or);color:#1a0d00;font-weight:600}
+.btn.pri:hover{box-shadow:0 0 20px rgba(255,138,31,.45)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:11px}
+.btn.del{color:var(--r)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.prog{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;margin:10px 0 6px}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--or),var(--or2));border-radius:99px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:-4px -4px 18px;padding:4px;scrollbar-width:none}
+.chips button{flex:none;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;font-size:14px}
+.chips button.on{background:rgba(255,138,31,.15);border-color:rgba(255,138,31,.5);color:var(--or)}
+.mnav{display:flex;align-items:center;gap:8px}
+.mnav b{min-width:140px;text-align:center}
+.ib{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;display:grid;place-items:center}
+/* Kalender */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal .wd{font-size:12px;color:var(--mute);text-align:center;padding-bottom:4px}
+.cal .d{min-height:74px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;font-size:12px;cursor:pointer;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.cal .d.x{opacity:.25;cursor:default}
+.cal .d.today{border-color:var(--or)}
+.cal .d.sel{background:rgba(255,138,31,.12)}
+.cal .d.heavy{box-shadow:inset 0 0 0 1px rgba(255,138,31,.7),0 0 16px rgba(255,138,31,.2)}
+.cal .d .n{font-weight:600;font-size:13px}
+.cal .d .s{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cal .d .nm{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){.cal{gap:3px}.cal .d{min-height:52px;padding:4px;border-radius:9px}.cal .d .nm{display:none}.cal .d .s{font-size:10px}}
+/* Chart */
+.chart{display:flex;align-items:flex-end;gap:10px;height:180px;padding-top:10px}
+.chart .c{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}
+.chart .bars{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px}
+.chart .bars i{width:min(18px,40%);border-radius:6px 6px 2px 2px;min-height:2px}
+.chart .bars i.g{background:var(--g)} .chart .bars i.r{background:var(--r)}
+.chart .c span{font-size:12px;color:var(--mute)} .chart .c.on span{color:var(--or)}
+/* Modal */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:50;backdrop-filter:blur(4px)}
+.ov.open{display:flex}
+.sheet{background:#141418;border:1px solid var(--line);border-radius:24px 24px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:22px 20px calc(22px + var(--sb))}
+@media(min-width:700px){.ov{align-items:center}.sheet{border-radius:24px}}
+.sheet h2{margin:0 0 16px}
+.f{display:block;margin-bottom:12px}
+.f span{display:block;font-size:13px;color:var(--mute);margin-bottom:5px}
+.f input,.f select,.inp{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);font-size:16px}
+.f input:focus,.f select:focus,.inp:focus{outline:none;border-color:var(--or)}
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--sb));transform:translateX(-50%);background:#26262d;border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+.toast.on{opacity:1}
+.demo{font-size:12px;color:var(--mute);margin-top:28px;text-align:center}
+.idea{font-size:24px;font-weight:700;margin:6px 0 2px}
+.check{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.check:first-child{border-top:0}
+.check input{width:22px;height:22px;accent-color:var(--or);flex:none}
+.check.done span{text-decoration:line-through;color:var(--mute)}
+.check .t{flex:1} .check .x{font-size:13px;color:var(--mute);white-space:nowrap}
+.plan .row select{max-width:62%}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+.loading{display:grid;place-items:center;height:60vh;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" id="side"></nav>
+  <main id="main"><div class="loading">Life Hub lädt …</div></main>
+</div>
+<nav class="bar" id="bar"></nav>
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+/* ============ Grundlagen ============ */
+const CFG_KEY = 'lifehub-verbindung';
+const CFG = (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); } catch (e) { return null; } })();
+const IS_GAS = !!(CFG && CFG.url && CFG.key);
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EUR = new Intl.NumberFormat('de-DE', {style:'currency', currency:'EUR'});
+const money = n => EUR.format(+n || 0);
+const r2 = n => Math.round((+n || 0) * 100) / 100;
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseD = s => { if (!s) return null; if (s instanceof Date) return s;
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s); if (m) return new Date(+m[1], m[2]-1, +m[3]);
+  m = /^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/.exec(s); if (m) return new Date(m[3].length === 2 ? 2000 + +m[3] : +m[3], m[2]-1, +m[1]);
+  return null; };
+const today0 = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const dayDiff = (a, b) => Math.round((b - a) / 864e5);
+const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
+const WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+const WDL = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const MON = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const fmtD = d => d ? `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()}` : '';
+const fmtS = d => `${WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()].slice(0,3)}`;
+const rel = n => n === 0 ? 'heute' : n === 1 ? 'morgen' : n === -1 ? 'gestern' : n > 0 ? `in ${n} Tagen` : `vor ${-n} Tagen`;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const STEP = {'monatlich':1, 'vierteljährlich':3, 'halbjährlich':6, 'jährlich':12};
+const PLAN_TAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+const KATS = ['Lebensmittel','Essen gehen','Freizeit','Shopping','Mobilität','Clips','Gehalt','Sonstiges','Posten'];
+
+/* Icons (einfache Linien) */
+const IC = {
+  heute:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  kalender:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  finanzen:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>',
+  abos:'<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
+  schulden:'<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+  steuer:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/>',
+  essen:'<path d="M5 2v8a3 3 0 0 0 6 0V2M8 2v20M17 2c-2 2-3 5-3 8h3v12"/>',
+  dokumente:'<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  mehr:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  einstellungen:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.2 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  todos:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+  termine:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  sachen:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
+  alltag:'<path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
+  stift:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', links:'<path d="M15 18l-6-6 6-6"/>', rechts:'<path d="M9 18l6-6-6-6"/>',
+  upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', wuerfel:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/>'
+};
+const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[k] || ''}</svg>`;
+
+const PAGES = [
+  ['heute','Heute'],['todos','To-Dos'],['termine','Termine'],['essen','Essen'],['sachen','Meine Sachen'],
+  ['finanzen','Finanzen'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],
+  ['dokumente','Dokumente'],['einstellungen','Einstellungen']];
+const ALLTAG = ['todos','termine','essen','sachen'];
+const GELD = ['finanzen','kalender','abos','schulden','steuer'];
+const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : null;
+const TITLE = Object.fromEntries(PAGES);
+
+/* Formulare: welche Felder hat welche Tabelle */
+const SCHEMA = {
+  posten: {title:'Posten', hint:'Einmal eintragen, erscheint jeden Monat überall.', fields:[
+    ['name','Name','text',null,true],
+    ['kategorie','Art','select',['Fixkosten','Abo','Versicherung','Einnahme']],
+    ['betrag','Betrag in €','number',null,true],
+    ['rhythmus','Rhythmus','select',['monatlich','vierteljährlich','halbjährlich','jährlich']],
+    ['tag','Tag im Monat (1–31)','number',null,true],
+    ['start','Erste Abbuchung','date'],
+    ['ende','Letzte Abbuchung (leer = läuft weiter)','date'],
+    ['kuendbarBis','Kündigen bis spätestens (optional)','date'],
+    ['notiz','Notiz','text']]},
+  schulden: {title:'Schuld', fields:[
+    ['glaeubiger','Bei wem','text',null,true], ['gesamt','Gesamtbetrag in €','number',null,true],
+    ['rate','Monatsrate in €','number',null,true], ['tag','Abbuchungstag (1–31)','number',null,true],
+    ['ersteRate','Erste Rate am','date',null,true], ['notiz','Notiz','text']]},
+  umsaetze: {title:'Buchung', hint:'Ausgaben mit Minus, z. B. -12,50', fields:[
+    ['datum','Datum','date',null,true], ['text','Was','text',null,true], ['betrag','Betrag in €','number',null,true],
+    ['kategorie','Kategorie','select',KATS]]},
+  steuer: {title:'Steuer-Eintrag', fields:[
+    ['datum','Datum','date',null,true], ['art','Art','select',['Arbeitsmittel','Clips','Sonstiges']],
+    ['beschreibung','Beschreibung','text',null,true], ['betrag','Euro-Wert in €','number',null,true],
+    ['coin','Coin (nur bei Clips)','text'], ['menge','Menge (nur bei Clips)','number'],
+    ['kosten','Kosten / Gebühren in €','number'], ['beleg','Beleg: Link oder wo er liegt','text']]},
+  todos: {title:'To-Do', hint:'Unerledigtes wandert automatisch weiter auf „Heute“.', fields:[
+    ['titel','Was ist zu tun?','text',null,true], ['art','Wie wichtig','select',['muss','möchte']],
+    ['faellig','Fällig am (leer = irgendwann)','date'], ['notiz','Notiz','text']]},
+  termine: {title:'Termin', hint:'Geburtstage kommen jedes Jahr von selbst wieder.', fields:[
+    ['titel','Was / wer','text',null,true], ['art','Art','select',['Termin','Geburtstag']],
+    ['datum','Datum (bei Geburtstag gern mit Geburtsjahr)','date',null,true], ['uhrzeit','Uhrzeit (optional)','time'],
+    ['ort','Ort (optional)','text'], ['notiz','Notiz, z. B. Geschenkidee','text']]},
+  sachen: {title:'Sache', hint:'Was du besitzt, wo es ist, bis wann Garantie läuft.', fields:[
+    ['name','Was','text',null,true], ['kategorie','Kategorie','select',['Technik','Haushalt','Möbel','Kleidung','Fahrzeug','Sonstiges']],
+    ['ort','Wo ist es','text'], ['gekauft','Gekauft am','date'], ['preis','Preis in €','number'],
+    ['garantieBis','Garantie bis','date'], ['beleg','Beleg: Link oder wo er liegt','text'], ['notiz','Notiz','text']]},
+  gerichte: {title:'Gericht', fields:[
+    ['name','Gericht','text',null,true], ['minuten','Dauer in Minuten','number'],
+    ['zutaten','Zutaten, mit Komma getrennt','text'], ['notiz','Notiz','text']]},
+  dokumente: {title:'Dokument / Ordner', hint:'Nie Passwörter, Steuer-ID oder Kontonummern eintragen, nur wo sie liegen.', fields:[
+    ['name','Name','text',null,true], ['link','Google-Drive-Link (optional)','url'], ['hinweis','Hinweis','text']]}
+};
+
+/* ============ Daten ============ */
+let DB = null;
+const LS = IS_GAS ? 'lifehub-cache' : 'lifehub-vorschau-v2';
+const state = {page:'heute', calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null};
+
+function emptyDB() { return {todos:[], termine:[], sachen:[], posten:[], schulden:[], umsaetze:[], steuer:[], gerichte:[], wochenplan:[], dokumente:[], einstellungen:{}}; }
+
+/* Beispieldaten – alles erfunden, Daten passen sich ans heutige Datum an */
+function demoDB() {
+  const t = today0(), y = t.getFullYear(), m = t.getMonth();
+  const d = (mo, day) => iso(new Date(y, m + mo, day));
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const um = [];
+  for (let mo = -5; mo <= 0; mo++) {
+    const add = (day, text, b, k) => { const dt = new Date(y, m + mo, day); if (dt <= t) um.push({id:uid(), datum:iso(dt), text, betrag:r2(b), kategorie:k, quelle:'Beispiel'}); };
+    ['REWE','Lidl','Aldi','REWE','Netto','Lidl'].forEach((s, i) => add(2 + i * 5, s, -(22 + rnd() * 38), 'Lebensmittel'));
+    ['Döner Imbiss','Lieferando','Pizzeria'].forEach((s, i) => add(4 + i * 9, s, -(9 + rnd() * 14), 'Essen gehen'));
+    add(13, 'Kino', -(11 + rnd() * 6), 'Freizeit');
+    add(19, 'Amazon', -(15 + rnd() * 45), 'Shopping');
+    add(8, 'Clips Auszahlung', 70 + rnd() * 160, 'Clips');
+    if (rnd() > .4) add(22, 'Clips Auszahlung', 40 + rnd() * 90, 'Clips');
+  }
+  const st = [];
+  um.filter(u => u.kategorie === 'Clips').forEach(u => st.push({id:uid(), datum:u.datum, art:'Clips', beschreibung:'Clips Auszahlung', betrag:u.betrag, coin:'USDT', menge:r2(u.betrag * 1.07), kosten:1.5, beleg:'Drive/Steuer/Clips'}));
+  st.push({id:uid(), datum:d(-4, 9), art:'Arbeitsmittel', beschreibung:'Monitor 27 Zoll', betrag:189, coin:'', menge:'', kosten:'', beleg:'Drive/Rechnungen/Monitor.pdf'});
+  st.push({id:uid(), datum:d(-2, 17), art:'Arbeitsmittel', beschreibung:'Headset', betrag:59.99, coin:'', menge:'', kosten:'', beleg:''});
+  const td = n => iso(addDays(t, n));
+  return {
+    todos: [
+      {id:'t1', titel:'Wäsche waschen', art:'muss', faellig:td(0), erledigt:'', notiz:''},
+      {id:'t2', titel:'Arzttermin ausmachen', art:'muss', faellig:td(-2), erledigt:'', notiz:''},
+      {id:'t3', titel:'Paket zur Post bringen', art:'muss', faellig:td(1), erledigt:'', notiz:''},
+      {id:'t4', titel:'Fahrrad-Licht reparieren', art:'möchte', faellig:td(0), erledigt:'', notiz:''},
+      {id:'t5', titel:'Fitnessstudio kündigen oder verlängern?', art:'muss', faellig:td(10), erledigt:'', notiz:''},
+      {id:'t6', titel:'Keller aufräumen', art:'möchte', faellig:'', erledigt:'', notiz:''},
+      {id:'t7', titel:'Müll rausbringen', art:'muss', faellig:td(0), erledigt:td(0), notiz:''}
+    ],
+    termine: [
+      {id:'k1', titel:'Zahnarzt', art:'Termin', datum:td(2), uhrzeit:'09:30', ort:'Praxis', notiz:''},
+      {id:'k2', titel:'Mama', art:'Geburtstag', datum:iso(new Date(1968, addDays(t, 5).getMonth(), addDays(t, 5).getDate())), uhrzeit:'', ort:'', notiz:'Geschenkidee: Blumen + Kinogutschein'},
+      {id:'k3', titel:'Kino mit Freunden', art:'Termin', datum:td(4), uhrzeit:'20:00', ort:'Kino', notiz:''},
+      {id:'k4', titel:'Max', art:'Geburtstag', datum:iso(new Date(1999, addDays(t, 19).getMonth(), addDays(t, 19).getDate())), uhrzeit:'', ort:'', notiz:''},
+      {id:'k5', titel:'Auto TÜV', art:'Termin', datum:td(26), uhrzeit:'08:00', ort:'', notiz:''}
+    ],
+    sachen: [
+      {id:'x1', name:'Laptop', kategorie:'Technik', ort:'Schreibtisch', gekauft:d(-14, 3), preis:899, garantieBis:iso(addDays(t, 40)), beleg:'Drive/Rechnungen/Laptop.pdf', notiz:''},
+      {id:'x2', name:'Monitor 27 Zoll', kategorie:'Technik', ort:'Schreibtisch', gekauft:d(-4, 9), preis:189, garantieBis:d(20, 9), beleg:'Drive/Rechnungen/Monitor.pdf', notiz:''},
+      {id:'x3', name:'Waschmaschine', kategorie:'Haushalt', ort:'Bad', gekauft:d(-30, 1), preis:420, garantieBis:d(-6, 1), beleg:'Ordner Haushalt', notiz:''},
+      {id:'x4', name:'Fahrrad', kategorie:'Fahrzeug', ort:'Keller', gekauft:d(-20, 5), preis:650, garantieBis:'', beleg:'', notiz:'Rahmennummer steht auf dem Kaufbeleg'},
+      {id:'x5', name:'Winterjacke', kategorie:'Kleidung', ort:'Schrank', gekauft:d(-2, 12), preis:129, garantieBis:'', beleg:'', notiz:''}
+    ],
+    posten: [
+      {id:'p1', name:'Gehalt', kategorie:'Einnahme', betrag:2150, rhythmus:'monatlich', tag:28, start:d(-12,28), ende:'', kuendbarBis:'', notiz:''},
+      {id:'p2', name:'Miete', kategorie:'Fixkosten', betrag:360, rhythmus:'monatlich', tag:1, start:d(-12,1), ende:'', kuendbarBis:'', notiz:''},
+      {id:'p3', name:'Strom', kategorie:'Fixkosten', betrag:58, rhythmus:'monatlich', tag:12, start:d(-12,12), ende:'', kuendbarBis:'', notiz:''},
+      {id:'p4', name:'Internet', kategorie:'Fixkosten', betrag:34.99, rhythmus:'monatlich', tag:20, start:d(-12,20), ende:'', kuendbarBis:'', notiz:''},
+      {id:'p5', name:'Handyvertrag', kategorie:'Fixkosten', betrag:15, rhythmus:'monatlich', tag:10, start:d(-12,10), ende:'', kuendbarBis:iso(addDays(t,45)), notiz:''},
+      {id:'p6', name:'Haftpflicht', kategorie:'Versicherung', betrag:4.5, rhythmus:'monatlich', tag:1, start:d(-12,1), ende:'', kuendbarBis:'', notiz:'Hotline steht in der Police'},
+      {id:'p7', name:'Netflix', kategorie:'Abo', betrag:13.99, rhythmus:'monatlich', tag:15, start:d(-12,15), ende:'', kuendbarBis:'', notiz:''},
+      {id:'p8', name:'Spotify', kategorie:'Abo', betrag:10.99, rhythmus:'monatlich', tag:5, start:d(-12,5), ende:'', kuendbarBis:'', notiz:''},
+      {id:'p9', name:'Fitnessstudio', kategorie:'Abo', betrag:29.9, rhythmus:'monatlich', tag:1, start:d(-12,1), ende:'', kuendbarBis:iso(addDays(t,18)), notiz:'Mindestlaufzeit endet bald'},
+      {id:'p10', name:'Claude Pro', kategorie:'Abo', betrag:18, rhythmus:'monatlich', tag:22, start:d(-6,22), ende:'', kuendbarBis:'', notiz:''},
+      {id:'p11', name:'Amazon Prime', kategorie:'Abo', betrag:89.9, rhythmus:'jährlich', tag:18, start:d(-11,18), ende:'', kuendbarBis:'', notiz:''}
+    ],
+    schulden: [
+      {id:'s1', glaeubiger:'Ratenkauf Handy', gesamt:480, rate:20, tag:15, ersteRate:d(-9,15), notiz:''},
+      {id:'s2', glaeubiger:'Klarna', gesamt:300, rate:50, tag:3, ersteRate:d(-2,3), notiz:''},
+      {id:'s3', glaeubiger:'Kreditkarte', gesamt:1200, rate:100, tag:25, ersteRate:d(-4,25), notiz:''}
+    ],
+    umsaetze: um, steuer: st,
+    gerichte: [
+      ['Nudeln mit Tomatensoße',20,'Nudeln, passierte Tomaten, Zwiebel, Knoblauch, Parmesan'],
+      ['Chili con Carne',40,'Hackfleisch, Kidneybohnen, Mais, passierte Tomaten, Zwiebel, Reis'],
+      ['Hähnchen-Wraps',25,'Wraps, Hähnchenbrust, Salat, Tomate, Joghurt-Soße'],
+      ['Ofenkartoffeln mit Quark',45,'Kartoffeln, Quark, Schnittlauch'],
+      ['Rührei mit Brot',10,'Eier, Brot, Butter, Schnittlauch'],
+      ['Gemüse-Reispfanne',25,'Reis, Paprika, Zucchini, Sojasoße, Eier'],
+      ['Linsen-Curry',30,'Rote Linsen, Kokosmilch, Currypaste, Reis'],
+      ['Burger',30,'Burgerbrötchen, Hackfleisch, Käse, Salat, Tomate'],
+      ['Lachs mit Reis und Brokkoli',25,'Lachs, Reis, Brokkoli'],
+      ['Ofengemüse mit Feta',35,'Paprika, Zucchini, Kartoffeln, Feta'],
+      ['Pfannkuchen',20,'Mehl, Milch, Eier, Apfelmus'],
+      ['Tiefkühlpizza',15,'Tiefkühlpizza']
+    ].map(([name, minuten, zutaten], i) => ({id:'g' + i, name, minuten, zutaten, notiz:''})),
+    wochenplan: [{id:'Mo', gericht:'Chili con Carne'}, {id:'Di', gericht:'Chili con Carne'}, {id:'Mi', gericht:'Hähnchen-Wraps'}, {id:'Fr', gericht:'Burger'}],
+    dokumente: [
+      {id:'d1', name:'Finanzen', link:'https://drive.google.com/drive/my-drive', hinweis:'Kontoauszüge, Übersichten'},
+      {id:'d2', name:'Gehaltsnachweise', link:'https://drive.google.com/drive/my-drive', hinweis:''},
+      {id:'d3', name:'Rechnungen', link:'https://drive.google.com/drive/my-drive', hinweis:'Belege für Arbeitsmittel'},
+      {id:'d4', name:'Steuer', link:'https://drive.google.com/drive/my-drive', hinweis:'Lohnsteuerbescheinigung, Clips-Nachweise'},
+      {id:'d5', name:'Steuer-ID', link:'', hinweis:'Steht auf der Lohnsteuerbescheinigung (Drive/Steuer)'},
+      {id:'d6', name:'Passwörter', link:'', hinweis:'Nur im Passwort-Manager (z. B. Bitwarden), nie hier'},
+      {id:'d7', name:'Karte sperren', link:'', hinweis:'Sperr-Notruf 116 116'}
+    ],
+    einstellungen: {name:'Philipp', warnschwelle:300}
+  };
+}
+
+function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(DB)); } catch (e) {} }
+async function gas(fn, ...args) {
+  const r = await fetch(CFG.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({key:CFG.key, action:fn, args})});
+  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Fehler'); return j.data;
+}
+function parseCode(code) { const s = String(code || '').trim(), i = s.lastIndexOf('|'); if (i < 0) return null; const url = s.slice(0, i).trim(), key = s.slice(i + 1).trim(); return /^https:\/\/script\.google\.com\//.test(url) && key.length >= 20 ? {url, key} : null; }
+async function serverCall(fn, ...args) { if (!IS_GAS) return; try { await gas(fn, ...args); } catch (e) { toast('Speichern hat nicht geklappt: ' + (e.message || e)); } }
+
+function upsert(t, row) { const L = DB[t], i = L.findIndex(r => r.id === row.id); if (i < 0) L.push(row); else L[i] = row; saveLocal(); render(); return serverCall('hubSpeichern', t, row); }
+function removeRow(t, id) { DB[t] = DB[t].filter(r => r.id !== id); saveLocal(); render(); return serverCall('hubLoeschen', t, id); }
+function addMany(t, rows) { DB[t].push(...rows); saveLocal(); render(); return serverCall('hubMehrere', t, rows); }
+function setSetting(k, v) { DB.einstellungen[k] = v; saveLocal(); return serverCall('hubSpeichern', 'einstellungen', {id:k, wert:v}); }
+const S = k => DB.einstellungen[k];
+
+/* ============ Rechenkern: "einmal eintragen, überall drin" ============ */
+function postenDay(p, y, m) {
+  const s = parseD(p.start) || new Date(2000, 0, +p.tag || 1);
+  const diff = (y - s.getFullYear()) * 12 + m - s.getMonth();
+  if (diff < 0) return 0;
+  const e = parseD(p.ende); if (e && y * 12 + m > e.getFullYear() * 12 + e.getMonth()) return 0;
+  if (diff % (STEP[p.rhythmus] || 1)) return 0;
+  return Math.min(+p.tag || s.getDate(), daysIn(y, m));
+}
+function schuldN(s) { return +s.rate > 0 ? Math.ceil(+s.gesamt / +s.rate - 1e-9) : 0; }
+function schuldRate(s, y, m) {
+  const f = parseD(s.ersteRate), n = schuldN(s); if (!f || !n) return null;
+  const k = (y - f.getFullYear()) * 12 + m - f.getMonth(); if (k < 0 || k >= n) return null;
+  return {k, day:Math.min(+s.tag || f.getDate(), daysIn(y, m)), amt: k === n - 1 ? r2(+s.gesamt - +s.rate * (n - 1)) : +s.rate};
+}
+function occMonth(y, m) {
+  const out = [];
+  for (const p of DB.posten) { const day = postenDay(p, y, m); if (day) out.push({d:new Date(y, m, day), name:p.name, betrag:p.kategorie === 'Einnahme' ? +p.betrag : -p.betrag, art:p.kategorie, t:'posten', id:p.id}); }
+  for (const s of DB.schulden) { const r = schuldRate(s, y, m); if (r) out.push({d:new Date(y, m, r.day), name:s.glaeubiger + ' · Rate', betrag:-r.amt, art:'Rate', t:'schulden', id:s.id}); }
+  return out.sort((a, b) => a.d - b.d || a.betrag - b.betrag);
+}
+function upcoming(from, to) {
+  const out = []; let y = from.getFullYear(), m = from.getMonth();
+  while (y * 12 + m <= to.getFullYear() * 12 + to.getMonth()) { out.push(...occMonth(y, m)); if (++m > 11) { m = 0; y++; } }
+  return out.filter(o => o.d >= from && o.d <= to);
+}
+function nextOf(p) { const t = today0(); for (let k = 0; k < 25; k++) { const dt = new Date(t.getFullYear(), t.getMonth() + k, 1); const day = postenDay(p, dt.getFullYear(), dt.getMonth()); if (day) { const x = new Date(dt.getFullYear(), dt.getMonth(), day); if (x >= t) return x; } } return null; }
+function schuldInfo(s) {
+  const f = parseD(s.ersteRate), n = schuldN(s), t = today0(); let paid = 0, cnt = 0, next = null, end = null;
+  for (let k = 0; f && k < n; k++) {
+    const dt = new Date(f.getFullYear(), f.getMonth() + k, 1); const r = schuldRate(s, dt.getFullYear(), dt.getMonth());
+    const x = new Date(dt.getFullYear(), dt.getMonth(), r.day);
+    if (x <= t) { paid += r.amt; cnt++; } else if (!next) next = x;
+    end = x;
+  }
+  return {s, n, cnt, paid:r2(paid), rest:r2(+s.gesamt - paid), next, end, pct: +s.gesamt ? Math.min(100, paid / s.gesamt * 100) : 0};
+}
+const inMonth = (u, y, m) => { const d = parseD(u.datum); return d && d.getFullYear() === y && d.getMonth() === m; };
+function fin(y, m) {
+  const occ = occMonth(y, m), t = today0();
+  const um = DB.umsaetze.filter(u => inMonth(u, y, m) && u.kategorie !== 'Posten');
+  const ein = occ.filter(o => o.betrag > 0).reduce((a, o) => a + o.betrag, 0) + um.filter(u => +u.betrag > 0).reduce((a, u) => a + +u.betrag, 0);
+  const fix = occ.filter(o => o.betrag < 0 && o.t === 'posten').reduce((a, o) => a - o.betrag, 0);
+  const raten = occ.filter(o => o.t === 'schulden').reduce((a, o) => a - o.betrag, 0);
+  const vari = um.filter(u => +u.betrag < 0).reduce((a, u) => a - u.betrag, 0);
+  const kommt = occ.filter(o => o.betrag < 0 && o.d > t).reduce((a, o) => a - o.betrag, 0);
+  return {occ, um, ein:r2(ein), fix:r2(fix), raten:r2(raten), vari:r2(vari), aus:r2(fix + raten + vari), rest:r2(ein - fix - raten - vari), kommt:r2(kommt)};
+}
+
+/* Feiertage Mecklenburg-Vorpommern (für Homeoffice-Tage) */
+function feiertage(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, mm = Math.floor((a + 11 * h + 22 * l) / 451),
+    mon = Math.floor((h + l - 7 * mm + 114) / 31), day = ((h + l - 7 * mm + 114) % 31) + 1, ostern = new Date(y, mon - 1, day);
+  const list = [new Date(y,0,1), new Date(y,2,8), addDays(ostern,-2), addDays(ostern,1), new Date(y,4,1), addDays(ostern,39), addDays(ostern,50), new Date(y,9,3), new Date(y,9,31), new Date(y,11,25), new Date(y,11,26)];
+  return new Set(list.map(iso));
+}
+function homeofficeTage(y) {
+  const t = today0(), end = t.getFullYear() > y ? new Date(y, 11, 31) : t, ft = feiertage(y); let n = 0;
+  for (let d = new Date(y, 0, 1); d <= end; d = addDays(d, 1)) { const w = d.getDay(); if (w && w !== 6 && !ft.has(iso(d))) n++; }
+  return Math.max(0, n - (+S('abwesend_' + y) || 0));
+}
+
+/* Essen */
+const planDay = d => PLAN_TAGE[(d.getDay() + 6) % 7];
+const planOf = tag => (DB.wochenplan.find(w => w.id === tag) || {}).gericht || '';
+function pickIdea(exclude) {
+  const used = new Set(DB.wochenplan.map(w => w.gericht));
+  let pool = DB.gerichte.filter(g => !used.has(g.name) && g.name !== exclude);
+  if (!pool.length) pool = DB.gerichte.filter(g => g.name !== exclude);
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+
+/* ============ Seiten ============ */
+const tileNav = p => `data-act="nav" data-p="${p}"`;
+const amt = b => `<span class="a ${b < 0 ? 'neg' : 'pos'}">${b < 0 ? '−' : '+'}${money(Math.abs(b))}</span>`;
+const dateBox = d => `<div class="date">${WD[d.getDay()]}<b>${d.getDate()}</b></div>`;
+const occRow = o => `<div class="row" data-act="edit" data-t="${o.t}" data-id="${esc(o.id)}">${dateBox(o.d)}<span class="t">${esc(o.name)}</span>${amt(o.betrag)}</div>`;
+const chips = () => GROUP(state.page) ? `<div class="chips">${GROUP(state.page).map(p => `<button data-act="nav" data-p="${p}" class="${state.page === p ? 'on' : ''}">${TITLE[p]}</button>`).join('')}</div>` : '';
+const head = (title, sub, right = '') => `${chips()}<header class="hd"><div>${sub ? `<p class="mute">${sub}</p>` : ''}<h1>${title}</h1></div>${right}</header>`;
+const addBtn = (t, label) => `<button class="btn pri" data-act="add" data-t="${t}">${ico('plus')}${label}</button>`;
+
+/* Alltag-Helfer */
+function nextTermin(k) { const d = parseD(k.datum); if (!d) return null; if (k.art !== 'Geburtstag') return d;
+  const t = today0(); let x = new Date(t.getFullYear(), d.getMonth(), d.getDate()); if (x < t) x = new Date(t.getFullYear() + 1, d.getMonth(), d.getDate()); return x; }
+function terminListe(from, days) { return DB.termine.map(k => ({k, d:nextTermin(k)})).filter(x => x.d && x.d >= from && (days == null || dayDiff(from, x.d) <= days)).sort((a, b) => a.d - b.d || String(a.k.uhrzeit || '').localeCompare(String(b.k.uhrzeit || ''))); }
+function alter(k, d) { const b = parseD(k.datum); return k.art === 'Geburtstag' && b && b.getFullYear() > 1900 && b.getFullYear() < d.getFullYear() ? d.getFullYear() - b.getFullYear() : null; }
+function terminRow(x) {
+  const n = dayDiff(today0(), x.d), a = alter(x.k, x.d), gb = x.k.art === 'Geburtstag';
+  const sub = gb ? `Geburtstag${a ? ' · wird ' + a : ''}${x.k.notiz ? ' · ' + esc(x.k.notiz) : ''}` : [x.k.uhrzeit ? esc(x.k.uhrzeit) + ' Uhr' : '', esc(x.k.ort || '')].filter(Boolean).join(' · ');
+  return `<div class="row" data-act="edit" data-t="termine" data-id="${esc(x.k.id)}">${dateBox(x.d)}<span class="t">${esc(x.k.titel)}${sub ? `<br><span class="small mute">${sub}</span>` : ''}</span><span class="badge ${n <= 1 ? 'red' : gb ? 'blue' : ''}">${rel(n)}</span></div>`;
+}
+function todoRow(x) {
+  const t = today0(), f = parseD(x.faellig), late = f && !x.erledigt && f < t ? dayDiff(f, t) : 0;
+  const when = !late && f && !x.erledigt && f > t ? `<span class="x">${rel(dayDiff(t, f))}</span>` : '';
+  return `<label class="check ${x.erledigt ? 'done' : ''}"><input type="checkbox" data-todo="${esc(x.id)}" ${x.erledigt ? 'checked' : ''}><span class="t">${esc(x.titel)}</span>${late ? `<span class="badge red">seit ${late} ${late > 1 ? 'Tagen' : 'Tag'}</span>` : ''}${when}${x.art === 'möchte' ? '<span class="badge blue">möchte</span>' : ''}<button class="ib" style="width:34px;height:34px" data-act="edit" data-t="todos" data-id="${esc(x.id)}" aria-label="Ändern">${ico('stift')}</button></label>`;
+}
+const todoSort = (a, b) => (!!a.erledigt - !!b.erledigt) || ((a.art === 'möchte') - (b.art === 'möchte')) || String(a.faellig || '9').localeCompare(String(b.faellig || '9'));
+function todosHeute() { const t = today0(), ti = iso(t); return DB.todos.filter(x => { const f = parseD(x.faellig); return f && f <= t && (!x.erledigt || x.erledigt === ti); }).sort(todoSort); }
+function baldDran() {
+  const t = today0(), out = [];
+  DB.posten.forEach(p => { const d = parseD(p.kuendbarBis); if (d && dayDiff(t, d) >= 0 && dayDiff(t, d) <= 60) out.push({d, txt:`${p.name} kündigen?`, sub:'Kündigungsfrist', pg:'abos'}); });
+  DB.sachen.forEach(x => { const d = parseD(x.garantieBis); if (d && dayDiff(t, d) >= 0 && dayDiff(t, d) <= 60) out.push({d, txt:`Garantie ${x.name}`, sub:'läuft ab', pg:'sachen'}); });
+  terminListe(t, 10).filter(x => x.k.art === 'Geburtstag').forEach(x => out.push({d:x.d, txt:`Geschenk für ${x.k.titel}`, sub:'Geburtstag', pg:'termine'}));
+  return out.sort((a, b) => a.d - b.d);
+}
+
+function pHeute() {
+  const t = today0(), f = fin(t.getFullYear(), t.getMonth()), ws = +S('warnschwelle') || 300;
+  const week = upcoming(t, addDays(t, 7)).filter(o => o.betrag < 0), weekSum = week.reduce((a, o) => a - o.betrag, 0);
+  const next = upcoming(t, addDays(t, 45)).find(o => o.betrag < 0);
+  const todos = todosHeute(), offen = todos.filter(x => !x.erledigt).length;
+  const termine = terminListe(t, 14), heuteT = termine.filter(x => dayDiff(t, x.d) === 0).length;
+  const bald = baldDran(), essen = planOf(planDay(t)), h = new Date().getHours(), idea = state.idea;
+  const gruss = h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
+  const summary = [offen ? `${offen} ${offen > 1 ? 'Sachen' : 'Sache'} zu tun` : 'Nichts mehr zu tun', heuteT ? `${heuteT} Termin${heuteT > 1 ? 'e' : ''} heute` : '', bald.length ? `${bald.length} Erinnerung${bald.length > 1 ? 'en' : ''}` : ''].filter(Boolean).join(' · ');
+  return `${head(`${gruss}, ${esc(S('name') || 'Philipp')}`, `${WDL[t.getDay()]}, ${t.getDate()}. ${MON[t.getMonth()]} · ${summary}`)}
+  <div class="grid">
+    <section class="tile b span2"><p class="lbl"><span class="dot"></span>Heute zu tun</p>
+      ${todos.length ? todos.map(todoRow).join('') : '<p class="empty">Alles erledigt. Schön!</p>'}
+      <div class="btns" style="margin-top:10px">${addBtn('todos', 'To-Do')}<button class="btn sm" data-act="nav" data-p="todos">Alle To-Dos</button></div>
+    </section>
+    <section class="tile b" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Nächste Termine</p>
+      ${termine.length ? termine.slice(0, 5).map(terminRow).join('') : '<p class="empty">Die nächsten 2 Wochen sind frei.</p>'}
+    </section>
+    <section class="tile" ${tileNav('essen')}><p class="lbl"><span class="dot"></span>Essen heute</p>
+      ${essen ? `<p class="idea">${esc(essen)}</p>` : idea ? `<p class="idea">${esc(idea.name)}</p><p class="small mute">${idea.minuten ? esc(idea.minuten) + ' Min · ' : ''}Vorschlag</p>` : '<p class="empty">Noch nichts geplant.</p>'}
+      <div class="btns" style="margin-top:12px">
+        ${essen ? '' : `<button class="btn sm pri" data-act="idea">${ico('wuerfel')}${idea ? 'Anderer Vorschlag' : 'Was esse ich heute?'}</button>`}
+        ${!essen && idea ? '<button class="btn sm" data-act="idea-take">Nehm ich</button>' : ''}
+      </div>
+    </section>
+    <section class="tile rd" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Bald dran</p>
+      ${bald.length ? bald.slice(0, 5).map(x => `<div class="row" data-act="nav" data-p="${x.pg}"><span class="t">${esc(x.txt)}<br><span class="small mute">${x.sub}</span></span><span class="badge ${dayDiff(t, x.d) <= 14 ? 'red' : 'or'}">${rel(dayDiff(t, x.d))}</span></div>`).join('') : '<p class="empty">Keine Fristen, Garantien oder Geburtstage in Sicht.</p>'}
+    </section>
+    <section class="tile" ${tileNav('finanzen')}><p class="lbl"><span class="dot"></span>Geld im ${MON[t.getMonth()]}</p>
+      <p class="num m ${f.rest >= 0 ? 'acc' : 'neg'}">${money(f.rest)}</p><p class="small mute">noch übrig</p>
+      ${next ? `<p class="small" style="margin-top:10px">Nächste Abbuchung: <b>${esc(next.name)}</b> <span class="neg">${money(-next.betrag)}</span> ${rel(dayDiff(t, next.d))}</p>` : ''}
+      ${weekSum > ws ? `<div class="warn">In 7 Tagen gehen ${money(weekSum)} raus.</div>` : ''}
+    </section>
+  </div>`;
+}
+
+function pTodos() {
+  const t = today0(), ti = iso(t), L = DB.todos;
+  const heute = L.filter(x => !x.erledigt && parseD(x.faellig) && parseD(x.faellig) <= t).sort(todoSort);
+  const spaeter = L.filter(x => !x.erledigt && parseD(x.faellig) > t).sort(todoSort);
+  const irgendwann = L.filter(x => !x.erledigt && !parseD(x.faellig)).sort(todoSort);
+  const done = L.filter(x => x.erledigt).sort((a, b) => String(b.erledigt).localeCompare(String(a.erledigt))).slice(0, 10);
+  const box = (title, list, empty) => `<h2>${title}</h2><div class="tile b">${list.length ? list.map(todoRow).join('') : `<p class="empty">${empty}</p>`}</div>`;
+  return `${head('To-Dos', `${L.filter(x => !x.erledigt).length} offen · ${L.filter(x => x.erledigt === ti).length} heute erledigt`, addBtn('todos', 'To-Do'))}
+  ${box('Heute & überfällig', heute, 'Nichts fällig. Gut so.').replace('<h2>', '<h2 style="margin-top:0">')}
+  ${box('Demnächst', spaeter, 'Nichts geplant.')}
+  ${box('Irgendwann', irgendwann, 'Hier landen To-Dos ohne Datum.')}
+  ${done.length ? box('Zuletzt erledigt', done, '') : ''}`;
+}
+
+function pTermine() {
+  const t = today0(), bald = terminListe(t, 30), gb = DB.termine.filter(k => k.art === 'Geburtstag').map(k => ({k, d:nextTermin(k)})).filter(x => x.d).sort((a, b) => a.d - b.d);
+  const spaeter = terminListe(addDays(t, 31)).filter(x => x.k.art !== 'Geburtstag');
+  return `${head('Termine & Geburtstage', 'Geburtstage kommen jedes Jahr von selbst wieder', addBtn('termine', 'Neu'))}
+  <h2 style="margin-top:0">Nächste 30 Tage</h2><div class="tile b">${bald.length ? bald.map(terminRow).join('') : '<p class="empty">Nichts in den nächsten 30 Tagen.</p>'}</div>
+  ${spaeter.length ? `<h2>Später</h2><div class="tile b">${spaeter.map(terminRow).join('')}</div>` : ''}
+  <h2>Alle Geburtstage</h2><div class="tile b">${gb.length ? gb.map(terminRow).join('') : '<p class="empty">Noch keine Geburtstage eingetragen.</p>'}</div>
+  <p class="small mute" style="margin-top:12px">Später kann hier auch dein Google-Kalender erscheinen.</p>`;
+}
+
+function pSachen() {
+  const t = today0(), L = DB.sachen, wert = L.reduce((a, x) => a + (+x.preis || 0), 0);
+  const kats = [...new Set(L.map(x => x.kategorie || 'Sonstiges'))];
+  const card = x => { const g = parseD(x.garantieBis), n = g ? dayDiff(t, g) : null;
+    return `<section class="tile b" data-act="edit" data-t="sachen" data-id="${esc(x.id)}">
+      <div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(x.name)}</h3>${x.preis ? `<span class="small mute" style="white-space:nowrap">${money(x.preis)}</span>` : ''}</div>
+      <p class="small mute">${x.ort ? 'Ort: ' + esc(x.ort) : ''}${x.gekauft ? `${x.ort ? ' · ' : ''}gekauft ${fmtD(parseD(x.gekauft))}` : ''}</p>
+      ${g ? `<p style="margin-top:8px"><span class="badge ${n < 0 ? '' : n <= 60 ? 'red' : 'blue'}">${n < 0 ? 'Garantie abgelaufen' : `Garantie bis ${fmtD(g)}`}</span></p>` : ''}
+      ${x.beleg ? `<p class="small mute" style="margin-top:6px">Beleg: ${esc(x.beleg)}</p>` : ''}${x.notiz ? `<p class="small mute">${esc(x.notiz)}</p>` : ''}</section>`; };
+  return `${head('Meine Sachen', `${L.length} Sachen · zusammen ${money(wert)}`, addBtn('sachen', 'Neu'))}
+  ${kats.map((k, i) => `<h2 ${i ? '' : 'style="margin-top:0"'}>${esc(k)}</h2><div class="grid">${L.filter(x => (x.kategorie || 'Sonstiges') === k).map(card).join('')}</div>`).join('') || '<p class="empty">Noch nichts eingetragen. Fang mit Sachen an, die Garantie haben.</p>'}
+  <p class="small mute" style="margin-top:12px">Garantie-Ende erscheint automatisch unter „Bald dran“ und in der Morgen-Mail.</p>`;
+}
+
+function pKalender() {
+  const t = today0(), y = state.calY, m = state.calM, occ = occMonth(y, m), ws = +S('warnschwelle') || 300;
+  const byDay = {}; occ.forEach(o => (byDay[o.d.getDate()] = byDay[o.d.getDate()] || []).push(o));
+  const first = (new Date(y, m, 1).getDay() + 6) % 7, n = daysIn(y, m);
+  let cells = PLAN_TAGE.map(w => `<div class="wd">${w}</div>`).join('');
+  for (let i = 0; i < first; i++) cells += '<div class="d x"></div>';
+  for (let d = 1; d <= n; d++) {
+    const L = byDay[d] || [], out = L.filter(o => o.betrag < 0).reduce((a, o) => a - o.betrag, 0), inn = L.filter(o => o.betrag > 0).reduce((a, o) => a + o.betrag, 0);
+    const isT = y === t.getFullYear() && m === t.getMonth() && d === t.getDate();
+    cells += `<div class="d ${isT ? 'today' : ''} ${state.calSel === d ? 'sel' : ''} ${out > ws ? 'heavy' : ''}" data-act="cal-day" data-d="${d}"><span class="n">${d}</span>
+      ${out ? `<span class="s neg">−${Math.round(out)} €</span>` : ''}${inn ? `<span class="s pos">+${Math.round(inn)} €</span>` : ''}
+      ${L.slice(0, 2).map(o => `<span class="nm">${esc(o.name)}</span>`).join('')}</div>`;
+  }
+  const list = state.calSel ? occ.filter(o => o.d.getDate() === state.calSel) : occ;
+  const sumOut = occ.filter(o => o.betrag < 0).reduce((a, o) => a - o.betrag, 0);
+  const heavy = Object.entries(byDay).filter(([, L]) => L.filter(o => o.betrag < 0).reduce((a, o) => a - o.betrag, 0) > ws);
+  const nav = `<div class="mnav"><button class="ib" data-act="cal-m" data-dir="-1" aria-label="Vormonat">${ico('links')}</button><b>${MON[m]} ${y}</b><button class="ib" data-act="cal-m" data-dir="1" aria-label="Nächster Monat">${ico('rechts')}</button></div>`;
+  return `${head('Abbuchungskalender', `Im ${MON[m]} gehen ${money(sumOut)} automatisch raus`, nav)}
+  ${heavy.length ? `<div class="warn" style="margin:0 0 14px">Viel auf einmal: ${heavy.map(([d]) => `${d}. ${MON[m].slice(0, 3)}`).join(', ')} (über ${money(ws)} an einem Tag)</div>` : ''}
+  <div class="cal">${cells}</div>
+  <h2>${state.calSel ? `${state.calSel}. ${MON[m]}` : 'Alle Buchungen im Monat'} ${state.calSel ? '<button class="btn sm" data-act="cal-day" data-d="0" style="margin-left:8px">Alle zeigen</button>' : ''}</h2>
+  <div class="tile">${list.length ? list.map(occRow).join('') : '<p class="empty">An diesem Tag passiert nichts.</p>'}</div>`;
+}
+
+function pFinanzen() {
+  const y = state.finY, m = state.finM, f = fin(y, m);
+  const months = []; for (let k = 5; k >= 0; k--) { const d = new Date(y, m - k, 1); months.push({d, f:fin(d.getFullYear(), d.getMonth())}); }
+  const max = Math.max(1, ...months.map(x => Math.max(x.f.ein, x.f.aus)));
+  const nav = `<div class="mnav"><button class="ib" data-act="fin-m" data-dir="-1" aria-label="Vormonat">${ico('links')}</button><b>${MON[m]} ${y}</b><button class="ib" data-act="fin-m" data-dir="1" aria-label="Nächster Monat">${ico('rechts')}</button></div>`;
+  const ein = [...f.occ.filter(o => o.betrag > 0), ...f.um.filter(u => +u.betrag > 0).map(u => ({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id}))].sort((a, b) => a.d - b.d);
+  const fix = f.occ.filter(o => o.betrag < 0);
+  const vari = f.um.filter(u => +u.betrag < 0).map(u => ({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id, k:u.kategorie})).sort((a, b) => b.d - a.d);
+  const byKat = {}; vari.forEach(v => byKat[v.k] = (byKat[v.k] || 0) - v.betrag);
+  return `${head('Finanzen', 'Monatsübersicht', nav)}
+  <div class="grid">
+    <section class="tile"><p class="lbl">Einnahmen</p><p class="num m pos">${money(f.ein)}</p></section>
+    <section class="tile"><p class="lbl">Ausgaben</p><p class="num m neg">${money(f.aus)}</p><p class="small mute">Fix ${money(f.fix)} · Raten ${money(f.raten)} · Variabel ${money(f.vari)}</p></section>
+    <section class="tile"><p class="lbl">Rest</p><p class="num m ${f.rest >= 0 ? 'acc' : 'neg'}">${money(f.rest)}</p></section>
+    <section class="tile span2"><p class="lbl">Letzte 6 Monate · <span class="pos">Einnahmen</span> und <span class="neg">Ausgaben</span></p>
+      <div class="chart">${months.map(x => `<div class="c ${x.d.getMonth() === m ? 'on' : ''}" title="${MON[x.d.getMonth()]}: +${money(x.f.ein)} / −${money(x.f.aus)}"><div class="bars"><i class="g" style="height:${x.f.ein / max * 100}%"></i><i class="r" style="height:${x.f.aus / max * 100}%"></i></div><span>${MON[x.d.getMonth()].slice(0, 3)}</span></div>`).join('')}</div>
+    </section>
+    <section class="tile"><p class="lbl">Variable Ausgaben nach Art</p>
+      ${Object.entries(byKat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row"><span class="t">${esc(k)}</span><span class="a neg">${money(v)}</span></div>`).join('') || '<p class="empty">Noch keine.</p>'}
+    </section>
+  </div>
+  <div class="btns" style="margin-top:18px">${addBtn('umsaetze', 'Ausgabe / Einnahme')}${addBtn('posten', 'Fester Posten')}<button class="btn" data-act="csv">${ico('upload')}Norisbank-CSV importieren</button></div>
+  <h2>Einnahmen</h2><div class="tile">${ein.map(occRow).join('') || '<p class="empty">Keine.</p>'}</div>
+  <h2>Fixkosten, Abos und Raten · automatisch jeden Monat</h2><div class="tile">${fix.map(occRow).join('') || '<p class="empty">Keine.</p>'}</div>
+  <h2>Variable Ausgaben</h2><div class="tile">${vari.map(occRow).join('') || '<p class="empty">Keine.</p>'}</div>`;
+}
+
+function pAbos() {
+  const t = today0(), abos = DB.posten.filter(p => p.kategorie === 'Abo' || p.kategorie === 'Versicherung' || p.kategorie === 'Fixkosten');
+  const proMonat = p => +p.betrag / (STEP[p.rhythmus] || 1);
+  const nurAbos = abos.filter(p => p.kategorie === 'Abo'), sm = nurAbos.reduce((a, p) => a + proMonat(p), 0);
+  const card = p => { const n = nextOf(p), k = parseD(p.kuendbarBis), kd = k ? dayDiff(t, k) : null;
+    return `<section class="tile" data-act="edit" data-t="posten" data-id="${esc(p.id)}">
+      <div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(p.name)}</h3><span class="neg" style="white-space:nowrap">${money(p.betrag)}</span></div>
+      <p class="small mute">${esc(p.rhythmus || 'monatlich')} · am ${esc(p.tag)}.${(STEP[p.rhythmus] || 1) > 1 ? ` · ${money(proMonat(p))}/Monat` : ''}</p>
+      <p class="small" style="margin-top:8px">Nächste Abbuchung: <b>${n ? `${fmtS(n)} (${rel(dayDiff(t, n))})` : '–'}</b></p>
+      ${k ? `<p style="margin-top:8px"><span class="badge ${kd >= 0 && kd <= 21 ? 'red' : 'or'}">Kündigen bis ${fmtD(k)}${kd >= 0 ? ' · ' + rel(kd) : ' · vorbei'}</span></p>` : ''}
+      ${p.notiz ? `<p class="small mute" style="margin-top:6px">${esc(p.notiz)}</p>` : ''}</section>`; };
+  const grp = k => abos.filter(p => p.kategorie === k);
+  return `${head('Abos & feste Kosten', `Abos zusammen ${money(sm)} im Monat · ${money(sm * 12)} im Jahr`, addBtn('posten', 'Neu'))}
+  <h2 style="margin-top:0">Abos</h2><div class="grid">${grp('Abo').map(card).join('') || '<p class="empty">Noch keine Abos.</p>'}</div>
+  <h2>Fixkosten</h2><div class="grid">${grp('Fixkosten').map(card).join('') || '<p class="empty">Keine.</p>'}</div>
+  <h2>Versicherungen</h2><div class="grid">${grp('Versicherung').map(card).join('') || '<p class="empty">Keine.</p>'}</div>`;
+}
+
+function pSchulden() {
+  const L = DB.schulden.map(schuldInfo), rest = L.reduce((a, x) => a + x.rest, 0), rate = L.filter(x => x.rest > 0).reduce((a, x) => a + +x.s.rate, 0);
+  const end = L.filter(x => x.rest > 0).map(x => x.end).sort((a, b) => b - a)[0];
+  return `${head('Schulden', `Noch ${money(rest)} offen · ${money(rate)} Raten im Monat`, addBtn('schulden', 'Neu'))}
+  ${end ? `<section class="tile" style="margin-bottom:14px"><p class="lbl">Schuldenfrei am</p><p class="num m acc">${fmtD(end)}</p><p class="small mute">wenn alle Raten so weiterlaufen</p></section>` : ''}
+  <div class="grid">${L.map(x => `<section class="tile" data-act="edit" data-t="schulden" data-id="${esc(x.s.id)}">
+    <div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(x.s.glaeubiger)}</h3><span class="small mute">${x.cnt} von ${x.n} Raten</span></div>
+    <div class="prog"><i style="width:${x.pct}%"></i></div>
+    <p class="small"><span class="pos">${money(x.paid)} bezahlt</span> · <span class="neg">${money(x.rest)} offen</span> von ${money(x.s.gesamt)}</p>
+    <p class="small mute" style="margin-top:6px">${money(x.s.rate)} am ${esc(x.s.tag)}. · ${x.rest > 0 ? `nächste Rate ${x.next ? fmtD(x.next) : '–'} · fertig am ${x.end ? fmtD(x.end) : '–'}` : 'abbezahlt'}</p>
+  </section>`).join('') || '<p class="empty">Keine Schulden eingetragen.</p>'}</div>`;
+}
+
+function pSteuer() {
+  const y = today0().getFullYear(), L = DB.steuer.filter(s => (parseD(s.datum) || {getFullYear:() => 0}).getFullYear() === y).sort((a, b) => (a.datum < b.datum ? 1 : -1));
+  const ho = homeofficeTage(y), hoEur = Math.min(ho * 6, 1260);
+  const am = L.filter(s => s.art === 'Arbeitsmittel'), amSum = am.reduce((a, s) => a + +s.betrag, 0);
+  const cl = L.filter(s => s.art === 'Clips'), clNet = cl.reduce((a, s) => a + +s.betrag - (+s.kosten || 0), 0);
+  const lstb = S('lstb_' + y) === 'ja';
+  const fehlt = [...L.filter(s => !s.beleg).map(s => `Beleg fehlt: ${esc(s.beschreibung)} (${fmtD(parseD(s.datum))})`), ...(lstb ? [] : ['Lohnsteuerbescheinigung ' + y + ' noch nicht abgehakt'])];
+  const row = s => `<div class="row" data-act="edit" data-t="steuer" data-id="${esc(s.id)}">${dateBox(parseD(s.datum))}<span class="t">${esc(s.beschreibung)}${s.coin ? ` <span class="small mute">${esc(s.menge)} ${esc(s.coin)}</span>` : ''}</span><span class="a">${money(s.betrag)}</span></div>`;
+  return `${head('Steuer ' + y, 'Sammelt alles fürs ELSTER-Formular', addBtn('steuer', 'Eintrag'))}
+  <div class="grid">
+    <section class="tile"><p class="lbl">Homeoffice-Tage bisher</p><p class="num m acc">${ho}</p><p class="small mute">× 6 € = ${money(hoEur)} (höchstens 1.260 €). Zählt automatisch Mo–Fr ohne Feiertage MV.</p>
+      <label class="f" style="margin:12px 0 0"><span>Urlaub / krank in ${y} (Tage)</span><input type="number" min="0" inputmode="numeric" data-set="abwesend_${y}" value="${esc(S('abwesend_' + y) || 0)}"></label></section>
+    <section class="tile"><p class="lbl">Clips: Nebeneinkünfte ${y}</p><p class="num m ${clNet >= 410 ? 'neg' : 'acc'}">${money(clNet)}</p>
+      <div class="prog"><i style="width:${Math.min(100, clNet / 410 * 100)}%"></i></div>
+      <p class="small mute">Grenze 410 € (Gewinn nach Kosten)</p>${clNet >= 410 ? '<div class="warn">Über 410 €: Die Clips-Gewinne müssen in die Steuererklärung (Anlage SO / Sonstige Einkünfte). Am besten kurz prüfen lassen.</div>' : clNet >= 330 ? '<div class="warn">Bald bei 410 €. Ab da wird es steuerpflichtig.</div>' : ''}</section>
+    <section class="tile"><p class="lbl">Arbeitsmittel</p><p class="num m">${money(amSum)}</p><p class="small mute">${am.length} Einträge</p></section>
+    <section class="tile"><p class="lbl">Was fehlt noch?</p>
+      <label class="check ${lstb ? 'done' : ''}"><input type="checkbox" data-set-check="lstb_${y}" ${lstb ? 'checked' : ''}><span>Lohnsteuerbescheinigung ${y} ist da</span></label>
+      ${fehlt.filter(x => !x.startsWith('Lohnsteuer')).map(x => `<div class="row"><span class="t small">${x}</span><span class="badge red">fehlt</span></div>`).join('')}
+      ${fehlt.length ? '' : '<p class="small pos" style="margin-top:8px">Alles beisammen.</p>'}</section>
+  </div>
+  <h2>Clips-Zahlungen</h2><div class="tile">${cl.map(row).join('') || '<p class="empty">Noch keine.</p>'}</div>
+  <h2>Arbeitsmittel</h2><div class="tile">${am.map(row).join('') || '<p class="empty">Noch keine.</p>'}</div>
+  ${L.some(s => s.art === 'Sonstiges') ? `<h2>Sonstiges</h2><div class="tile">${L.filter(s => s.art === 'Sonstiges').map(row).join('')}</div>` : ''}
+  <p class="small mute" style="margin-top:14px">Keine Steuerberatung. Werte zum Stand 2026; bitte jedes Jahr kurz prüfen.</p>`;
+}
+
+function shopKey() { const t = today0(), mo = addDays(t, -((t.getDay() + 6) % 7)); return 'einkauf-' + iso(mo); }
+function pEssen() {
+  const t = today0(), heute = planDay(t), idea = state.idea;
+  let done = {}; try { done = JSON.parse(localStorage.getItem(shopKey()) || '{}'); } catch (e) {}
+  const items = {}; PLAN_TAGE.forEach(tag => { const g = DB.gerichte.find(x => x.name === planOf(tag)); if (g && g.zutaten) String(g.zutaten).split(',').map(s => s.trim()).filter(Boolean).forEach(z => items[z.toLowerCase()] = items[z.toLowerCase()] || z); });
+  const opts = sel => `<option value="">–</option>${DB.gerichte.map(g => `<option ${g.name === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}`;
+  return `${head('Essen', 'Einfach halten: Vorschlag nehmen, fertig.')}
+  <div class="grid">
+    <section class="tile span2"><p class="lbl">Was esse ich heute?</p>
+      ${planOf(heute) && !idea ? `<p class="idea">${esc(planOf(heute))}</p><p class="small mute">steht im Wochenplan</p>` : idea ? `<p class="idea">${esc(idea.name)}</p><p class="small mute">${idea.minuten ? esc(idea.minuten) + ' Minuten' : ''}${idea.zutaten ? ' · ' + esc(idea.zutaten) : ''}</p>` : '<p class="mute">Ein Klick, ein Vorschlag aus deinen Gerichten.</p>'}
+      <div class="btns" style="margin-top:14px"><button class="btn pri" data-act="idea">${ico('wuerfel')}${idea ? 'Anderer Vorschlag' : 'Vorschlag'}</button>${idea ? '<button class="btn" data-act="idea-take">Für heute eintragen</button>' : ''}</div></section>
+    <section class="tile plan"><p class="lbl">Wochenplan</p>
+      ${PLAN_TAGE.map(tag => `<div class="row"><span class="t ${tag === heute ? 'acc' : ''}">${tag}</span><select class="inp" style="min-height:40px" data-plan="${tag}" aria-label="Gericht ${tag}">${opts(planOf(tag))}</select></div>`).join('')}
+      <div class="btns" style="margin-top:10px"><button class="btn sm" data-act="fill-week">Leere Tage füllen</button><button class="btn sm" data-act="clear-week">Woche leeren</button></div></section>
+    <section class="tile"><p class="lbl">Einkaufsliste (aus dem Wochenplan)</p>
+      ${Object.keys(items).length ? Object.entries(items).map(([k, z]) => `<label class="check ${done[k] ? 'done' : ''}"><input type="checkbox" data-shop="${esc(k)}" ${done[k] ? 'checked' : ''}><span>${esc(z)}</span></label>`).join('') : '<p class="empty">Plane ein paar Tage, dann steht hier, was du brauchst.</p>'}</section>
+  </div>
+  <h2>Meine Gerichte</h2><div class="tile">${DB.gerichte.map(g => `<div class="row" data-act="edit" data-t="gerichte" data-id="${esc(g.id)}"><span class="t">${esc(g.name)}</span><span class="small mute">${g.minuten ? esc(g.minuten) + ' Min' : ''}</span></div>`).join('') || '<p class="empty">Noch keine Gerichte.</p>'}</div>
+  <div class="btns" style="margin-top:12px">${addBtn('gerichte', 'Gericht')}</div>`;
+}
+
+function pDokumente() {
+  const mitLink = DB.dokumente.filter(d => d.link), ohne = DB.dokumente.filter(d => !d.link);
+  const safe = u => /^https:\/\//i.test(u) ? esc(u) : '#';
+  return `${head('Dokumente', 'Deine Google-Drive-Ordner als Abkürzung', addBtn('dokumente', 'Neu'))}
+  <div class="grid">${mitLink.map(d => `<section class="tile"><h3>${ico('dokumente')} ${esc(d.name)}</h3>${d.hinweis ? `<p class="small mute">${esc(d.hinweis)}</p>` : ''}
+    <div class="btns" style="margin-top:12px"><a class="btn sm pri" href="${safe(d.link)}" target="_blank" rel="noopener">In Drive öffnen</a><button class="btn sm" data-act="edit" data-t="dokumente" data-id="${esc(d.id)}">Ändern</button></div></section>`).join('')}</div>
+  <h2>Wo liegt was?</h2><div class="tile">${ohne.map(d => `<div class="row" data-act="edit" data-t="dokumente" data-id="${esc(d.id)}"><span class="t"><b>${esc(d.name)}</b> <span class="mute">${esc(d.hinweis)}</span></span></div>`).join('') || '<p class="empty">Noch keine Hinweise.</p>'}</div>
+  <p class="small mute" style="margin-top:12px">Sicherheit: Hier stehen nur Hinweise, wo etwas liegt. Passwörter, Steuer-ID und Kontonummern nie eintragen.</p>`;
+}
+
+function pEinstellungen() {
+  return `${head('Mehr')}
+  <div class="grid">${PAGES.filter(([p]) => p !== 'einstellungen' && p !== 'heute').map(([p, l]) => `<section class="tile" ${tileNav(p)}><h3 style="display:flex;gap:10px;align-items:center">${ico(p)}${l}</h3></section>`).join('')}</div>
+  <h2>Einstellungen</h2>
+  <section class="tile">
+    <label class="f"><span>Dein Name</span><input data-set="name" value="${esc(S('name') || '')}"></label>
+    <label class="f"><span>Warnen, wenn an einem Tag / in 7 Tagen mehr als so viel rausgeht (€)</span><input type="number" inputmode="numeric" data-set="warnschwelle" value="${esc(S('warnschwelle') || 300)}"></label>
+    <div class="btns">${IS_GAS ? (DB.posten.length ? '' : '<button class="btn pri" data-act="load-demo">Beispieldaten laden</button>') : '<button class="btn" data-act="reset-demo">Vorschau zurücksetzen</button>'}</div>
+  </section>
+  <h2>Verbindung zu deinen Daten</h2>
+  <section class="tile b">${IS_GAS ? '<p>Verbunden mit deiner Google-Tabelle.</p><div class="btns" style="margin-top:12px"><button class="btn sm" data-act="disconnect">Auf diesem Gerät trennen</button></div>'
+    : '<p class="small mute" style="margin-bottom:10px">Einmal pro Gerät: Verbindungs-Code einfügen. Er steht in deinem Google-Script (Funktion „verbindungsCode“). Niemandem schicken.</p><label class="f"><span>Verbindungs-Code</span><input id="conncode" autocomplete="off" spellcheck="false"></label><button class="btn pri" data-act="connect">Verbinden</button>'}</section>
+  <p class="demo">${IS_GAS ? 'Deine Daten liegen in deiner privaten Google-Tabelle „Life Hub Daten“.' : 'Vorschau mit erfundenen Beispieldaten. Änderungen bleiben nur in diesem Browser.'}</p>`;
+}
+
+const RENDER = {heute:pHeute, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
+
+function navHTML() {
+  const grpL = {todos:'Alltag', finanzen:'Geld', dokumente:'Mehr'};
+  $('#side').innerHTML = `<div class="logo"><b></b>Life Hub</div>` + PAGES.map(([p, l]) => `${grpL[p] ? `<div class="grp">${grpL[p]}</div>` : ''}<button data-act="nav" data-p="${p}" class="${state.page === p ? 'on' : ''}">${ico(p)}${l}</button>`).join('');
+  const bar = [['heute','Heute','heute',['heute']],['todos','Alltag','alltag',ALLTAG],['finanzen','Geld','finanzen',GELD],['einstellungen','Mehr','mehr',['dokumente','einstellungen']]];
+  $('#bar').innerHTML = bar.map(([p, l, i, grp]) => `<button data-act="nav" data-p="${p}" class="${grp.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
+}
+function render() {
+  if (!DB) return;
+  navHTML();
+  let html; try { html = RENDER[state.page](); } catch (e) { html = `<div class="warn">Fehler beim Anzeigen: ${esc(e.message)}</div>`; console.error(e); }
+  const demoNote = !IS_GAS ? '<p class="demo">Vorschau mit erfundenen Beispieldaten. Deine echten Daten verbindest du unter „Mehr“.</p>' : (!DB.posten.length && state.page === 'heute' ? '<div class="warn">Noch leer. Unter „Mehr“ kannst du Beispieldaten laden oder gleich unter „Abos“ und „Finanzen“ deine Posten eintragen.</div>' : '');
+  $('#main').innerHTML = html + (state.page === 'einstellungen' ? '' : demoNote);
+}
+function go(p) { if (!RENDER[p]) p = 'heute'; if (state.page !== p) state.idea = null; state.page = p; try { if (location.hash !== '#' + p) history.replaceState(null, '', '#' + p); } catch (e) {} render(); window.scrollTo(0, 0); }
+
+/* ============ Formular-Fenster ============ */
+function openForm(t, id, preset) {
+  const sc = SCHEMA[t]; if (!sc) return;
+  const row = id ? DB[t].find(r => r.id === id) : null, v = row || preset || {};
+  const fld = ([k, l, type, opts, req]) => {
+    const val = v[k] ?? (type === 'date' && req ? iso(today0()) : '');
+    if (type === 'select') return `<label class="f"><span>${l}</span><select name="${k}">${opts.map(o => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+    const dv = type === 'date' && val ? iso(parseD(val) || today0()) : val;
+    return `<label class="f"><span>${l}</span><input name="${k}" type="${type === 'number' ? 'text' : type}" ${type === 'number' ? 'inputmode="decimal"' : ''} value="${esc(type === 'number' && dv !== '' ? String(dv).replace('.', ',') : dv)}" ${req ? 'required' : ''}></label>`;
+  };
+  $('#sheet').innerHTML = `<form id="frm"><h2>${row ? sc.title + ' ändern' : 'Neu: ' + sc.title}</h2>${sc.hint ? `<p class="small mute" style="margin:-8px 0 14px">${sc.hint}</p>` : ''}
+    ${sc.fields.map(fld).join('')}
+    <div class="btns" style="margin-top:8px"><button class="btn pri" type="submit">Speichern</button><button class="btn" type="button" data-act="close">Abbrechen</button>${row ? '<button class="btn del" type="button" data-act="del">Löschen</button>' : ''}</div></form>`;
+  $('#ov').classList.add('open');
+  const frm = $('#frm'); frm.dataset.t = t; frm.dataset.id = row ? row.id : '';
+  frm.addEventListener('submit', e => {
+    e.preventDefault(); const out = {id: frm.dataset.id || uid()};
+    for (const [k, , type] of sc.fields) { let x = frm.elements[k].value.trim(); if (type === 'number' && x !== '') { x = parseFloat(x.replace(/\./g, '').replace(',', '.')); if (isNaN(x)) { toast('Bitte eine Zahl eintragen.'); return; } } out[k] = x; }
+    if (row) for (const k in row) if (!(k in out)) out[k] = row[k];
+    if (t === 'umsaetze' && !out.quelle) out.quelle = 'manuell';
+    if (t === 'todos' && out.erledigt === undefined) out.erledigt = '';
+    closeForm(); upsert(t, out); toast('Gespeichert');
+  });
+}
+function closeForm() { $('#ov').classList.remove('open'); $('#sheet').innerHTML = ''; }
+
+/* ============ CSV-Import (Norisbank) ============ */
+function splitCSV(l, sep) { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (c === '"') { if (q && l[i + 1] === '"') { cur += '"'; i++; } else q = !q; } else if (c === sep && !q) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(s => s.trim()); }
+const numDE = s => { s = String(s || '').replace(/[^\d,.\-+]/g, ''); if (!s) return 0; return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0; };
+function guessKat(text, b) {
+  const s = text.toLowerCase();
+  if (b > 0) return /lohn|gehalt|bezüge/.test(s) ? 'Gehalt' : 'Sonstiges';
+  if (/rewe|lidl|aldi|edeka|netto|penny|kaufland|norma|globus/.test(s)) return 'Lebensmittel';
+  if (/lieferando|wolt|mcdonald|burger king|restaurant|döner|imbiss|pizzeria/.test(s)) return 'Essen gehen';
+  if (/deutsche bahn|db vertrieb|tankstelle|aral|shell|esso|jet |flixbus/.test(s)) return 'Mobilität';
+  if (/amazon|zalando|otto|ebay|mediamarkt|saturn/.test(s)) return 'Shopping';
+  return 'Sonstiges';
+}
+function matchPosten(text, b) {
+  const s = text.toLowerCase(), a = Math.abs(b);
+  return DB.posten.some(p => p.name && s.includes(String(p.name).toLowerCase()) && Math.abs(a - +p.betrag) <= +p.betrag * .15)
+      || DB.schulden.some(x => x.glaeubiger && s.includes(String(x.glaeubiger).toLowerCase()) && Math.abs(a - +x.rate) <= +x.rate * .15);
+}
+function parseCSV(txt) {
+  const lines = txt.split(/\r?\n/), hi = lines.findIndex(l => /buchungstag/i.test(l));
+  if (hi < 0) throw new Error('In der Datei steht keine Spalte „Buchungstag“. Ist es der Umsatz-Export aus dem Norisbank-Online-Banking?');
+  const sep = (lines[hi].match(/;/g) || []).length >= (lines[hi].match(/,/g) || []).length ? ';' : ',';
+  const H = splitCSV(lines[hi], sep).map(h => h.toLowerCase());
+  const col = (...k) => H.findIndex(h => k.some(x => h.includes(x)));
+  const cD = col('buchungstag'), cN = col('begünstigter', 'auftraggeber', 'empfänger', 'zahlungspflichtiger'), cV = col('verwendungszweck'),
+    cU = col('umsatzart'), cB = H.findIndex(h => h === 'betrag' || /^betrag/.test(h)), cS = H.findIndex(h => h === 'soll' || /^soll/.test(h)), cH = H.findIndex(h => h === 'haben' || /^haben/.test(h));
+  const rows = [];
+  for (const l of lines.slice(hi + 1)) {
+    if (!l.trim()) continue; const c = splitCSV(l, sep), d = parseD(c[cD]); if (!d) continue;
+    const b = r2(cB >= 0 ? numDE(c[cB]) : numDE(c[cH]) - Math.abs(numDE(c[cS]))); if (!b) continue;
+    const text = ((cN >= 0 && c[cN]) || (cV >= 0 && c[cV]) || (cU >= 0 && c[cU]) || 'Buchung').replace(/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]){10,30}\b/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const full = [text, cV >= 0 ? c[cV] : ''].join(' ');
+    rows.push({id:uid(), datum:iso(d), text, betrag:b, kategorie: matchPosten(full, b) ? 'Posten' : guessKat(full, b), quelle:'CSV'});
+  }
+  return rows;
+}
+function findRecurring(all) {
+  const key = s => String(s).toLowerCase().replace(/[^a-zäöüß ]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
+  const G = {}; all.filter(u => +u.betrag < 0 && u.kategorie !== 'Posten').forEach(u => { const k = key(u.text); if (k.length > 2) (G[k] = G[k] || []).push(u); });
+  const have = new Set(DB.posten.map(p => String(p.name).toLowerCase()));
+  const out = [];
+  for (const L of Object.values(G)) {
+    const byM = {}; L.forEach(u => byM[u.datum.slice(0, 7)] = u); const ms = Object.values(byM); if (ms.length < 2) continue;
+    const am = ms.map(u => -u.betrag).sort((a, b) => a - b), med = am[Math.floor(am.length / 2)];
+    const same = ms.filter(u => Math.abs(-u.betrag - med) <= med * .1); if (same.length < 2) continue;
+    const days = same.map(u => +u.datum.slice(8, 10)).sort((a, b) => a - b); if (days[days.length - 1] - days[0] > 6) continue;
+    const name = same[same.length - 1].text; if (have.has(name.toLowerCase())) continue;
+    out.push({name, betrag:r2(med), tag:days[Math.floor(days.length / 2)], start:same.map(u => u.datum).sort()[0], mal:same.length});
+  }
+  return out;
+}
+function openCSV() {
+  state.csv = null;
+  $('#sheet').innerHTML = `<h2>Norisbank-Umsätze importieren</h2>
+    <p class="small mute" style="margin-bottom:14px">Im Online-Banking: Umsätze → Zeitraum wählen → Export als CSV. Die Datei hier auswählen. Kontonummern werden nicht gespeichert.</p>
+    <label class="f"><span>CSV-Datei</span><input type="file" accept=".csv,text/csv" id="csvf"></label>
+    <div id="csvout"></div><div class="btns" style="margin-top:12px"><button class="btn" data-act="close">Schließen</button></div>`;
+  $('#ov').classList.add('open');
+  $('#csvf').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return;
+    const read = enc => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsText(f, enc); });
+    read('utf-8').then(t => t.indexOf(String.fromCharCode(65533)) >= 0 ? read('windows-1252') : t).then(txt => {
+      try {
+        const rows = parseCSV(txt), seen = new Set(DB.umsaetze.map(u => u.datum + '|' + u.betrag + '|' + u.text));
+        const neu = rows.filter(r => !seen.has(r.datum + '|' + r.betrag + '|' + r.text)), rec = findRecurring([...DB.umsaetze, ...neu]);
+        state.csv = {neu, rec};
+        $('#csvout').innerHTML = `<div class="tile" style="margin-top:6px"><p><b>${rows.length}</b> Buchungen gefunden, <b>${neu.length}</b> davon neu.</p>
+          <p class="small mute">${neu.filter(r => r.kategorie === 'Posten').length} gehören zu schon eingetragenen Posten und werden nicht doppelt gezählt.</p>
+          ${neu.length ? '<div class="btns" style="margin-top:10px"><button class="btn pri" data-act="csv-go">Importieren</button></div>' : ''}</div>
+          ${rec.length ? `<h3 style="margin-top:16px">Sieht regelmäßig aus</h3><p class="small mute" style="margin-bottom:6px">Als festen Posten anlegen? Dann erscheint er jeden Monat automatisch.</p>
+          ${rec.map((x, i) => `<div class="row"><span class="t">${esc(x.name)} <span class="small mute">${money(x.betrag)} um den ${x.tag}. · ${x.mal}×</span></span><button class="btn sm" data-act="csv-rec" data-i="${i}">Anlegen</button></div>`).join('')}` : ''}`;
+      } catch (err) { $('#csvout').innerHTML = `<div class="warn">${esc(err.message)}</div>`; }
+    });
+  });
+}
+
+/* ============ Toast ============ */
+let tt; function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 2600); }
+
+/* ============ Ereignisse ============ */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) { if (e.target.id === 'ov') closeForm(); return; }
+  const a = el.dataset.act;
+  if (a === 'nav') go(el.dataset.p);
+  else if (a === 'add') openForm(el.dataset.t);
+  else if (a === 'edit') openForm(el.dataset.t, el.dataset.id);
+  else if (a === 'close') closeForm();
+  else if (a === 'del') { if (el.dataset.sure) { const f = $('#frm'); closeForm(); removeRow(f.dataset.t, f.dataset.id); toast('Gelöscht'); } else { el.dataset.sure = 1; el.textContent = 'Wirklich löschen?'; } }
+  else if (a === 'idea') { state.idea = pickIdea(state.idea && state.idea.name); if (!state.idea) toast('Leg zuerst ein paar Gerichte an.'); render(); }
+  else if (a === 'idea-take') { const tag = planDay(today0()); upsert('wochenplan', {id:tag, gericht:state.idea.name}); state.idea = null; render(); toast('Für heute eingetragen'); }
+  else if (a === 'fill-week') { PLAN_TAGE.filter(tag => !planOf(tag)).forEach(tag => { const g = pickIdea(); if (g) upsert('wochenplan', {id:tag, gericht:g.name}); }); toast('Woche gefüllt'); }
+  else if (a === 'clear-week') { PLAN_TAGE.filter(planOf).forEach(tag => upsert('wochenplan', {id:tag, gericht:''})); }
+  else if (a === 'cal-m') { const d = new Date(state.calY, state.calM + +el.dataset.dir, 1); state.calY = d.getFullYear(); state.calM = d.getMonth(); state.calSel = null; render(); }
+  else if (a === 'cal-day') { const d = +el.dataset.d; state.calSel = d && state.calSel !== d ? d : null; render(); }
+  else if (a === 'fin-m') { const d = new Date(state.finY, state.finM + +el.dataset.dir, 1); state.finY = d.getFullYear(); state.finM = d.getMonth(); render(); }
+  else if (a === 'csv') openCSV();
+  else if (a === 'csv-go') { const n = state.csv.neu.length; addMany('umsaetze', state.csv.neu); state.csv.neu = []; closeForm(); toast(n + ' Buchungen importiert'); }
+  else if (a === 'csv-rec') { const x = state.csv.rec[+el.dataset.i]; upsert('posten', {id:uid(), name:x.name, kategorie:'Abo', betrag:x.betrag, rhythmus:'monatlich', tag:x.tag, start:x.start, ende:'', kuendbarBis:'', notiz:'Aus CSV erkannt'}); el.disabled = true; el.textContent = 'Angelegt'; toast('Als Abo angelegt. Unter „Abos“ änderbar.'); }
+  else if (a === 'connect') { const c = parseCode($('#conncode').value); if (!c) { toast('Der Code sieht nicht richtig aus.'); return; } try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (x) {} location.reload(); }
+  else if (a === 'disconnect') { try { localStorage.removeItem(CFG_KEY); localStorage.removeItem('lifehub-cache'); } catch (x) {} location.reload(); }
+  else if (a === 'reset-demo') { DB = demoDB(); saveLocal(); render(); toast('Vorschau zurückgesetzt'); }
+  else if (a === 'load-demo') { const d = demoDB(); ['todos','termine','sachen','posten','schulden','umsaetze','steuer','gerichte','wochenplan','dokumente'].forEach(t => addMany(t, d[t])); Object.entries(d.einstellungen).forEach(([k, v]) => { if (!S(k)) setSetting(k, v); }); toast('Beispieldaten geladen'); }
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.set) { setSetting(el.dataset.set, el.type === 'number' ? (+el.value || 0) : el.value.trim()); render(); }
+  else if (el.dataset.setCheck) { setSetting(el.dataset.setCheck, el.checked ? 'ja' : ''); render(); }
+  else if (el.dataset.plan) upsert('wochenplan', {id:el.dataset.plan, gericht:el.value});
+  else if (el.dataset.todo) { const x = DB.todos.find(r => r.id === el.dataset.todo); if (x) { upsert('todos', {...x, erledigt: el.checked ? iso(today0()) : ''}); if (el.checked) toast('Erledigt'); } }
+  else if (el.dataset.shop !== undefined) { let d = {}; try { d = JSON.parse(localStorage.getItem(shopKey()) || '{}'); d[el.dataset.shop] = el.checked; localStorage.setItem(shopKey(), JSON.stringify(d)); } catch (x) {} el.closest('.check').classList.toggle('done', el.checked); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeForm(); });
+window.addEventListener('hashchange', () => { const p = location.hash.slice(1); if (p && p !== state.page && RENDER[p]) go(p); });
+
+/* ============ Start ============ */
+function normalize(raw) {
+  const db = emptyDB();
+  for (const k in db) if (k !== 'einstellungen' && Array.isArray(raw[k])) db[k] = raw[k];
+  if (Array.isArray(raw.einstellungen)) raw.einstellungen.forEach(r => db.einstellungen[r.id] = r.wert); else if (raw.einstellungen) db.einstellungen = raw.einstellungen;
+  return db;
+}
+const t0 = today0(); state.calY = state.finY = t0.getFullYear(); state.calM = state.finM = t0.getMonth();
+const startPage = (location.hash || '').slice(1);
+if (IS_GAS) {
+  let cached = null; try { cached = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) {}
+  if (cached) { DB = normalize(cached); go(startPage); }
+  gas('hubLaden').then(raw => { DB = normalize(raw || {}); saveLocal(); if (!document.getElementById('ov').classList.contains('open')) go(state.page === 'heute' && !cached ? startPage : state.page); })
+    .catch(e => { if (cached) toast('Offline: zeige letzten Stand.'); else $('#main').innerHTML = `<div class="warn">Konnte die Daten nicht laden: ${esc(e.message || e)}<br><br>Prüfe unter „Mehr“ den Verbindungs-Code.</div>`; if (!cached) { DB = emptyDB(); navHTML(); } });
+} else {
+  let stored = null; try { stored = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) {}
+  DB = stored ? normalize(stored) : demoDB();
+  go(startPage);
+}
+if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
