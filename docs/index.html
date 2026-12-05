@@ -203,14 +203,14 @@ const IC = {
   alltag:'<path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
   stift:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', links:'<path d="M15 18l-6-6 6-6"/>', rechts:'<path d="M9 18l6-6-6-6"/>',
-  upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', wuerfel:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/>'
+  upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', backup:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>', wuerfel:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/>'
 };
 const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[k] || ''}</svg>`;
 
 const PAGES = [
   ['heute','Heute'],['todos','To-Dos'],['termine','Termine'],['essen','Essen'],['sachen','Meine Sachen'],
   ['finanzen','Finanzen'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],
-  ['dokumente','Dokumente'],['einstellungen','Einstellungen']];
+  ['dokumente','Dokumente'],['backup','Backup'],['einstellungen','Einstellungen']];
 const ALLTAG = ['todos','termine','essen','sachen'];
 const GELD = ['finanzen','kalender','abos','schulden','steuer'];
 const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : null;
@@ -261,7 +261,7 @@ const SCHEMA = {
 /* ============ Daten ============ */
 let DB = null;
 const LS = IS_GAS ? 'lifehub-cache' : 'lifehub-vorschau-v2';
-const state = {page:'heute', calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null};
+const state = {page:'heute', calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null, backups:null, backupBusy:false};
 
 function emptyDB() { return {todos:[], termine:[], sachen:[], posten:[], schulden:[], umsaetze:[], steuer:[], gerichte:[], wochenplan:[], dokumente:[], einstellungen:{}}; }
 
@@ -693,7 +693,7 @@ function pDokumente() {
 
 function pEinstellungen() {
   return `${head('Mehr')}
-  <div class="grid">${PAGES.filter(([p]) => p !== 'einstellungen' && p !== 'heute').map(([p, l]) => `<section class="tile" ${tileNav(p)}><h3 style="display:flex;gap:10px;align-items:center">${ico(p)}${l}</h3></section>`).join('')}</div>
+  <div class="grid">${[['backup','Backup'], ...PAGES.filter(([p]) => p !== 'einstellungen' && p !== 'heute' && p !== 'backup')].map(([p, l]) => `<section class="tile" ${tileNav(p)}><h3 style="display:flex;gap:10px;align-items:center">${ico(p)}${l}</h3></section>`).join('')}</div>
   <h2>Einstellungen</h2>
   <section class="tile">
     <label class="f"><span>Dein Name</span><input data-set="name" value="${esc(S('name') || '')}"></label>
@@ -706,12 +706,32 @@ function pEinstellungen() {
   <p class="demo">${IS_GAS ? 'Deine Daten liegen in deiner privaten Google-Tabelle „Life Hub Daten“.' : 'Vorschau mit erfundenen Beispieldaten. Änderungen bleiben nur in diesem Browser.'}</p>`;
 }
 
-const RENDER = {heute:pHeute, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
+function pBackup() {
+  const auto = '<p class="small mute" style="margin-top:8px">Automatisch: jede Nacht um ca. 3 Uhr eine Kopie deiner Daten-Tabelle in deinen Google-Drive-Ordner „Life Hub Backups“. Die letzten 14 bleiben.</p>';
+  const btn = `<button class="btn pri" data-act="backup-now" ${state.backupBusy ? 'disabled' : ''}>${ico('backup')}${state.backupBusy ? 'Sichere …' : 'Jetzt sichern'}</button>`;
+  if (!IS_GAS) return `${head('Backup', 'Deine Daten sind doppelt gesichert')}<section class="tile b"><p>In der Vorschau gibt es keine Backups. Sobald dein Gerät verbunden ist, siehst du hier alle Sicherungen.</p>${auto}</section>`;
+  if (!state.backups) { if (!state.backupBusy) { state.backupBusy = true; gas('backupListe').then(b => { state.backups = b; }).catch(e => toast('Backups konnten nicht geladen werden: ' + (e.message || e))).finally(() => { state.backupBusy = false; if (state.page === 'backup') render(); }); }
+    return `${head('Backup', 'Deine Daten sind doppelt gesichert')}<p class="empty">Lade Backups …</p>`; }
+  const L = state.backups.liste || [], last = L[0], ld = last ? parseD(last.datum) : null, alt = ld ? dayDiff(ld, today0()) : null;
+  const safe = u => /^https:\/\//i.test(u) ? esc(u) : '#';
+  return `${head('Backup', 'Deine Daten sind doppelt gesichert', btn)}
+  <div class="grid">
+    <section class="tile ${alt == null || alt > 2 ? 'rd' : 'b'}"><p class="lbl"><span class="dot"></span>Letztes Backup</p>
+      <p class="num m ${alt == null || alt > 2 ? 'neg' : 'blu'}">${last ? esc(last.datum.slice(8, 10) + '.' + last.datum.slice(5, 7) + '.' + last.datum.slice(0, 4)) : 'noch keins'}</p>
+      <p class="small mute">${last ? esc(last.datum.slice(11)) + ' Uhr · ' + rel(-alt) : 'Drück auf „Jetzt sichern“.'}</p>${alt > 2 ? '<div class="warn">Das letzte Backup ist schon älter. Drück auf „Jetzt sichern“.</div>' : ''}</section>
+    <section class="tile b"><p class="lbl"><span class="dot"></span>So funktioniert es</p>${auto}
+      <div class="btns" style="margin-top:12px"><a class="btn sm" href="${safe(state.backups.ordner)}" target="_blank" rel="noopener">Backup-Ordner in Drive öffnen</a></div></section>
+  </div>
+  <h2>Alle Backups (${L.length})</h2><div class="tile b">${L.map(b => `<div class="row"><span class="t">${esc(b.name)}<br><span class="small mute">${esc(b.datum)} Uhr</span></span><a class="btn sm" href="${safe(b.url)}" target="_blank" rel="noopener">Öffnen</a></div>`).join('') || '<p class="empty">Noch keine Backups.</p>'}</div>
+  <p class="small mute" style="margin-top:12px">Falls mal etwas schiefgeht: Backup öffnen, dort sind alle Daten. Claude kann sie dann zurückspielen.</p>`;
+}
+
+const RENDER = {heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
 
 function navHTML() {
   const grpL = {todos:'Alltag', finanzen:'Geld', dokumente:'Mehr'};
   $('#side').innerHTML = `<div class="logo"><b></b>Life Hub</div>` + PAGES.map(([p, l]) => `${grpL[p] ? `<div class="grp">${grpL[p]}</div>` : ''}<button data-act="nav" data-p="${p}" class="${state.page === p ? 'on' : ''}">${ico(p)}${l}</button>`).join('');
-  const bar = [['heute','Heute','heute',['heute']],['todos','Alltag','alltag',ALLTAG],['finanzen','Geld','finanzen',GELD],['einstellungen','Mehr','mehr',['dokumente','einstellungen']]];
+  const bar = [['heute','Heute','heute',['heute']],['todos','Alltag','alltag',ALLTAG],['finanzen','Geld','finanzen',GELD],['einstellungen','Mehr','mehr',['dokumente','backup','einstellungen']]];
   $('#bar').innerHTML = bar.map(([p, l, i, grp]) => `<button data-act="nav" data-p="${p}" class="${grp.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
 }
 function render() {
@@ -847,6 +867,7 @@ document.addEventListener('click', e => {
   else if (a === 'csv-rec') { const x = state.csv.rec[+el.dataset.i]; upsert('posten', {id:uid(), name:x.name, kategorie:'Abo', betrag:x.betrag, rhythmus:'monatlich', tag:x.tag, start:x.start, ende:'', kuendbarBis:'', notiz:'Aus CSV erkannt'}); el.disabled = true; el.textContent = 'Angelegt'; toast('Als Abo angelegt. Unter „Abos“ änderbar.'); }
   else if (a === 'connect') { const c = parseCode($('#conncode').value); if (!c) { toast('Der Code sieht nicht richtig aus.'); return; } try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (x) {} location.reload(); }
   else if (a === 'disconnect') { try { localStorage.removeItem(CFG_KEY); localStorage.removeItem('lifehub-cache'); } catch (x) {} location.reload(); }
+  else if (a === 'backup-now') { if (!IS_GAS) { toast('In der Vorschau gibt es keine Backups.'); return; } state.backupBusy = true; render(); gas('backupJetzt').then(b => { state.backups = b; toast('Backup gespeichert'); }).catch(e => toast('Backup hat nicht geklappt: ' + (e.message || e))).finally(() => { state.backupBusy = false; render(); }); }
   else if (a === 'reset-demo') { DB = demoDB(); saveLocal(); render(); toast('Vorschau zurückgesetzt'); }
   else if (a === 'load-demo') { const d = demoDB(); ['todos','termine','sachen','posten','schulden','umsaetze','steuer','gerichte','wochenplan','dokumente'].forEach(t => addMany(t, d[t])); Object.entries(d.einstellungen).forEach(([k, v]) => { if (!S(k)) setSetting(k, v); }); toast('Beispieldaten geladen'); }
 });
