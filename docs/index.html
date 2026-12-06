@@ -677,6 +677,7 @@ function pHeute() {
       <p class="small" style="margin-top:6px">${f.restBis >= 0 ? 'Gewinn' : 'Verlust'} live: <b class="${f.restBis >= 0 ? 'pos' : 'neg'}">${f.restBis >= 0 ? '+' : '−'}${money(Math.abs(f.restBis))}</b> · Ende ${MON[t.getMonth()]}: <span class="${f.rest >= 0 ? 'pos' : 'neg'}">${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</span></p>
       ${next ? `<p class="small" style="margin-top:10px">Nächste Abbuchung: <b>${esc(next.name)}</b> <span class="neg">${money(-next.betrag)}</span> ${rel(dayDiff(t, next.d))}</p>` : ''}
       ${weekSum > ws ? `<div class="warn">In 7 Tagen gehen ${money(weekSum)} raus.</div>` : ''}
+      ${t.getDay() === 1 && (() => { const lb = lastBuchung(); return !lb || (t - lb) / 864e5 >= 5; })() ? '<div class="warn">Montag: Kontoauszug holen und importieren.</div>' : ''}
     </section>
   </div>`;
 }
@@ -1306,6 +1307,19 @@ function findRecurring(all) {
   }
   return out;
 }
+// Findet von Hand eingetragene Buchungen, die dieselbe Bank-Buchung sind (gleicher Betrag, höchstens 3 Tage Abstand)
+function findManuell(rows) {
+  const man = DB.umsaetze.filter(u => u.quelle === 'manuell'), used = new Set(), hits = [];
+  for (const r of rows) {
+    const rd = parseD(r.datum); if (!rd) continue;
+    let best = null, bd = 4;
+    for (const u of man) { if (used.has(u.id) || Math.abs(+u.betrag - r.betrag) > .005) continue;
+      const ud = parseD(u.datum); if (!ud) continue;
+      const dd = Math.abs(ud - rd) / 864e5; if (dd <= 3 && dd < bd) { bd = dd; best = u; } }
+    if (best) { used.add(best.id); if (best.kategorie) r.kategorie = best.kategorie; hits.push({neu:r, alt:best}); }
+  }
+  return hits;
+}
 function openCSV() {
   state.csv = null;
   $('#sheet').innerHTML = `<h2>Norisbank-Umsätze importieren</h2>
@@ -1319,9 +1333,11 @@ function openCSV() {
       try {
         const rows = parseCSV(txt), seen = new Set(DB.umsaetze.map(u => u.datum + '|' + u.betrag + '|' + u.text));
         const neu = rows.filter(r => !seen.has(r.datum + '|' + r.betrag + '|' + r.text)), rec = findRecurring([...DB.umsaetze, ...neu]);
-        state.csv = {neu, rec};
+        const hits = findManuell(neu);
+        state.csv = {neu, rec, hits};
         $('#csvout').innerHTML = `<div class="tile" style="margin-top:6px"><p><b>${rows.length}</b> Buchungen gefunden, <b>${neu.length}</b> davon neu.</p>
           <p class="small mute">${neu.filter(r => r.kategorie === 'Posten').length} gehören zu schon eingetragenen Posten und werden nicht doppelt gezählt.</p>
+          ${hits.length ? `<p class="small mute"><b>${hits.length}</b> stimmen mit einem von Hand eingetragenen Eintrag überein (gleicher Betrag, ±3 Tage). Der Hand-Eintrag wird durch die Bank-Buchung ersetzt, damit nichts doppelt zählt.</p>` : ''}
           ${neu.length ? '<div class="btns" style="margin-top:10px"><button class="btn pri" data-act="csv-go">Importieren</button></div>' : ''}</div>
           ${rec.length ? `<h3 style="margin-top:16px">Sieht regelmäßig aus</h3><p class="small mute" style="margin-bottom:6px">Als festen Posten anlegen? Dann erscheint er jeden Monat automatisch.</p>
           ${rec.map((x, i) => `<div class="row"><span class="t">${esc(x.name)} <span class="small mute">${money(x.betrag)} um den ${x.tag}. · ${x.mal}×</span></span><button class="btn sm" data-act="csv-rec" data-i="${i}">Anlegen</button></div>`).join('')}` : ''}`;
@@ -1380,7 +1396,7 @@ document.addEventListener('click', e => {
   else if (a === 'kst-save') { const v = String($('#kst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('kontostand', r2(+v) + '|' + iso(today0()) + '|' + Date.now()); render(); toast('Kontostand gespeichert'); }
   else if (a === 'fin-m') { const d = new Date(state.finY, state.finM + +el.dataset.dir, 1); state.finY = d.getFullYear(); state.finM = d.getMonth(); render(); }
   else if (a === 'csv') openCSV();
-  else if (a === 'csv-go') { const n = state.csv.neu.length; addMany('umsaetze', state.csv.neu); state.csv.neu = []; closeForm(); toast(n + ' Buchungen importiert'); }
+  else if (a === 'csv-go') { const n = state.csv.neu.length, alt = (state.csv.hits || []).map(h => h.alt.id); alt.forEach(id => removeRow('umsaetze', id)); addMany('umsaetze', state.csv.neu); state.csv.neu = []; closeForm(); toast(n + ' Buchungen importiert' + (alt.length ? ', ' + alt.length + ' Hand-Einträge ersetzt' : '')); }
   else if (a === 'csv-rec') { const x = state.csv.rec[+el.dataset.i]; upsert('posten', {id:uid(), name:x.name, kategorie:'Abo', betrag:x.betrag, rhythmus:'monatlich', tag:x.tag, start:x.start, ende:'', kuendbarBis:'', notiz:'Aus CSV erkannt'}); el.disabled = true; el.textContent = 'Angelegt'; toast('Als Abo angelegt. Unter „Abos“ änderbar.'); }
   else if (a === 'connect') { const c = parseCode($('#conncode').value); if (!c) { toast('Der Code sieht nicht richtig aus.'); return; } try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (x) {} location.reload(); }
   else if (a === 'disconnect') { try { localStorage.removeItem(CFG_KEY); localStorage.removeItem('lifehub-cache'); } catch (x) {} location.reload(); }
