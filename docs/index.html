@@ -631,6 +631,30 @@ function pAbos() {
   <h2>Versicherungen</h2><div class="grid">${grp('Versicherung').map(card).join('') || '<p class="empty">Keine.</p>'}</div>`;
 }
 
+/* Preis-Verlauf eines festen Postens aus den echten Umsätzen */
+const PREIS_STOP = ['norisbank','debitkarte','paypal','miete','handy','internet','strom','speicher','schulden','gebühren','bankgebühren','online','gmbh'];
+function preisVerlauf(p) {
+  const ws = String(p.name || '').toLowerCase().split(/[^a-zäöüß0-9]+/).filter(w => w.length >= 4 && !PREIS_STOP.includes(w)), cur = +p.betrag;
+  if (!ws.length || !cur || /schulden/i.test(p.name)) return null;
+  const L = DB.umsaetze.filter(u => +u.betrag < 0 && ws.some(w => String(u.text || '').toLowerCase().includes(w)) && Math.abs(Math.abs(u.betrag) - cur) <= cur * .5)
+    .map(u => ({d:String(u.datum), a:Math.abs(+u.betrag)})).sort((a, b) => (a.d < b.d ? -1 : 1));
+  const byM = {}; L.forEach(x => { byM[x.d.slice(0, 7)] = x.a; });
+  const pts = Object.entries(byM).map(([m, a]) => ({m, a:r2(a)}));
+  if (pts.length < 3) return null;
+  const first = pts[0].a, last = pts[pts.length - 1].a;
+  if (Math.abs(last - first) < .01 || (Math.abs(pts[pts.length - 2].a - last) > .01 && Math.abs(last - cur) > .01)) return null;
+  const since = pts.find(x => Math.abs(x.a - last) < .01);
+  return {p, pts, first, last, pct:(last - first) / first * 100, since:since.m};
+}
+function preisChart(v) {
+  const W = 300, H = 70, n = v.pts.length, A = v.pts.map(x => x.a), lo = Math.min(...A) * .97, hi = Math.max(...A) * 1.02;
+  const X = i => n > 1 ? i / (n - 1) * W : 0, Y = a => H - (a - lo) / (hi - lo || 1) * H;
+  let d = ''; v.pts.forEach((x, i) => { d += i ? ` H${X(i).toFixed(1)} V${Y(x.a).toFixed(1)}` : `M0 ${Y(x.a).toFixed(1)}`; });
+  const col = v.last > v.first ? 'var(--r)' : 'var(--g)';
+  return `<svg viewBox="-2 -4 ${W + 4} ${H + 8}" preserveAspectRatio="none" style="width:100%;height:76px;margin-top:8px" aria-hidden="true"><path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px ${col})"/></svg>
+    <div class="small mute" style="display:flex;justify-content:space-between"><span>${MON[+v.pts[0].m.slice(5) - 1].slice(0, 3)} ${v.pts[0].m.slice(0, 4)}</span><span>${MON[+v.pts[n - 1].m.slice(5) - 1].slice(0, 3)} ${v.pts[n - 1].m.slice(0, 4)}</span></div>`;
+}
+
 function pFixkosten() {
   const proMonat = p => +p.betrag / (STEP[p.rhythmus] || 1);
   const L = DB.posten.filter(p => p.kategorie !== 'Einnahme' && (!parseD(p.ende) || parseD(p.ende) >= today0()))
@@ -648,6 +672,13 @@ function pFixkosten() {
     <section class="tile"><p class="lbl">Aufgeteilt</p>
       ${arten.map(([k, v]) => `<div class="row"><span class="t">${nameArt[k]}</span><span class="a neg">${money(v)}</span></div>`).join('') || '<p class="empty">Noch nichts eingetragen.</p>'}</section>
   </div>
+  ${(() => { const V = DB.posten.filter(p => p.kategorie !== 'Einnahme').map(preisVerlauf).filter(Boolean).sort((a, b) => b.pct - a.pct);
+    if (!V.length) return '';
+    return `<h2>Preise verändert</h2><div class="grid">${V.map(v => `<section class="tile ${v.last > v.first ? 'rd' : 'b'}" data-act="edit" data-t="posten" data-id="${esc(v.p.id)}">
+      <div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(v.p.name)}</h3><span class="${v.last > v.first ? 'neg' : 'pos'}" style="white-space:nowrap;font-weight:700">${v.pct > 0 ? '▲ +' : '▼ '}${v.pct.toFixed(1).replace('.', ',')} %</span></div>
+      <p class="small">von <b>${money(v.first)}</b> auf <b>${money(v.last)}</b> · seit ${MON[+v.since.slice(5) - 1]} ${v.since.slice(0, 4)}</p>
+      <p class="small mute">${v.last > v.first ? 'Mehr' : 'Weniger'}: ${money(Math.abs(v.last - v.first))} im Monat · ${money(Math.abs(v.last - v.first) * 12)} im Jahr</p>
+      ${preisChart(v)}</section>`).join('')}</div>`; })()}
   <h2>Alle festen Kosten · größte zuerst</h2>
   <div class="tile">${L.map(x => `<div data-act="edit" data-t="${x.t}" data-id="${esc(x.id)}" style="cursor:pointer;padding:8px 0">
     <div class="row" style="padding:0"><span class="t">${esc(x.name)} <span class="small mute">${esc(nameArt[x.art] || x.art)} · am ${esc(x.tag)}.${x.rh !== 'monatlich' ? ' · ' + esc(x.rh) : ''}</span></span><span class="a neg">${money(x.mon)}</span></div>
