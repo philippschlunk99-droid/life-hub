@@ -195,7 +195,7 @@ const rel = n => n === 0 ? 'heute' : n === 1 ? 'morgen' : n === -1 ? 'gestern' :
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const STEP = {'monatlich':1, 'vierteljährlich':3, 'halbjährlich':6, 'jährlich':12};
 const PLAN_TAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
-const KATS = ['Offen','Wohnen','Lebensmittel','Essen gehen','Drogerie','Gesundheit','Mobilität','Shopping','Freizeit','Glücksspiel','Handy & Internet','Abos','Versicherung','Schulden','Bargeld','Gebühren','Steuer & Beratung','Clips','Sonstiges',
+const KATS = ['Offen','Wohnen','Lebensmittel','Essen gehen','Drogerie','Gesundheit','Mobilität','Shopping','Freizeit','Glücksspiel','Handy & Internet','Abos','Google Play','Versicherung','Schulden','Bargeld','Gebühren','Steuer & Beratung','Clips','Sonstiges',
   'Gehalt','Arbeitsamt','Steuererstattung','Sonstige Einnahme','Umbuchung','Posten'];
 const NICHT_ZAEHLEN = ['Umbuchung','Posten']; // eigene Überweisungen zählen nicht als Gewinn/Verlust
 
@@ -449,10 +449,10 @@ function fin(y, m) {
   occ.forEach(o => finde(o, false)); occ.filter(o => !hit.has(o)).forEach(o => finde(o, true));
   const done = [], open = [];
   occ.forEach(o => { const u = hit.get(o);
-    if (u) done.push({...o, d:parseD(u.datum), betrag:+u.betrag, echt:true});
+    if (u) done.push({...o, d:parseD(u.datum), betrag:+u.betrag, echt:true, zweck:u.zweck});
     else if (o.d >= curStart || (lastD && o.d > lastD)) open.push({...o, faellig:o.d <= t}); });
   const um = L.filter(u => !used.has(u.id));
-  um.forEach(u => done.push({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id, kat:u.kategorie || 'Offen'}));
+  um.forEach(u => done.push({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id, kat:u.kategorie || 'Offen', zweck:u.zweck}));
   const sum = (A, f) => r2(A.filter(f).reduce((a, o) => a + Math.abs(o.betrag), 0));
   const pos = o => o.betrag > 0, neg = o => o.betrag < 0, alle = [...done, ...open];
   const einBis = sum(done, pos), einKommt = sum(open, pos), ausBis = sum(done, neg), ausKommt = sum(open, neg);
@@ -489,7 +489,7 @@ function pickIdea(exclude) {
 const tileNav = p => `data-act="nav" data-p="${p}"`;
 const amt = b => `<span class="a ${b < 0 ? 'neg' : 'pos'}">${b < 0 ? '−' : '+'}${money(Math.abs(b))}</span>`;
 const dateBox = d => `<div class="date">${WD[d.getDay()]}<b>${d.getDate()}</b></div>`;
-const occRow = o => `<div class="row" data-act="edit" data-t="${o.t}" data-id="${esc(o.id)}">${dateBox(o.d)}<span class="t">${esc(o.name)}${o.kat ? `<br><span class="small ${o.kat === 'Offen' ? 'acc' : 'mute'}">${esc(o.kat === 'Offen' ? 'Kategorie fehlt' : o.kat)}</span>` : o.art ? `<br><span class="small ${o.faellig ? 'acc' : 'mute'}">${esc(o.art === 'Rate' ? 'Schulden-Rate' : o.art)} · ${o.echt ? (o.betrag > 0 ? 'eingegangen' : 'abgebucht') : o.faellig ? (o.betrag > 0 ? 'noch nicht da' : 'noch nicht abgebucht') : 'kommt automatisch'}</span>` : ''}</span>${amt(o.betrag)}</div>`;
+const occRow = o => `<div class="row" data-act="edit" data-t="${o.t}" data-id="${esc(o.id)}">${dateBox(o.d)}<span class="t">${esc(o.name)}${o.zweck ? `<br><span class="small mute" style="opacity:.8">${esc(o.zweck)}</span>` : ''}${o.kat ? `<br><span class="small ${o.kat === 'Offen' ? 'acc' : 'mute'}">${esc(o.kat === 'Offen' ? 'Kategorie fehlt' : o.kat)}</span>` : o.art ? `<br><span class="small ${o.faellig ? 'acc' : 'mute'}">${esc(o.art === 'Rate' ? 'Schulden-Rate' : o.art)} · ${o.echt ? (o.betrag > 0 ? 'eingegangen' : 'abgebucht') : o.faellig ? (o.betrag > 0 ? 'noch nicht da' : 'noch nicht abgebucht') : 'kommt automatisch'}</span>` : ''}</span>${amt(o.betrag)}</div>`;
 const chips = () => GROUP(state.page) ? `<div class="chips">${GROUP(state.page).map(p => `<button data-act="nav" data-p="${p}" class="${state.page === p ? 'on' : ''}">${TITLE[p]}</button>`).join('')}</div>` : '';
 const head = (title, sub, right = '') => `<button class="mlogo" data-act="home" aria-label="Neu laden und zu Heute"><b></b>Life Hub</button>${chips()}<header class="hd"><div>${sub ? `<p class="mute">${sub}</p>` : ''}<h1>${title}</h1></div>${right}</header>`;
 const addBtn = (t, label) => `<button class="btn pri" data-act="add" data-t="${t}">${ico('plus')}${label}</button>`;
@@ -770,7 +770,7 @@ function preisChart(v) {
 
 /* Kategorien: filtern und zuordnen */
 const katSelect = u => `<select class="inp" data-kat="${esc(u.id)}" style="width:auto;min-height:34px;padding:4px 8px;font-size:.85em" aria-label="Kategorie">${KATS.filter(k => k !== 'Posten').map(k => `<option ${k === (u.kategorie || 'Offen') ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>`;
-const katRow = u => { const d = parseD(u.datum); return `<div class="row" style="gap:10px;flex-wrap:wrap">${d ? dateBox(d) : ''}<span class="t" style="min-width:140px">${esc(u.text)}<br><span class="small mute">${d ? fmtD(d) : ''}</span></span>${katSelect(u)}${amt(+u.betrag)}</div>`; };
+const katRow = u => { const d = parseD(u.datum); return `<div class="row" style="gap:10px;flex-wrap:wrap">${d ? dateBox(d) : ''}<span class="t" style="min-width:140px">${esc(u.text)}<br><span class="small mute">${d ? fmtD(d) : ''}${u.zweck ? ' · ' + esc(u.zweck) : ''}</span></span>${katSelect(u)}${amt(+u.betrag)}</div>`; };
 function pKategorien() {
   const y = state.finY, m = state.finM, alle = state.katAlle, byDate = (a, b) => String(b.datum).localeCompare(String(a.datum));
   const U = DB.umsaetze.filter(u => !isNaN(+u.betrag) && (alle || inMonth(u, y, m)));
@@ -992,6 +992,10 @@ function katGelernt(text, b) {
   const c = {}; L.forEach(u => c[u.kategorie] = (c[u.kategorie] || 0) + 1);
   return Object.entries(c).sort((x, y) => y[1] - x[1])[0][0];
 }
+const zKey = z => String(z || '').toLowerCase().replace(/•••|[^a-zäöüß ]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(w => w.length > 2).slice(0, 2).join(' ');
+function katGelerntZ(zweck, b) { const k = zKey(zweck); if (k.length < 4) return null;
+  const L = DB.umsaetze.filter(u => u.kategorie && !['Offen','Posten'].includes(u.kategorie) && (+u.betrag > 0) === (b > 0) && zKey(u.zweck) === k); if (!L.length) return null;
+  const c = {}; L.forEach(u => c[u.kategorie] = (c[u.kategorie] || 0) + 1); return Object.entries(c).sort((x, y) => y[1] - x[1])[0][0]; }
 function guessKat(text, b) {
   const s = String(text || '').toLowerCase(), has = re => re.test(s);
   if (has(/einzahlung|umbuchung|übertrag|eigenes konto/)) return 'Umbuchung';
@@ -1013,6 +1017,7 @@ function guessKat(text, b) {
   if (has(/rewe|lidl|aldi|edeka|netto|penny|kaufland|norma|globus|getränke|bäcker/)) return 'Lebensmittel';
   if (has(/lieferando|wolt|mcdonald|burger king|restaurant|döner|imbiss|pizzeria|kfc|subway/)) return 'Essen gehen';
   if (has(/deutsche bahn|db vertrieb|tankstelle|aral|shell|esso|jet |flixbus|eurowings|ryanair|uber|bolt/)) return 'Mobilität';
+  if (has(/google play|play store|googleplay/)) return 'Google Play';
   if (has(/casino|spielbank|lotto|tipico|bwin|merkur spiel|spielhalle/)) return 'Glücksspiel';
   if (has(/netflix|spotify|disney|google one|apple\.com|youtube/)) return 'Abos';
   if (has(/versicherung|allianz|huk|ergo|haftpflicht/)) return 'Versicherung';
@@ -1029,6 +1034,17 @@ function matchPosten(text, b) {
   return !!postenMatch(text, b)
       || DB.schulden.some(x => x.glaeubiger && s.includes(String(x.glaeubiger).toLowerCase()) && Math.abs(a - +x.rate) <= +x.rate * .15);
 }
+// Schwärzt Kontonummern, Kartennummern, Kunden-/Mandats-/Referenznummern im Verwendungszweck
+function schwaerzen(v) {
+  return String(v || '')
+    .replace(/\b(EREF|MREF|CRED|KREF|SVWZ|ABWA|ABWE|IBAN|BIC)\s*[+:]\s*/gi, m => /svwz|abwa|abwe/i.test(m) ? '' : m)
+    .replace(/\b(EREF|MREF|CRED|KREF)\s*[+:]\s*\S+/gi, '')
+    .replace(/\b(kunden|kd|vertrags|mandats?|referenz|ref|rechnungs|re|karten?|konto|auftrags|bestell|mitglieds)[-\s.]*(nr|nummer|no|id)\b\.?\s*[:.]?\s*[A-Z0-9][A-Z0-9\-\/]{3,}/gi, (m, a) => a + '-Nr. •••')
+    .replace(/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b/g, '•••')
+    .replace(/\b(?:[\dX*]{4}[\s-]?){3}[\dX*]{2,4}\b/gi, '•••')
+    .replace(/[\dX*](?:[\s\/.\-]?[\dX*]){5,}/gi, m => (m.match(/\d/g) || []).length >= 6 ? '•••' : m)
+    .replace(/(•••[\s,;\/-]*)+/g, '••• ').replace(/\s+/g, ' ').trim().slice(0, 160);
+}
 function parseCSV(txt) {
   const lines = txt.split(/\r?\n/), hi = lines.findIndex(l => /buchungstag/i.test(l));
   if (hi < 0) throw new Error('In der Datei steht keine Spalte „Buchungstag“. Ist es der Umsatz-Export aus dem Norisbank-Online-Banking?');
@@ -1042,11 +1058,10 @@ function parseCSV(txt) {
     if (!l.trim()) continue; const c = splitCSV(l, sep), d = parseD(c[cD]); if (!d) continue;
     const b = r2(cB >= 0 ? numDE(c[cB]) : numDE(c[cH]) - Math.abs(numDE(c[cS]))); if (!b) continue;
     const text = ((cN >= 0 && c[cN]) || (cV >= 0 && c[cV]) || (cU >= 0 && c[cU]) || 'Buchung').replace(/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]){10,30}\b/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
-    const vz = cV >= 0 ? String(c[cV] || '').replace(/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]){10,30}\b/g, '').replace(/\d{6,}/g, '').replace(/\s+/g, ' ').trim() : '';
-    const allg = /debitkarte|paypal|norisbank|klarna|amazon payments/i.test(text);
-    const zeige = (allg && vz && !text.toLowerCase().includes(vz.toLowerCase().slice(0, 10)) ? `${text} · ${vz}` : text).slice(0, 120);
+    const vz = cV >= 0 ? schwaerzen(c[cV]) : '';
+    const allg = ALLG.test(text.toLowerCase());
     const full = [text, vz].join(' ');
-    rows.push({id:uid(), datum:iso(d), text:zeige, betrag:b, kategorie:(!allg && katGelernt(text, b)) || guessKat(full, b), quelle:'CSV'});
+    rows.push({id:uid(), datum:iso(d), text, betrag:b, kategorie:(!allg && katGelernt(text, b)) || (allg && katGelerntZ(vz, b)) || guessKat(full, b), quelle:'CSV', zweck:vz});
   }
   return rows;
 }
