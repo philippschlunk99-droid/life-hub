@@ -1006,20 +1006,20 @@ function guessKat(text, b) {
     if (has(/krankenkasse|erstattung|gutschrift|rückzahlung/)) return 'Sonstige Einnahme';
     return 'Offen';
   }
-  if (has(/miete|stadtwerke|strom|vattenfall|e\.on|gas /)) return 'Wohnen';
+  if (has(/miete|stadtwerke|strom|vattenfall|\be\.on\b|gas /)) return 'Wohnen';
   if (has(/pyur|drillisch|vodafone|telekom|o2 |congstar|1&1/)) return 'Handy & Internet';
   if (has(/inkasso|gerichtsvollz/)) return 'Schulden';
   if (has(/steuerberat|finanzamt|wiso|taxfix/)) return 'Steuer & Beratung';
-  if (has(/abschlussposten|kontoabschluss|entgelt|ablehnung einer|gebühr/)) return 'Gebühren';
+  if (has(/abschlussposten|kontoabschluss|ablehnung einer|gebühr/) || (has(/entgelt/) && !has(/original/))) return 'Gebühren';
   if (has(/^ga |geldautomat|bargeld|auszahlung/)) return 'Bargeld';
   if (has(/apotheke|arzt|zahnarzt|klinik|optik/)) return 'Gesundheit';
   if (has(/rossmann|dm-drogerie|dm drogerie|müller/)) return 'Drogerie';
   if (has(/rewe|lidl|aldi|edeka|netto|penny|kaufland|norma|globus|getränke|bäcker/)) return 'Lebensmittel';
   if (has(/lieferando|wolt|mcdonald|burger king|restaurant|döner|imbiss|pizzeria|kfc|subway/)) return 'Essen gehen';
   if (has(/deutsche bahn|db vertrieb|tankstelle|aral|shell|esso|jet |flixbus|eurowings|ryanair|uber|bolt/)) return 'Mobilität';
-  if (has(/google play|play store|googleplay/)) return 'Google Play';
+  if (has(/google play|play store|googleplay|google payment/)) return 'Google Play';
   if (has(/casino|spielbank|lotto|tipico|bwin|merkur spiel|spielhalle/)) return 'Glücksspiel';
-  if (has(/netflix|spotify|disney|google one|apple\.com|youtube/)) return 'Abos';
+  if (has(/netflix|spotify|disney|google.?one|apple\.com|youtube|grover|anthropic|claude|chatgpt|openai|capcut|twitch|patreon|komoot|amazon prime|dazn|audible/)) return 'Abos';
   if (has(/versicherung|allianz|huk|ergo|haftpflicht/)) return 'Versicherung';
   if (has(/amazon|zalando|otto|ebay|mediamarkt|saturn|klarna|shein|temu|zara|h&m/)) return 'Shopping';
   return 'Offen';
@@ -1036,14 +1036,17 @@ function matchPosten(text, b) {
 }
 // Schwärzt Kontonummern, Kartennummern, Kunden-/Mandats-/Referenznummern im Verwendungszweck
 function schwaerzen(v) {
-  return String(v || '')
+  return String(v || '').replace(/^\s*\.\s+([^,]+),\s*Ihr Einkauf bei.*$/i, (m, x) => 'PayPal · ' + x.trim()).replace(/(?:\S+\s+)?PP\.\d+\.PP\s*\.?\s*([^,]*),\s*Ihr Einkauf bei.*$/i, (m, x) => 'PayPal · ' + (x.trim() || 'Einkauf'))
     .replace(/\b(EREF|MREF|CRED|KREF|SVWZ|ABWA|ABWE|IBAN|BIC)\s*[+:]\s*/gi, m => /svwz|abwa|abwe/i.test(m) ? '' : m)
     .replace(/\b(EREF|MREF|CRED|KREF)\s*[+:]\s*\S+/gi, '')
-    .replace(/\b(kunden|kd|vertrags|mandats?|referenz|ref|rechnungs|re|karten?|konto|auftrags|bestell|mitglieds)[-\s.]*(nr|nummer|no|id)\b\.?\s*[:.]?\s*[A-Z0-9][A-Z0-9\-\/]{3,}/gi, (m, a) => a + '-Nr. •••')
+    .replace(/\b(kunden|kd|vertrags|mandats?|referenz|ref|rechnungs|re|karten?|konto|auftrags|bestell|mitglieds|pers|personal|beleg|kassen)[-\s.]*(nr|nummer|no|id)\b\.?\s*[:.]?\s*[A-Z0-9][A-Z0-9\-\/]{3,}/gi, (m, a) => a + '-Nr. •••')
+    .replace(/\b(BIC|SWIFT)\s*[:+]?\s*[A-Z0-9]{8,11}\b/gi, '$1 •••')
+    .replace(/\b(Verfall\w*|Folgenr|Gültig\w*|Gueltig\w*)\.?\s*\d{1,2}\/?\d{2,4}\b/gi, '$1 •••')
+    .replace(/(?<![\w-])(?=[\w-]{14,}(?![\w-]))(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]+/g, '•••')
     .replace(/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b/g, '•••')
     .replace(/\b(?:[\dX*]{4}[\s-]?){3}[\dX*]{2,4}\b/gi, '•••')
     .replace(/[\dX*](?:[\s\/.\-]?[\dX*]){5,}/gi, m => (m.match(/\d/g) || []).length >= 6 ? '•••' : m)
-    .replace(/(•••[\s,;\/-]*)+/g, '••• ').replace(/\s+/g, ' ').trim().slice(0, 160);
+    .replace(/•••\s*T\d\d:\d\d(:\d\d)?/g, '•••').replace(/SEPA-Dauerauftrag an Ihre Referenz:\s*NOTPROVIDED/gi, 'Dauerauftrag').replace(/\s*IBAN:?\s*•••\s*(BIC(\s*•••)?)?/g, '').replace(/(Beleg|Mandats)-Nr\. •••,?/g, '').replace(/Gl(ae|ä)ubiger-ID(\s*•••)?/gi, '').replace(/F(ae|ä)lligkeit\s*[\d .]+,?/gi, '').replace(/\s*(•••\s*)?Folgenr\.?\s*(\d+|•••)?\s*Verfalld\.?(\s*•••)?/gi, '').replace(/Karten?-Nr\. •••/gi, '').replace(/\/\//g, ' · ').replace(/(•••[\s,;\/-]*)+/g, '••• ').replace(/(\s*•••\s*)+$/, '').replace(/\s+/g, ' ').trim().slice(0, 160);
 }
 function parseCSV(txt) {
   const lines = txt.split(/\r?\n/), hi = lines.findIndex(l => /buchungstag/i.test(l));
