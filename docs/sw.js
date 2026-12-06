@@ -1,5 +1,5 @@
 // Life Hub: zuerst Internet, sonst gespeicherte Kopie (offline).
-const CACHE = 'lifehub-v7';
+const CACHE = 'lifehub-v8';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
