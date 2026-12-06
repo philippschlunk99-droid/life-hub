@@ -195,7 +195,7 @@ const rel = n => n === 0 ? 'heute' : n === 1 ? 'morgen' : n === -1 ? 'gestern' :
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const STEP = {'monatlich':1, 'vierteljährlich':3, 'halbjährlich':6, 'jährlich':12};
 const PLAN_TAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
-const KATS = ['Offen','Wohnen','Lebensmittel','Essen gehen','Drogerie','Gesundheit','Mobilität','Reisen','Shopping','Freizeit','Games','Rauchen','Glücksspiel','Handy & Internet','Abos','KI / AI','Google Play','Versicherung','Schulden','Bargeld','Gebühren','Steuer & Beratung','Clips','Sonstiges',
+const KATS = ['Offen','Wohnen','Lebensmittel','Essen gehen / bestellen','Drogerie','Gesundheit','Mobilität','Reisen','Shopping','Freizeit','Games','Rauchen','Glücksspiel','Handy & Internet','Abos','KI / AI','Google Play','Versicherung','Schulden','Bargeld','Gebühren','Steuer & Beratung','Clips','Sonstiges',
   'Gehalt','Arbeitsamt','Steuererstattung','Sonstige Einnahme','Umbuchung','Posten'];
 const NICHT_ZAEHLEN = ['Umbuchung','Posten']; // eigene Überweisungen zählen nicht als Gewinn/Verlust
 
@@ -290,7 +290,7 @@ function demoDB() {
   for (let mo = -5; mo <= 0; mo++) {
     const add = (day, text, b, k) => { const dt = new Date(y, m + mo, day); if (dt <= t) um.push({id:uid(), datum:iso(dt), text, betrag:r2(b), kategorie:k, quelle:'Beispiel'}); };
     ['REWE','Lidl','Aldi','REWE','Netto','Lidl'].forEach((s, i) => add(2 + i * 5, s, -(22 + rnd() * 38), 'Lebensmittel'));
-    ['Döner Imbiss','Lieferando','Pizzeria'].forEach((s, i) => add(4 + i * 9, s, -(9 + rnd() * 14), 'Essen gehen'));
+    ['Döner Imbiss','Lieferando','Pizzeria'].forEach((s, i) => add(4 + i * 9, s, -(9 + rnd() * 14), 'Essen gehen / bestellen'));
     add(13, 'Kino', -(11 + rnd() * 6), 'Freizeit');
     add(19, 'Amazon', -(15 + rnd() * 45), 'Shopping');
     add(8, 'Clips Auszahlung', 70 + rnd() * 160, 'Clips');
@@ -1018,7 +1018,7 @@ function guessKat(text, b) {
   if (has(/apotheke|arzt|zahnarzt|klinik|optik/)) return 'Gesundheit';
   if (has(/rossmann|dm-drogerie|dm drogerie|müller/)) return 'Drogerie';
   if (has(/rewe|lidl|aldi|edeka|netto|penny|kaufland|norma|globus|getränke|bäcker/)) return 'Lebensmittel';
-  if (has(/lieferando|wolt|mcdonald|burger king|restaurant|döner|imbiss|pizzeria|kfc|subway/)) return 'Essen gehen';
+  if (has(/lieferando|wolt|mcdonald|burger king|restaurant|döner|imbiss|pizzeria|pizza|domino|uber eats|just eat|kfc|subway|systemrestaurant/)) return 'Essen gehen / bestellen';
   if (has(/agoda|booking\.com|airbnb|expedia|hotel|hostel|eurowings|ryanair|lufthansa|easyjet|condor|tuifly|wizz ?air|check24 reise|opodo|trivago/)) return 'Reisen';
   if (has(/deutsche bahn|db vertrieb|tankstelle|aral|shell|esso|jet |flixbus|uber|bolt/)) return 'Mobilität';
   if (has(/anthropic|claude|openai|chatgpt|midjourney|perplexity|scriptgpt|snapbudget ai|elevenlabs|runway|leonardo\.ai|jasper|copilot|gemini/)) return 'KI / AI';
