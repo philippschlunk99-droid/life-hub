@@ -481,7 +481,7 @@ const addBtn = (t, label) => `<button class="btn pri" data-act="add" data-t="${t
 /* Alltag-Helfer */
 function nextTermin(k) { const d = parseD(k.datum); if (!d) return null; if (k.art !== 'Geburtstag') return d;
   const t = today0(); let x = new Date(t.getFullYear(), d.getMonth(), d.getDate()); if (x < t) x = new Date(t.getFullYear() + 1, d.getMonth(), d.getDate()); return x; }
-function terminListe(from, days) { return DB.termine.map(k => ({k, d:nextTermin(k)})).filter(x => x.d && x.d >= from && (days == null || dayDiff(from, x.d) <= days)).sort((a, b) => a.d - b.d || String(a.k.uhrzeit || '').localeCompare(String(b.k.uhrzeit || ''))); }
+function terminListe(from, days) { return DB.termine.map(k => ({k, d:nextTermin(k)})).filter(x => x.d && x.d >= from && (days == null || dayDiff(from, x.d) <= days)).sort((a, b) => b.d - a.d || String(b.k.uhrzeit || '').localeCompare(String(a.k.uhrzeit || ''))); }
 function alter(k, d) { const b = parseD(k.datum); return k.art === 'Geburtstag' && b && b.getFullYear() > 1900 && b.getFullYear() < d.getFullYear() ? d.getFullYear() - b.getFullYear() : null; }
 function terminRow(x) {
   const n = dayDiff(today0(), x.d), a = alter(x.k, x.d), gb = x.k.art === 'Geburtstag';
@@ -500,7 +500,7 @@ function baldDran() {
   DB.posten.forEach(p => { const d = parseD(p.kuendbarBis); if (d && dayDiff(t, d) >= 0 && dayDiff(t, d) <= 60) out.push({d, txt:`${p.name} kündigen?`, sub:'Kündigungsfrist', pg:'abos'}); });
   DB.sachen.forEach(x => { const d = parseD(x.garantieBis); if (d && dayDiff(t, d) >= 0 && dayDiff(t, d) <= 60) out.push({d, txt:`Garantie ${x.name}`, sub:'läuft ab', pg:'sachen'}); });
   terminListe(t, 10).filter(x => x.k.art === 'Geburtstag').forEach(x => out.push({d:x.d, txt:`Geschenk für ${x.k.titel}`, sub:'Geburtstag', pg:'termine'}));
-  return out.sort((a, b) => a.d - b.d);
+  return out.sort((a, b) => b.d - a.d);
 }
 
 function pHeute() {
@@ -519,7 +519,7 @@ function pHeute() {
       <div class="btns" style="margin-top:10px">${addBtn('todos', 'To-Do')}<button class="btn sm" data-act="nav" data-p="todos">Alle To-Dos</button></div>
     </section>
     <section class="tile b" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Nächste Termine</p>
-      ${termine.length ? termine.slice(0, 5).map(terminRow).join('') : '<p class="empty">Die nächsten 2 Wochen sind frei.</p>'}
+      ${termine.length ? termine.slice(-5).map(terminRow).join('') : '<p class="empty">Die nächsten 2 Wochen sind frei.</p>'}
     </section>
     <section class="tile" ${tileNav('essen')}><p class="lbl"><span class="dot"></span>Essen heute</p>
       ${essen ? `<p class="idea">${esc(essen)}</p>` : idea ? `<p class="idea">${esc(idea.name)}</p><p class="small mute">${idea.minuten ? esc(idea.minuten) + ' Min · ' : ''}Vorschlag</p>` : '<p class="empty">Noch nichts geplant.</p>'}
@@ -529,7 +529,7 @@ function pHeute() {
       </div>
     </section>
     <section class="tile rd" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Bald dran</p>
-      ${bald.length ? bald.slice(0, 5).map(x => `<div class="row" data-act="nav" data-p="${x.pg}"><span class="t">${esc(x.txt)}<br><span class="small mute">${x.sub}</span></span><span class="badge ${dayDiff(t, x.d) <= 14 ? 'red' : 'or'}">${rel(dayDiff(t, x.d))}</span></div>`).join('') : '<p class="empty">Keine Fristen, Garantien oder Geburtstage in Sicht.</p>'}
+      ${bald.length ? bald.slice(-5).map(x => `<div class="row" data-act="nav" data-p="${x.pg}"><span class="t">${esc(x.txt)}<br><span class="small mute">${x.sub}</span></span><span class="badge ${dayDiff(t, x.d) <= 14 ? 'red' : 'or'}">${rel(dayDiff(t, x.d))}</span></div>`).join('') : '<p class="empty">Keine Fristen, Garantien oder Geburtstage in Sicht.</p>'}
     </section>
     <section class="tile" ${tileNav('finanzen')}><p class="lbl"><span class="dot"></span>Geld im ${MON[t.getMonth()]}</p>
       ${(() => { const ks = kontostand(); return ks ? `<p class="num m ${ks.b >= 0 ? 'blu' : 'neg'}">${money(ks.b)}</p><p class="small mute">Kontostand</p>` : ''; })()}
@@ -555,7 +555,7 @@ function pTodos() {
 }
 
 function pTermine() {
-  const t = today0(), bald = terminListe(t, 30), gb = DB.termine.filter(k => k.art === 'Geburtstag').map(k => ({k, d:nextTermin(k)})).filter(x => x.d).sort((a, b) => a.d - b.d);
+  const t = today0(), bald = terminListe(t, 30), gb = DB.termine.filter(k => k.art === 'Geburtstag').map(k => ({k, d:nextTermin(k)})).filter(x => x.d).sort((a, b) => b.d - a.d);
   const spaeter = terminListe(addDays(t, 31)).filter(x => x.k.art !== 'Geburtstag');
   return `${head('Termine & Geburtstage', 'Geburtstage kommen jedes Jahr von selbst wieder', addBtn('termine', 'Neu'))}
   <h2 style="margin-top:0">Nächste 30 Tage</h2><div class="tile b">${bald.length ? bald.map(terminRow).join('') : '<p class="empty">Nichts in den nächsten 30 Tagen.</p>'}</div>
@@ -672,7 +672,7 @@ function pFinanzen() {
   const months = []; for (let k = 5; k >= 0; k--) { const d = new Date(y, m - k, 1); months.push({d, f:fin(d.getFullYear(), d.getMonth())}); }
   const max = Math.max(1, ...months.map(x => Math.max(x.f.ein, x.f.aus)));
   const nav = `<div class="mnav"><button class="ib" data-act="fin-m" data-dir="-1" aria-label="Vormonat">${ico('links')}</button><b>${MON[m]} ${y}</b><button class="ib" data-act="fin-m" data-dir="1" aria-label="Nächster Monat">${ico('rechts')}</button></div>`;
-  const ein = [...f.occ.filter(o => o.betrag > 0), ...f.um.filter(u => +u.betrag > 0).map(u => ({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id}))].sort((a, b) => a.d - b.d);
+  const ein = [...f.occ.filter(o => o.betrag > 0), ...f.um.filter(u => +u.betrag > 0).map(u => ({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id}))].sort((a, b) => b.d - a.d);
   const fix = f.occ.filter(o => o.betrag < 0);
   const vari = f.um.filter(u => +u.betrag < 0).map(u => ({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id, k:u.kategorie || 'Offen'})).sort((a, b) => b.d - a.d);
   const byKat = {}; vari.forEach(v => byKat[v.k] = (byKat[v.k] || 0) - v.betrag);
