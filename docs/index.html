@@ -282,7 +282,7 @@ const SCHEMA = {
 /* ============ Daten ============ */
 let DB = null;
 const LS = IS_GAS ? 'lifehub-cache' : 'lifehub-vorschau-v2';
-const state = {page:'heute', mails:null, mailsBusy:false, mailsUngelesen:false, katSel:null, katAlle:true, katMehr:false, calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null, backups:null, backupBusy:false};
+const state = {page:'heute', mails:null, mailsBusy:false, mailsUngelesen:false, mailAuf:null, mailVoll:null, mailEntwurf:'', mailFrage:false, mailSendet:false, katSel:null, katAlle:true, katMehr:false, calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null, backups:null, backupBusy:false};
 
 function emptyDB() { return {todos:[], termine:[], sachen:[], posten:[], schulden:[], umsaetze:[], steuer:[], gerichte:[], wochenplan:[], dokumente:[], einstellungen:{}}; }
 
@@ -825,26 +825,48 @@ function pKategorien() {
 
 /* E-Mails: werden nur beim Öffnen frisch aus Gmail geholt, nie gespeichert */
 function mailsLaden() { if (state.mailsBusy) return; state.mailsBusy = true;
-  gas('hubMails', 40).then(m => { state.mails = m; }).catch(e => { state.mails = {fehler:String(e.message || e)}; }).finally(() => { state.mailsBusy = false; if (state.page === 'emails') render(); }); }
+  gas('hubMails', 40).then(m => { state.mails = m; }).catch(e => { state.mails = {fehler:String(e.message || e)}; }).finally(() => { state.mailsBusy = false; if (state.page === 'emails' && !state.mailAuf) render(); }); }
+const safe0 = u => /^https:\/\/mail\.google\.com\//i.test(u) ? esc(u) : null;
+const all0 = () => (state.mails && state.mails.liste) || [];
+function mailDetail(m, safe) {
+  const v = state.mailVoll, u = safe(m.link);
+  const text = v && v.id === m.id ? (v.fehler ? `<div class="warn">Konnte die Mail nicht laden: ${esc(v.fehler)}</div>` : `<div style="white-space:pre-wrap;word-break:break-word;line-height:1.5">${esc(v.text || '(leer)')}</div>`) : '<p class="empty">Lade Mail …</p>';
+  const an = v && v.id === m.id && v.antwortAn ? v.antwortAn : m.von;
+  const senden = state.mailFrage
+    ? `<div class="warn" style="margin-top:10px">Wirklich an <b>${esc(an)}</b> senden?</div><div class="btns" style="margin-top:8px"><button class="btn pri" data-act="mail-senden-ja" ${state.mailSendet ? 'disabled' : ''}>${state.mailSendet ? 'Sende …' : 'Ja, senden'}</button><button class="btn" data-act="mail-senden-nein">Abbrechen</button></div>`
+    : `<div class="btns" style="margin-top:8px"><button class="btn pri" data-act="mail-senden">Antwort senden</button></div>`;
+  return `${head('E-Mail', esc(m.von), `<button class="btn" data-act="mail-zu">Zurück</button>`)}
+  <div class="tile"><h3 style="margin:0 0 4px">${esc(m.betreff || '(kein Betreff)')}</h3><p class="small mute" style="margin:0 0 14px">${esc(m.von)} · ${esc(String(m.datum).slice(0, 16))}${u ? ` · <a href="${u}" target="_blank" rel="noopener noreferrer" style="color:var(--or)">In Gmail öffnen</a>` : ''}</p>${text}</div>
+  <div class="tile" style="margin-top:14px"><b>Antworten</b><textarea id="mailantwort" class="inp" rows="6" maxlength="5000" placeholder="Deine Antwort …" style="width:100%;margin-top:8px;resize:vertical;font:inherit">${esc(state.mailEntwurf)}</textarea>${senden}</div>`;
+}
+function mailOeffnen(id) { state.mailAuf = id; state.mailVoll = null; state.mailEntwurf = ''; state.mailFrage = false; render(); scrollTo(0, 0);
+  const m = all0().find(x => x.id === id); if (m) m.ungelesen = false;
+  if (!IS_GAS) { state.mailVoll = {id, text:(m && m.vorschau || '') + '\n\n(Beispiel-Mail in der Vorschau)'}; render(); return; }
+  gas('hubMailLesen', id).then(r => { state.mailVoll = Object.assign({id}, r); }).catch(e => { state.mailVoll = {id, fehler:String(e.message || e)}; }).finally(() => { const ta = $('#mailantwort'); if (ta) state.mailEntwurf = ta.value; if (state.mailAuf === id) render(); }); }
+function mailSenden() { const id = state.mailAuf, t = state.mailEntwurf.trim(); if (!t) { state.mailFrage = false; toast('Bitte erst eine Antwort schreiben'); render(); return; }
+  if (!IS_GAS) { toast('In der Vorschau wird nichts gesendet'); state.mailFrage = false; render(); return; }
+  state.mailSendet = true; render();
+  gas('hubMailAntworten', id, t).then(() => { toast('Antwort gesendet'); state.mailEntwurf = ''; state.mailAuf = null; }).catch(e => toast('Senden hat nicht geklappt: ' + (e.message || e))).finally(() => { state.mailSendet = false; state.mailFrage = false; render(); }); }
 function pEmails() {
   const right = `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${state.mailsUngelesen ? 'pri' : ''}" data-act="mail-ungelesen">Nur ungelesene</button><button class="btn" data-act="mail-neu" ${state.mailsBusy ? 'disabled' : ''}>${state.mailsBusy ? 'Lade …' : 'Aktualisieren'}</button></div>`;
   if (!IS_GAS && !state.mails) { const t = today0(); state.mails = {liste:[
-    {von:'Paketdienst', betreff:'Dein Paket kommt morgen', vorschau:'Hallo, deine Sendung wird morgen zwischen 10 und 14 Uhr zugestellt.', datum:iso(t) + ' 08:12', ungelesen:true, link:'#'},
-    {von:'Stadtwerke', betreff:'Deine Abschlagsrechnung', vorschau:'Im Anhang findest du deine neue Rechnung.', datum:iso(addDays(t, -1)) + ' 17:40', ungelesen:false, link:'#'},
-    {von:'Bank', betreff:'Neuer Kontoauszug verfügbar', vorschau:'Dein Kontoauszug für November liegt im Postfach.', datum:iso(addDays(t, -3)) + ' 09:05', ungelesen:false, link:'#'}]}; }
+    {id:'demo1', von:'Paketdienst', betreff:'Dein Paket kommt morgen', vorschau:'Hallo, deine Sendung wird morgen zwischen 10 und 14 Uhr zugestellt.', datum:iso(t) + ' 08:12', ungelesen:true, link:'#'},
+    {id:'demo2', von:'Stadtwerke', betreff:'Deine Abschlagsrechnung', vorschau:'Im Anhang findest du deine neue Rechnung.', datum:iso(addDays(t, -1)) + ' 17:40', ungelesen:false, link:'#'},
+    {id:'demo3', von:'Bank', betreff:'Neuer Kontoauszug verfügbar', vorschau:'Dein Kontoauszug für November liegt im Postfach.', datum:iso(addDays(t, -3)) + ' 09:05', ungelesen:false, link:'#'}]}; }
   if (IS_GAS && !state.mails) { mailsLaden(); return `${head('E-Mails', 'Dein Gmail-Posteingang')}<p class="empty">Lade E-Mails …</p>`; }
   if (state.mails.fehler) return `${head('E-Mails', 'Dein Gmail-Posteingang', right)}<div class="warn">E-Mails konnten nicht geladen werden: ${esc(state.mails.fehler)}<br><br>Wahrscheinlich fehlt noch die einmalige Google-Freigabe für Gmail.</div>`;
+  if (state.mailAuf) { const m = all0().find(x => x.id === state.mailAuf); if (m) return mailDetail(m, safe0); state.mailAuf = null; }
   const all = state.mails.liste || [], L = state.mailsUngelesen ? all.filter(m => m.ungelesen) : all, neu = all.filter(m => m.ungelesen).length;
   const safe = u => /^https:\/\/mail\.google\.com\//i.test(u) ? esc(u) : null;
   const zeit = d => { const x = parseD(String(d).slice(0, 10)); if (!x) return ''; const n = dayDiff(x, today0()); return n === 0 ? String(d).slice(11, 16) + ' Uhr' : n === 1 ? 'Gestern' : fmtD(x); };
-  const row = m => { const u = safe(m.link); return `<${u ? `a href="${u}" target="_blank" rel="noopener noreferrer"` : 'div'} class="row" style="text-decoration:none;color:inherit;gap:12px;align-items:flex-start">
+  const row = m => { return `<div class="row" data-act="mail-auf" data-id="${esc(m.id)}" style="cursor:pointer;gap:12px;align-items:flex-start">
     <span style="width:9px;height:9px;border-radius:50%;margin-top:7px;flex:none;background:${m.ungelesen ? 'var(--or)' : 'transparent'};box-shadow:${m.ungelesen ? '0 0 10px var(--or)' : 'none'}"></span>
     <span class="t" style="min-width:0"><span style="display:flex;justify-content:space-between;gap:10px"><b style="font-weight:${m.ungelesen ? 700 : 500};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.von)}</b><span class="small mute" style="white-space:nowrap">${esc(zeit(m.datum))}</span></span>
     <span style="display:block;font-weight:${m.ungelesen ? 600 : 400};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.betreff || '(kein Betreff)')}</span>
-    <span class="small mute" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.vorschau)}</span></span></${u ? 'a' : 'div'}>`; };
+    <span class="small mute" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.vorschau)}</span></span></div>`; };
   return `${head('E-Mails', `${neu} ungelesen · neueste oben`, right)}
   <div class="tile">${L.map(row).join('') || `<p class="empty">${state.mailsUngelesen ? 'Keine ungelesenen Mails. 🎉' : 'Posteingang ist leer.'}</p>`}</div>
-  <p class="small mute" style="margin-top:10px">Antippen öffnet die Mail in Gmail. Die Mails werden nicht im Hub gespeichert, nur beim Öffnen frisch abgerufen.</p>`;
+  <p class="small mute" style="margin-top:10px">Antippen öffnet die Mail, dort kannst du direkt antworten. Die Mails werden nicht im Hub gespeichert, nur beim Öffnen frisch abgerufen.</p>`;
 }
 
 function pFixkosten() {
@@ -1191,6 +1213,11 @@ document.addEventListener('click', e => {
   else if (a === 'kat-alle') { state.katAlle = el.dataset.v === '1'; render(); }
   else if (a === 'kat-neu') { const v = String($('#katneu').value || '').replace(/[|]/g, ' ').trim().slice(0, 40); if (!v) { toast('Bitte einen Namen eingeben'); return; } if (KATS.includes(v)) { toast('Gibt es schon'); return; } setSetting('eigeneKategorien', [...eigeneKats(), v].join('|')); state.katSel = v; render(); toast('Kategorie angelegt: ' + v); }
   else if (a === 'mail-neu') { state.mails = IS_GAS ? null : state.mails; if (IS_GAS) { mailsLaden(); render(); } }
+  else if (a === 'mail-auf') { mailOeffnen(el.dataset.id); }
+  else if (a === 'mail-zu') { state.mailAuf = null; render(); }
+  else if (a === 'mail-senden') { state.mailEntwurf = String(($('#mailantwort') || {}).value || ''); if (!state.mailEntwurf.trim()) { toast('Bitte erst eine Antwort schreiben'); return; } state.mailFrage = true; render(); }
+  else if (a === 'mail-senden-nein') { state.mailFrage = false; render(); }
+  else if (a === 'mail-senden-ja') { mailSenden(); }
   else if (a === 'mail-ungelesen') { state.mailsUngelesen = !state.mailsUngelesen; render(); }
   else if (a === 'kat-mehr') { state.katMehr = true; render(); }
   else if (a === 'kommt-alle') { state.kommtAlle = !state.kommtAlle; render(); }
