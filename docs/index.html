@@ -773,7 +773,13 @@ function preisChart(v) {
 }
 
 /* Kategorien: filtern und zuordnen */
-const katSelect = u => `<select class="inp" data-kat="${esc(u.id)}" style="width:auto;min-height:34px;padding:4px 8px;font-size:.85em" aria-label="Kategorie">${KATS.filter(k => k !== 'Posten').map(k => `<option ${k === (u.kategorie || 'Offen') ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>`;
+const KZ_KEY = 'lifehub-kat-zuletzt';
+const katZuletzt = () => { try { return JSON.parse(localStorage.getItem(KZ_KEY) || '[]').filter(k => KATS.includes(k)); } catch (e) { return []; } };
+function katBenutzt(k) { try { localStorage.setItem(KZ_KEY, JSON.stringify([k, ...katZuletzt().filter(x => x !== k)].slice(0, 8))); } catch (e) {} }
+// Zuletzt benutzte Kategorien stehen oben, darunter alle anderen
+const katSelect = u => { const cur = u.kategorie || 'Offen', z = katZuletzt().filter(k => k !== 'Offen'), rest = KATS.filter(k => k !== 'Posten' && k !== 'Offen' && !z.includes(k));
+  const o = k => `<option value="${esc(k)}" ${k === cur ? 'selected' : ''}>${esc(k)}</option>`;
+  return `<select class="inp" data-kat="${esc(u.id)}" style="width:auto;min-height:34px;padding:4px 8px;font-size:.85em" aria-label="Kategorie"><option value="Offen" ${cur === 'Offen' ? 'selected' : ''}>Kategorie wählen …</option>${z.length ? `<optgroup label="Zuletzt benutzt">${z.map(o).join('')}</optgroup>` : ''}<optgroup label="Alle">${rest.map(o).join('')}</optgroup></select>`; };
 const katRow = u => { const d = parseD(u.datum); return `<div class="row" style="gap:10px;flex-wrap:wrap">${d ? dateBox(d) : ''}<span class="t" style="min-width:140px">${esc(u.text)}<br><span class="small mute">${d ? fmtD(d) : ''}${u.zweck ? ' · ' + esc(u.zweck) : ''}</span></span>${katSelect(u)}${amt(+u.betrag)}</div>`; };
 function pKategorien() {
   const y = state.finY, m = state.finM, alle = state.katAlle, byDate = (a, b) => String(b.datum).localeCompare(String(a.datum));
@@ -1165,7 +1171,7 @@ document.addEventListener('change', e => {
   if (el.dataset.set) { setSetting(el.dataset.set, el.type === 'number' ? (+el.value || 0) : el.value.trim()); render(); }
   else if (el.dataset.setCheck) { setSetting(el.dataset.setCheck, el.checked ? 'ja' : ''); render(); }
   else if (el.dataset.katfilter) { state.katSel = el.value || null; render(); }
-  else if (el.dataset.kat) { const u = DB.umsaetze.find(r => r.id === el.dataset.kat); if (u) { upsert('umsaetze', {...u, kategorie:el.value}); toast('Kategorie: ' + el.value); } }
+  else if (el.dataset.kat) { const u = DB.umsaetze.find(r => r.id === el.dataset.kat); if (u) { katBenutzt(el.value); upsert('umsaetze', {...u, kategorie:el.value}); toast('Kategorie: ' + el.value); } }
   else if (el.dataset.plan) upsert('wochenplan', {id:el.dataset.plan, gericht:el.value});
   else if (el.dataset.todo) { const x = DB.todos.find(r => r.id === el.dataset.todo); if (x) { upsert('todos', {...x, erledigt: el.checked ? iso(today0()) : ''}); if (el.checked) toast('Erledigt'); } }
   else if (el.dataset.shop !== undefined) { let d = {}; try { d = JSON.parse(localStorage.getItem(shopKey()) || '{}'); d[el.dataset.shop] = el.checked; localStorage.setItem(shopKey(), JSON.stringify(d)); } catch (x) {} el.closest('.check').classList.toggle('done', el.checked); }
