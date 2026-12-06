@@ -195,7 +195,7 @@ const rel = n => n === 0 ? 'heute' : n === 1 ? 'morgen' : n === -1 ? 'gestern' :
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const STEP = {'monatlich':1, 'vierteljährlich':3, 'halbjährlich':6, 'jährlich':12};
 const PLAN_TAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
-const KATS = ['Offen','Wohnen','Lebensmittel','Essen gehen','Drogerie','Gesundheit','Mobilität','Shopping','Freizeit','Handy & Internet','Abos','Versicherung','Schulden','Bargeld','Gebühren','Steuer & Beratung','Clips','Sonstiges',
+const KATS = ['Offen','Wohnen','Lebensmittel','Essen gehen','Drogerie','Gesundheit','Mobilität','Shopping','Freizeit','Glücksspiel','Handy & Internet','Abos','Versicherung','Schulden','Bargeld','Gebühren','Steuer & Beratung','Clips','Sonstiges',
   'Gehalt','Arbeitsamt','Steuererstattung','Sonstige Einnahme','Umbuchung','Posten'];
 const NICHT_ZAEHLEN = ['Umbuchung','Posten']; // eigene Überweisungen zählen nicht als Gewinn/Verlust
 
@@ -433,16 +433,31 @@ function schuldInfo(s) {
   return {s, n, cnt, paid:r2(paid), rest:r2(+s.gesamt - paid), offen:+s.gesamt - paid > 0, next, end, pct: +s.gesamt ? Math.min(100, paid / s.gesamt * 100) : 0};
 }
 const inMonth = (u, y, m) => { const d = parseD(u.datum); return d && d.getFullYear() === y && d.getMonth() === m; };
+const ALLG = /debitkarte|paypal|norisbank|klarna|amazon payments/;
+function lastBuchung() { let x = null; DB.umsaetze.forEach(u => { const d = parseD(u.datum); if (d && (!x || d > x)) x = d; }); return x; }
+// Live: geplante Posten/Raten werden durch die echte Buchung aus der CSV ersetzt (echtes Datum, echter Betrag)
 function fin(y, m) {
-  const occ = occMonth(y, m), t = today0();
-  const um = DB.umsaetze.filter(u => { if (!inMonth(u, y, m) || NICHT_ZAEHLEN.includes(u.kategorie)) return false;
-    const pm = postenMatch(u.text, u.betrag) || schuldMatch(u.text, u.betrag); return !(pm && occ.some(o => o.id === pm.id)); });
-  const ein = occ.filter(o => o.betrag > 0).reduce((a, o) => a + o.betrag, 0) + um.filter(u => +u.betrag > 0).reduce((a, u) => a + +u.betrag, 0);
-  const fix = occ.filter(o => o.betrag < 0 && o.t === 'posten').reduce((a, o) => a - o.betrag, 0);
-  const raten = occ.filter(o => o.t === 'schulden').reduce((a, o) => a - o.betrag, 0);
-  const vari = um.filter(u => +u.betrag < 0).reduce((a, u) => a - u.betrag, 0);
-  const kommt = occ.filter(o => o.betrag < 0 && o.d > t).reduce((a, o) => a - o.betrag, 0);
-  return {occ, um, ein:r2(ein), fix:r2(fix), raten:r2(raten), vari:r2(vari), aus:r2(fix + raten + vari), rest:r2(ein - fix - raten - vari), kommt:r2(kommt)};
+  const occ = occMonth(y, m), t = today0(), lastD = lastBuchung(), curStart = new Date(t.getFullYear(), t.getMonth(), 1);
+  const L = DB.umsaetze.filter(u => inMonth(u, y, m) && !NICHT_ZAEHLEN.includes(u.kategorie) && !isNaN(+u.betrag)), used = new Set(), hit = new Map();
+  const finde = (o, allg) => { let best = null, bd = 1e15; const a = Math.abs(o.betrag);
+    for (const u of L) { if (used.has(u.id)) continue; const b = +u.betrag; if ((b > 0) !== (o.betrag > 0)) continue;
+      let ok; if (allg) ok = ALLG.test(String(u.text || '').toLowerCase()) && Math.abs(Math.abs(b) - a) < .005;
+      else { const pm = o.t === 'posten' ? postenMatch(u.text, b) : schuldMatch(u.text, b); ok = pm && pm.id === o.id; }
+      if (!ok) continue; const dd = Math.abs(parseD(u.datum) - o.d); if (dd < bd) { bd = dd; best = u; } }
+    if (best) { used.add(best.id); hit.set(o, best); } };
+  occ.forEach(o => finde(o, false)); occ.filter(o => !hit.has(o)).forEach(o => finde(o, true));
+  const done = [], open = [];
+  occ.forEach(o => { const u = hit.get(o);
+    if (u) done.push({...o, d:parseD(u.datum), betrag:+u.betrag, echt:true});
+    else if (o.d >= curStart || (lastD && o.d > lastD)) open.push({...o, faellig:o.d <= t}); });
+  const um = L.filter(u => !used.has(u.id));
+  um.forEach(u => done.push({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id, kat:u.kategorie || 'Offen'}));
+  const sum = (A, f) => r2(A.filter(f).reduce((a, o) => a + Math.abs(o.betrag), 0));
+  const pos = o => o.betrag > 0, neg = o => o.betrag < 0, alle = [...done, ...open];
+  const einBis = sum(done, pos), einKommt = sum(open, pos), ausBis = sum(done, neg), ausKommt = sum(open, neg);
+  const fix = sum(alle, o => neg(o) && o.t === 'posten'), raten = sum(alle, o => neg(o) && o.t === 'schulden'), vari = sum(alle, o => neg(o) && o.t === 'umsaetze');
+  return {occ:alle, done, open, um, einBis, einKommt, ausBis, ausKommt, ein:r2(einBis + einKommt), aus:r2(ausBis + ausKommt), fix, raten, vari,
+    rest:r2(einBis + einKommt - ausBis - ausKommt), restBis:r2(einBis - ausBis), kommt:ausKommt};
 }
 
 /* Feiertage Mecklenburg-Vorpommern (für Homeoffice-Tage) */
@@ -473,7 +488,7 @@ function pickIdea(exclude) {
 const tileNav = p => `data-act="nav" data-p="${p}"`;
 const amt = b => `<span class="a ${b < 0 ? 'neg' : 'pos'}">${b < 0 ? '−' : '+'}${money(Math.abs(b))}</span>`;
 const dateBox = d => `<div class="date">${WD[d.getDay()]}<b>${d.getDate()}</b></div>`;
-const occRow = o => `<div class="row" data-act="edit" data-t="${o.t}" data-id="${esc(o.id)}">${dateBox(o.d)}<span class="t">${esc(o.name)}${o.kat ? `<br><span class="small ${o.kat === 'Offen' ? 'acc' : 'mute'}">${esc(o.kat === 'Offen' ? 'Kategorie fehlt' : o.kat)}</span>` : o.art ? `<br><span class="small mute">${esc(o.art === 'Rate' ? 'Schulden-Rate' : o.art)} · automatisch</span>` : ''}</span>${amt(o.betrag)}</div>`;
+const occRow = o => `<div class="row" data-act="edit" data-t="${o.t}" data-id="${esc(o.id)}">${dateBox(o.d)}<span class="t">${esc(o.name)}${o.kat ? `<br><span class="small ${o.kat === 'Offen' ? 'acc' : 'mute'}">${esc(o.kat === 'Offen' ? 'Kategorie fehlt' : o.kat)}</span>` : o.art ? `<br><span class="small ${o.faellig ? 'acc' : 'mute'}">${esc(o.art === 'Rate' ? 'Schulden-Rate' : o.art)} · ${o.echt ? (o.betrag > 0 ? 'eingegangen' : 'abgebucht') : o.faellig ? (o.betrag > 0 ? 'noch nicht da' : 'noch nicht abgebucht') : 'kommt automatisch'}</span>` : ''}</span>${amt(o.betrag)}</div>`;
 const chips = () => GROUP(state.page) ? `<div class="chips">${GROUP(state.page).map(p => `<button data-act="nav" data-p="${p}" class="${state.page === p ? 'on' : ''}">${TITLE[p]}</button>`).join('')}</div>` : '';
 const head = (title, sub, right = '') => `<button class="mlogo" data-act="home" aria-label="Neu laden und zu Heute"><b></b>Life Hub</button>${chips()}<header class="hd"><div>${sub ? `<p class="mute">${sub}</p>` : ''}<h1>${title}</h1></div>${right}</header>`;
 const addBtn = (t, label) => `<button class="btn pri" data-act="add" data-t="${t}">${ico('plus')}${label}</button>`;
@@ -533,7 +548,7 @@ function pHeute() {
     </section>
     <section class="tile" ${tileNav('finanzen')}><p class="lbl"><span class="dot"></span>Geld im ${MON[t.getMonth()]}</p>
       ${(() => { const ks = kontostand(); return ks ? `<p class="num m ${ks.b >= 0 ? 'blu' : 'neg'}">${money(ks.b)}</p><p class="small mute">Kontostand</p>` : ''; })()}
-      <p class="small" style="margin-top:6px">${f.rest >= 0 ? 'Gewinn' : 'Verlust'} im ${MON[t.getMonth()]}: <b class="${f.rest >= 0 ? 'pos' : 'neg'}">${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</b></p>
+      <p class="small" style="margin-top:6px">${f.restBis >= 0 ? 'Gewinn' : 'Verlust'} live: <b class="${f.restBis >= 0 ? 'pos' : 'neg'}">${f.restBis >= 0 ? '+' : '−'}${money(Math.abs(f.restBis))}</b> · Ende ${MON[t.getMonth()]}: <span class="${f.rest >= 0 ? 'pos' : 'neg'}">${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</span></p>
       ${next ? `<p class="small" style="margin-top:10px">Nächste Abbuchung: <b>${esc(next.name)}</b> <span class="neg">${money(-next.betrag)}</span> ${rel(dayDiff(t, next.d))}</p>` : ''}
       ${weekSum > ws ? `<div class="warn">In 7 Tagen gehen ${money(weekSum)} raus.</div>` : ''}
     </section>
@@ -579,7 +594,7 @@ function pSachen() {
 }
 
 function pKalender() {
-  const t = today0(), y = state.calY, m = state.calM, occ = occMonth(y, m), ws = +S('warnschwelle') || 300;
+  const t = today0(), y = state.calY, m = state.calM, fc = fin(y, m), occ = [...fc.done.filter(o => o.t !== 'umsaetze'), ...fc.open], ws = +S('warnschwelle') || 300;
   const byDay = {}; occ.forEach(o => (byDay[o.d.getDate()] = byDay[o.d.getDate()] || []).push(o));
   const first = (new Date(y, m, 1).getDay() + 6) % 7, n = daysIn(y, m);
   let cells = PLAN_TAGE.map(w => `<div class="wd">${w}</div>`).join('');
@@ -595,12 +610,12 @@ function pKalender() {
   const sumOut = occ.filter(o => o.betrag < 0).reduce((a, o) => a - o.betrag, 0);
   const heavy = Object.entries(byDay).filter(([, L]) => L.filter(o => o.betrag < 0).reduce((a, o) => a - o.betrag, 0) > ws);
   const nav = `<div class="mnav"><button class="ib" data-act="cal-m" data-dir="-1" aria-label="Vormonat">${ico('links')}</button><b>${MON[m]} ${y}</b><button class="ib" data-act="cal-m" data-dir="1" aria-label="Nächster Monat">${ico('rechts')}</button></div>`;
-  const done = occ.filter(o => o.betrag < 0 && o.d <= t).reduce((a, o) => a - o.betrag, 0), offen = r2(sumOut - done);
+  const done = occ.filter(o => o.betrag < 0 && o.echt).reduce((a, o) => a - o.betrag, 0), offen = r2(sumOut - done);
   return `${head('Abbuchungskalender', `Im ${MON[m]} gehen ${money(sumOut)} automatisch raus`, nav)}
   <div class="grid" style="margin-bottom:14px">
     <section class="tile rd"><p class="lbl"><span class="dot"></span>${MON[m]} gesamt</p><p class="num m neg">${money(sumOut)}</p><p class="small mute">gehen automatisch raus</p></section>
     <section class="tile"><p class="lbl">Davon noch offen</p><p class="num m acc">${money(offen)}</p>
-      <div class="prog"><i style="width:${sumOut ? done / sumOut * 100 : 0}%"></i></div><p class="small mute">${money(done)} schon abgebucht · ${occ.filter(o => o.betrag < 0 && o.d > t).length} Abbuchungen kommen noch</p></section>
+      <div class="prog"><i style="width:${sumOut ? done / sumOut * 100 : 0}%"></i></div><p class="small mute">${money(done)} schon abgebucht · ${occ.filter(o => o.betrag < 0 && !o.echt).length} Abbuchungen kommen noch</p></section>
   </div>
   ${heavy.length ? `<div class="warn" style="margin:0 0 14px">Viel auf einmal: ${heavy.map(([d]) => `${d}. ${MON[m].slice(0, 3)}`).join(', ')} (über ${money(ws)} an einem Tag)</div>` : ''}
   <div class="cal">${cells}</div>
@@ -672,14 +687,11 @@ function pFinanzen() {
   const months = []; for (let k = 5; k >= 0; k--) { const d = new Date(y, m - k, 1); months.push({d, f:fin(d.getFullYear(), d.getMonth())}); }
   const max = Math.max(1, ...months.map(x => Math.max(x.f.ein, x.f.aus)));
   const nav = `<div class="mnav"><button class="ib" data-act="fin-m" data-dir="-1" aria-label="Vormonat">${ico('links')}</button><b>${MON[m]} ${y}</b><button class="ib" data-act="fin-m" data-dir="1" aria-label="Nächster Monat">${ico('rechts')}</button></div>`;
-  const ein = [...f.occ.filter(o => o.betrag > 0), ...f.um.filter(u => +u.betrag > 0).map(u => ({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id}))].sort((a, b) => b.d - a.d);
-  const fix = f.occ.filter(o => o.betrag < 0);
-  const vari = f.um.filter(u => +u.betrag < 0).map(u => ({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id, k:u.kategorie || 'Offen'})).sort((a, b) => b.d - a.d);
+    const vari = f.um.filter(u => +u.betrag < 0).map(u => ({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id, k:u.kategorie || 'Offen'})).sort((a, b) => b.d - a.d);
   const byKat = {}; vari.forEach(v => byKat[v.k] = (byKat[v.k] || 0) - v.betrag);
   const t = today0(), isCur = y === t.getFullYear() && m === t.getMonth();
-  const alle = [...f.occ, ...f.um.map(u => ({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id, kat:u.kategorie || 'Offen'}))].filter(o => o.d);
-  const bisher = isCur ? alle.filter(o => o.d <= t) : alle;
-  const bis = new Date(t.getFullYear(), t.getMonth() + 3, 0), kommt = isCur ? upcoming(addDays(t, 1), bis) : [];
+  const bisher = isCur ? f.done.filter(o => o.d) : f.occ.filter(o => o.d);
+  const bis = new Date(t.getFullYear(), t.getMonth() + 3, 0), kommt = isCur ? [...f.open, ...upcoming(new Date(t.getFullYear(), t.getMonth() + 1, 1), bis)] : [];
   const ks = kontostand();
   const prog = [0, 1, 2].map(k => { const end = new Date(t.getFullYear(), t.getMonth() + k + 1, 0); const L = kommt.filter(o => o.d <= end);
     return {end, ein:L.filter(o => o.betrag > 0).reduce((a, o) => a + o.betrag, 0), aus:L.filter(o => o.betrag < 0).reduce((a, o) => a - o.betrag, 0)}; });
@@ -690,11 +702,15 @@ function pFinanzen() {
   return `${head('Finanzen', 'Monatsübersicht', `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" data-act="fin-view" data-v="jahr">Jahr</button><button class="btn" data-act="fin-gesamt" data-v="1">Gesamtübersicht</button>${nav}</div>`)}
   <div class="grid">
     ${kontoTile()}
-    <section class="tile"><p class="lbl">Einnahmen</p><p class="num m pos">${money(f.ein)}</p></section>
-    ${(() => { const weg = r2(f.occ.filter(o => o.betrag < 0 && o.d <= t).reduce((a, o) => a - o.betrag, 0) + f.vari);
-      return isCur ? `<section class="tile"><p class="lbl">Ausgaben · bisher / ganzer Monat</p><p class="num m neg">${money(weg)} <span style="font-size:.55em;color:var(--mute);font-weight:600">/ ${money(f.aus)}</span></p><p class="small mute">${money(r2(f.aus - weg))} kommen bis Monatsende noch dazu</p></section>`
-        : `<section class="tile"><p class="lbl">Ausgaben</p><p class="num m neg">${money(f.aus)}</p><p class="small mute">Fix ${money(f.fix)} · Raten ${money(f.raten)} · Variabel ${money(f.vari)}</p></section>`; })()}
-    <section class="tile ${f.rest >= 0 ? '' : 'rd'}"><p class="lbl">${f.rest >= 0 ? 'Gewinn' : 'Verlust'} im ${MON[m]}</p><p class="num m ${f.rest >= 0 ? 'pos' : 'neg'}">${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</p><p class="small mute">${f.rest >= 0 ? 'Du hast Plus gemacht' : 'Du bist ins Minus gegangen'}</p></section>
+    ${isCur ? `<section class="tile"><p class="lbl"><span class="dot" style="background:var(--g)"></span>Einnahmen · live</p><p class="num m pos">${money(f.einBis)}</p>
+      <p class="small mute">schon eingegangen</p><div class="row" style="padding:6px 0 0"><span class="t small">kommt noch</span><span class="small pos">+${money(f.einKommt)}</span></div><div class="row" style="padding:2px 0 0"><span class="t small">ganzer Monat</span><span class="small"><b>${money(f.ein)}</b></span></div></section>
+    <section class="tile rd"><p class="lbl"><span class="dot"></span>Ausgaben · live</p><p class="num m neg">${money(f.ausBis)}</p>
+      <p class="small mute">schon ausgegeben</p><div class="row" style="padding:6px 0 0"><span class="t small">kommt noch</span><span class="small neg">−${money(f.ausKommt)}</span></div><div class="row" style="padding:2px 0 0"><span class="t small">ganzer Monat</span><span class="small"><b>${money(f.aus)}</b></span></div></section>
+    <section class="tile ${f.restBis >= 0 ? '' : 'rd'}"><p class="lbl">${f.restBis >= 0 ? 'Gewinn' : 'Verlust'} · live</p><p class="num m ${f.restBis >= 0 ? 'pos' : 'neg'}">${f.restBis >= 0 ? '+' : '−'}${money(Math.abs(f.restBis))}</p>
+      <p class="small mute">Stand jetzt im ${MON[m]}</p><div class="row" style="padding:6px 0 0"><span class="t small">Ende ${MON[m]} erwartet</span><span class="small ${f.rest >= 0 ? 'pos' : 'neg'}"><b>${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</b></span></div></section>`
+    : `<section class="tile"><p class="lbl">Einnahmen</p><p class="num m pos">${money(f.ein)}</p></section>
+    <section class="tile"><p class="lbl">Ausgaben</p><p class="num m neg">${money(f.aus)}</p><p class="small mute">Fix ${money(f.fix)} · Raten ${money(f.raten)} · Variabel ${money(f.vari)}</p></section>
+    <section class="tile ${f.rest >= 0 ? '' : 'rd'}"><p class="lbl">${f.rest >= 0 ? 'Gewinn' : 'Verlust'} im ${MON[m]}</p><p class="num m ${f.rest >= 0 ? 'pos' : 'neg'}">${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</p><p class="small mute">${f.rest >= 0 ? 'Du hast Plus gemacht' : 'Du bist ins Minus gegangen'}</p></section>`}
     ${vorschau}
     <section class="tile span2"><p class="lbl">Letzte 6 Monate · <span class="pos">Einnahmen</span> und <span class="neg">Ausgaben</span></p>
       <div class="chart">${months.map(x => `<div class="c ${x.d.getMonth() === m ? 'on' : ''}" title="${MON[x.d.getMonth()]}: +${money(x.f.ein)} / −${money(x.f.aus)}"><div class="bars"><i class="g" style="height:${x.f.ein / max * 100}%"></i><i class="r" style="height:${x.f.aus / max * 100}%"></i></div><span>${MON[x.d.getMonth()].slice(0, 3)}</span></div>`).join('')}</div>
@@ -969,6 +985,7 @@ function guessKat(text, b) {
   if (has(/rewe|lidl|aldi|edeka|netto|penny|kaufland|norma|globus|getränke|bäcker/)) return 'Lebensmittel';
   if (has(/lieferando|wolt|mcdonald|burger king|restaurant|döner|imbiss|pizzeria|kfc|subway/)) return 'Essen gehen';
   if (has(/deutsche bahn|db vertrieb|tankstelle|aral|shell|esso|jet |flixbus|eurowings|ryanair|uber|bolt/)) return 'Mobilität';
+  if (has(/casino|spielbank|lotto|tipico|bwin|merkur spiel|spielhalle/)) return 'Glücksspiel';
   if (has(/netflix|spotify|disney|google one|apple\.com|youtube/)) return 'Abos';
   if (has(/versicherung|allianz|huk|ergo|haftpflicht/)) return 'Versicherung';
   if (has(/amazon|zalando|otto|ebay|mediamarkt|saturn|klarna|shein|temu|zara|h&m/)) return 'Shopping';
