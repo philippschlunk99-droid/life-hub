@@ -778,12 +778,15 @@ function pKategorien() {
   const K = Object.entries(sum).sort((a, b) => (b[1].aus + b[1].ein) - (a[1].aus + a[1].ein)), mx = Math.max(1, ...K.map(([, x]) => x.aus + x.ein));
   const offenAlle = DB.umsaetze.filter(u => (u.kategorie || 'Offen') === 'Offen').sort(byDate);
   const nav = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn ${alle ? '' : 'pri'}" data-act="kat-alle" data-v="0">Monat</button><button class="btn ${alle ? 'pri' : ''}" data-act="kat-alle" data-v="1">Alles</button>${alle ? '' : `<div class="mnav"><button class="ib" data-act="fin-m" data-dir="-1" aria-label="Vormonat">${ico('links')}</button><b>${MON[m]} ${y}</b><button class="ib" data-act="fin-m" data-dir="1" aria-label="Nächster Monat">${ico('rechts')}</button></div>`}</div>`;
-  const chipsK = `<div class="btns" style="margin:0 0 14px;flex-wrap:wrap">${['', ...K.map(([k]) => k)].map(k => `<button data-act="kat-sel" data-k="${esc(k)}" class="btn sm ${(state.katSel || '') === k ? 'pri' : ''}">${k ? esc(k === 'Offen' ? 'Ohne Kategorie' : k) : 'Alle'}</button>`).join('')}</div>`;
+  const top5 = K.filter(([k]) => k !== 'Offen').sort((a, b) => b[1].aus - a[1].aus).slice(0, 5).map(([k]) => k), sel = state.katSel || '';
+  if (sel && !top5.includes(sel)) top5.push(sel);
+  const chipsK = `<p class="small mute" style="margin:0 0 6px">Top 5 nach Ausgaben</p><div class="btns" style="margin:0 0 14px;flex-wrap:wrap;align-items:center">${['', ...top5].map(k => `<button data-act="kat-sel" data-k="${esc(k)}" class="btn sm ${(state.katSel || '') === k ? 'pri' : ''}">${k ? esc(k === 'Offen' ? 'Ohne Kategorie' : k) : 'Alle'}</button>`).join('')}
+    <select class="inp" data-katfilter="1" style="width:auto;min-height:34px;padding:4px 10px" aria-label="Kategorie wählen"><option value="">Alle Kategorien …</option>${KATS.filter(k => k !== 'Posten').map(k => `<option value="${esc(k)}" ${k === sel ? 'selected' : ''}>${esc(k === 'Offen' ? 'Ohne Kategorie' : k)}${sum[k] ? ' (' + sum[k].n + ')' : ''}</option>`).join('')}</select></div>`;
   let body;
   if (state.katSel) {
     const L = U.filter(u => (u.kategorie || 'Offen') === state.katSel).sort(byDate), x = sum[state.katSel] || {aus:0, ein:0, n:0};
     body = `<section class="tile ${x.aus > x.ein ? 'rd' : ''}" style="margin-bottom:14px"><p class="lbl">${esc(state.katSel)} · ${alle ? 'alles' : MON[m] + ' ' + y}</p>
-      <p class="num m ${x.aus > x.ein ? 'neg' : 'pos'}">${x.aus > x.ein ? '−' + money(x.aus - x.ein) : '+' + money(x.ein - x.aus)}</p><p class="small mute">${x.n} Buchungen</p></section>
+      <p class="num m ${!x.n ? 'mute' : x.aus > x.ein ? 'neg' : 'pos'}">${!x.n ? money(0) : x.aus > x.ein ? '−' + money(x.aus - x.ein) : '+' + money(x.ein - x.aus)}</p><p class="small mute">${x.n} Buchungen</p></section>
       <h2>Buchungen · neueste oben</h2><div class="tile">${L.map(katRow).join('') || '<p class="empty">Keine Buchungen.</p>'}</div>`;
   } else {
     body = `${offenAlle.length ? `<div class="warn" style="margin:0 0 14px">${offenAlle.length} Buchungen haben noch keine Kategorie. Unten direkt zuordnen.</div>` : ''}
@@ -1154,6 +1157,7 @@ document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.set) { setSetting(el.dataset.set, el.type === 'number' ? (+el.value || 0) : el.value.trim()); render(); }
   else if (el.dataset.setCheck) { setSetting(el.dataset.setCheck, el.checked ? 'ja' : ''); render(); }
+  else if (el.dataset.katfilter) { state.katSel = el.value || null; render(); }
   else if (el.dataset.kat) { const u = DB.umsaetze.find(r => r.id === el.dataset.kat); if (u) { upsert('umsaetze', {...u, kategorie:el.value}); toast('Kategorie: ' + el.value); } }
   else if (el.dataset.plan) upsert('wochenplan', {id:el.dataset.plan, gericht:el.value});
   else if (el.dataset.todo) { const x = DB.todos.find(r => r.id === el.dataset.todo); if (x) { upsert('todos', {...x, erledigt: el.checked ? iso(today0()) : ''}); if (el.checked) toast('Erledigt'); } }
