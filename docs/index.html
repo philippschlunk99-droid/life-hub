@@ -57,6 +57,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .hd{margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
 .kalm .cal{gap:4px}.kalm .cal .d{min-height:62px;padding:5px;border-radius:10px;background:var(--card2)}.kalm .cal .d.o{opacity:.4}.kalm .cal .d:hover{border-color:rgba(255,138,31,.6);box-shadow:0 0 12px rgba(255,138,31,.25)}.kalm .cal .d .nm{font-size:11px;color:var(--fg,inherit);display:flex;align-items:center;gap:4px}.kalm .cal .d .nm i{width:6px;height:6px;border-radius:50%;flex:none}@media(max-width:640px){.kalm .cal .d{min-height:46px;padding:4px}.kalm .cal .d .nm{font-size:0;gap:0}.kalm .cal .d .nm i{width:7px;height:7px}.kalm .cal .d .nm.mute{display:none}}.grid.dense{grid-auto-flow:row dense}
+.wetter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:14px}.wetter:hover{border-color:rgba(255,138,31,.5);box-shadow:0 0 18px rgba(255,138,31,.22)}
 .span2{grid-column:span 2} @media(max-width:640px){.span2{grid-column:auto}}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:18px;transition:box-shadow .25s,transform .25s,border-color .25s;position:relative}
 .tile[data-act]{cursor:pointer}
@@ -283,7 +284,7 @@ const SCHEMA = {
 /* ============ Daten ============ */
 let DB = null;
 const LS = IS_GAS ? 'lifehub-cache' : 'lifehub-vorschau-v2';
-const state = {page:'heute', kal:null, kalBusy:false, kalY:null, kalM:0, kalSel:null, mails:null, mailsBusy:false, mailsUngelesen:false, mailAuf:null, mailVoll:null, mailEntwurf:'', mailFrage:false, mailSendet:false, katSel:null, katAlle:true, katMehr:false, calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null, backups:null, backupBusy:false};
+const state = {page:'heute', wetter:null, wetterBusy:false, news:null, newsBusy:false, newsI:0, kal:null, kalBusy:false, kalY:null, kalM:0, kalSel:null, mails:null, mailsBusy:false, mailsUngelesen:false, mailAuf:null, mailVoll:null, mailEntwurf:'', mailFrage:false, mailSendet:false, katSel:null, katAlle:true, katMehr:false, calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null, backups:null, backupBusy:false};
 
 function emptyDB() { return {todos:[], termine:[], sachen:[], posten:[], schulden:[], umsaetze:[], steuer:[], gerichte:[], wochenplan:[], dokumente:[], einstellungen:{}}; }
 
@@ -537,6 +538,8 @@ function kalDemo() { const t = today0(), d = n => iso(addDays(t, n));
     {id:'kd2', kal:'Mein Kalender', farbe:'#ff8a1f', titel:'Training', ort:'', notiz:'', ganz:false, start:d(1) + ' 18:30', ende:d(1) + ' 20:00', aenderbar:true},
     {id:'kd4', kal:'Mein Kalender', farbe:'#ff8a1f', titel:'Zahnarzt', ort:'', notiz:'', ganz:false, start:d(1) + ' 09:00', ende:d(1) + ' 09:30', aenderbar:true},
     {id:'kd3', kal:'Feiertage', farbe:'#3d8bff', titel:'Nikolaus', ort:'', notiz:'', ganz:true, start:d(2) + ' 00:00', ende:d(3) + ' 00:00', aenderbar:false},
+    {id:'kd6', kal:'Mein Kalender', farbe:'#3d8bff', titel:'Arbeit', ort:'', notiz:'', ganz:false, start:d(3) + ' 08:30', ende:d(3) + ' 17:00', aenderbar:true},
+    {id:'kd7', kal:'Mein Kalender', farbe:'#3d8bff', titel:'Arbeit', ort:'', notiz:'', ganz:false, start:d(4) + ' 08:30', ende:d(4) + ' 17:00', aenderbar:true},
     {id:'kd5', kal:'Mein Kalender', farbe:'#ff8a1f', titel:'Urlaub', ort:'', notiz:'', ganz:true, start:d(9) + ' 00:00', ende:d(12) + ' 00:00', aenderbar:true}]}; }
 const kalFarbe = f => /^#[0-9a-f]{3,8}$/i.test(f || '') ? f : 'var(--or)';
 /* Termine je Tag (mehrtägige an jedem Tag) */
@@ -546,6 +549,14 @@ function kalProTag(liste) { const out = {};
     for (let i = 0; d <= last && i < 60; i++, d = addDays(d, 1)) (out[iso(d)] = out[iso(d)] || []).push(e); });
   Object.values(out).forEach(L => L.sort((a, b) => (a.ganz ? '' : a.start).localeCompare(b.ganz ? '' : b.start)));
   return out; }
+function kalZeit(e) { if (e.ganz) return 'ganztags'; const s = String(e.start), en = String(e.ende || '');
+  return en && en.slice(0, 10) === s.slice(0, 10) ? `${s.slice(11, 16)}–${en.slice(11, 16)}` : en ? `ab ${s.slice(11, 16)}` : s.slice(11, 16); }
+/* Legende: an wie vielen Tagen im Monat steht was drin (z. B. Arbeit, Urlaub, krank) */
+function kalLegende(tage, y, m) { const c = {};
+  Object.entries(tage).forEach(([key, L]) => { const d = parseD(key); if (!d || d.getFullYear() !== y || d.getMonth() !== m) return;
+    const seen = {}; L.forEach(e => { const n = String(e.titel || '').trim(); const id = n.toLowerCase(); if (!n || seen[id]) return; seen[id] = 1; (c[id] = c[id] || {n, f:e.farbe, z:0}).z++; }); });
+  const L = Object.values(c).filter(x => x.z > 1 || /arbeit|urlaub|krank|frei|schicht|dienst|schule|uni/i.test(x.n)).sort((a, b) => b.z - a.z || a.n.localeCompare(b.n)).slice(0, 10);
+  return L.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">${L.map(x => `<span class="badge" style="display:inline-flex;align-items:center;gap:6px;background:var(--card2);padding:5px 10px"><i style="width:7px;height:7px;border-radius:50%;background:${kalFarbe(x.f)}"></i>${esc(x.n)} <b>${x.z} ${x.z === 1 ? 'Tag' : 'Tage'}</b></span>`).join('')}</div>` : ''; }
 function kalTile() {
   const t = today0(); if (state.kalY == null) { state.kalY = t.getFullYear(); state.kalM = t.getMonth(); }
   if ((!state.kal || state.kal.key !== kalKey()) && !state.kalBusy) kalLaden(true);
@@ -559,12 +570,12 @@ function kalTile() {
     cells += `<div class="d ${fremd ? 'o' : ''} ${key === iso(t) ? 'today' : ''} ${state.kalSel === key ? 'sel' : ''}" data-act="kal-tag" data-d="${key}"><span class="n">${d.getDate()}</span>
       ${L.slice(0, 2).map(e => `<span class="nm"><i style="background:${kalFarbe(e.farbe)}"></i>${esc(e.titel || '(ohne Titel)')}</span>`).join('')}${L.length > 2 ? `<span class="nm mute">+${L.length - 2} mehr</span>` : ''}</div>`; }
   const sel = state.kalSel && parseD(state.kalSel) ? state.kalSel : iso(t), selD = parseD(sel), SL = (tage[sel] || []).slice().reverse();
-  const row = e => `<div class="row" data-act="kal-auf" data-id="${esc(e.id)}" data-s="${esc(e.start)}"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:${kalFarbe(e.farbe)};box-shadow:0 0 8px ${kalFarbe(e.farbe)}"></span><span class="small" style="width:62px;flex:none;font-variant-numeric:tabular-nums">${e.ganz ? 'ganztags' : esc(String(e.start).slice(11, 16))}</span><span class="t">${esc(e.titel || '(ohne Titel)')}${e.ort || e.kal !== k.standard ? `<br><span class="small mute">${esc([e.ort, e.kal !== k.standard ? e.kal : ''].filter(Boolean).join(' · '))}</span>` : ''}</span></div>`;
+  const row = e => `<div class="row" data-act="kal-auf" data-id="${esc(e.id)}" data-s="${esc(e.start)}"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:${kalFarbe(e.farbe)};box-shadow:0 0 8px ${kalFarbe(e.farbe)}"></span><span class="small" style="width:92px;flex:none;font-variant-numeric:tabular-nums">${kalZeit(e)}</span><span class="t">${esc(e.titel || '(ohne Titel)')}${e.ort || e.kal !== k.standard ? `<br><span class="small mute">${esc([e.ort, e.kal !== k.standard ? e.kal : ''].filter(Boolean).join(' · '))}</span>` : ''}</span></div>`;
   const nd = dayDiff(t, selD), selName = nd === 0 ? 'Heute' : nd === 1 ? 'Morgen' : `${WDL[selD.getDay()]}, ${selD.getDate()}. ${MON[selD.getMonth()]}`;
   const unten = !k ? '<p class="empty">Lade deinen Kalender …</p>' : k.fehler ? `<div class="warn">Kalender konnte nicht geladen werden: ${esc(k.fehler)}</div>`
     : `<p class="small acc" style="margin:14px 0 2px;font-weight:600">${selName}</p>${SL.length ? SL.map(row).join('') : '<p class="empty">Nichts eingetragen.</p>'}`;
   return `<section class="tile span2 kalm"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><p class="lbl" style="margin:0"><span class="dot"></span>Kalender</p>${nav}</div>
-    <div class="cal">${cells}</div>${unten}${btns}</section>`;
+    <div class="cal">${cells}</div>${k && !k.fehler ? kalLegende(tage, y, m) : ''}${unten}${btns}</section>`;
 }
 function kalForm(e) {
   const t = e || {}, d = t.start ? String(t.start).slice(0, 10) : (state.kalSel || iso(today0()));
@@ -599,6 +610,30 @@ function kalDel(el) {
   gas('hubKalLoeschen', id).then(() => { toast('Termin gelöscht'); state.kal = null; kalLaden(); }).catch(er => toast('Löschen hat nicht geklappt: ' + (er.message || er)));
 }
 
+/* Gute Nachricht des Tages: kommt über deinen Google-Speicher (Utopia Good News), nichts wird gespeichert */
+function newsLaden() { if (state.newsBusy) return; if (!IS_GAS) { state.news = {liste:[{titel:'Tierheim schickt Hunde in den Weihnachtsurlaub und vermittelt sie dadurch besser', text:'Beispieltext in der Vorschau.', link:'', datum:iso(today0())}, {titel:'Größte Wildtierbrücke der Welt öffnet', text:'', link:'', datum:iso(today0())}]}; return; }
+  state.newsBusy = true; gas('hubGuteNachricht').then(n => { state.news = n; }).catch(e => { state.news = {fehler:String(e.message || e)}; }).finally(() => { state.newsBusy = false; if (state.page === 'heute') render(); }); }
+function newsTile() {
+  if (!state.news && !state.newsBusy) newsLaden();
+  const n = state.news, L = (n && n.liste) || [], i = L.length ? state.newsI % L.length : 0, x = L[i];
+  const safeU = u => /^https:\/\/utopia\.de\//.test(u || '') ? esc(u) : null;
+  const body = !n ? '<p class="empty">Lade gute Nachricht …</p>' : n.fehler ? `<p class="empty">Gerade keine Nachricht: ${esc(n.fehler)}</p>` : !x ? '<p class="empty">Heute keine neue Nachricht.</p>'
+    : `<p class="idea" style="font-size:17px;line-height:1.35">${esc(x.titel)}</p>${x.text ? `<p class="small mute" style="margin-top:6px">${esc(x.text)}</p>` : ''}
+      <div class="btns" style="margin-top:12px">${safeU(x.link) ? `<a class="btn sm pri" style="text-decoration:none" href="${safeU(x.link)}" target="_blank" rel="noopener noreferrer">Lesen</a>` : ''}${L.length > 1 ? '<button class="btn sm" data-act="news-next">Noch eine</button>' : ''}</div>`;
+  return `<section class="tile"><p class="lbl"><span class="dot"></span>Gute Nachricht ☀️</p>${body}</section>`;
+}
+/* Wetter: kommt über deinen Google-Speicher (Ort steht nur dort, nicht hier im öffentlichen Code) */
+const WMO = c => c === 0 ? ['☀️', 'Sonnig'] : c <= 2 ? ['🌤️', 'Leicht bewölkt'] : c === 3 ? ['☁️', 'Bewölkt'] : c <= 48 ? ['🌫️', 'Nebel'] : c <= 57 ? ['🌦️', 'Nieselregen'] : c <= 67 ? ['🌧️', 'Regen'] : c <= 77 ? ['❄️', 'Schnee'] : c <= 82 ? ['🌦️', 'Schauer'] : c <= 86 ? ['🌨️', 'Schneeschauer'] : ['⛈️', 'Gewitter'];
+function wetterLaden() { if (state.wetterBusy) return; if (!IS_GAS) { const t = today0(); state.wetter = {ort:'Beispielort', temp:4.2, code:3, wind:12, tage:[0, 1, 2].map(i => ({datum:iso(addDays(t, i)), code:[3, 61, 1][i], max:[6, 5, 3][i], min:[1, 2, -2][i], regen:[10, 80, 5][i]}))}; return; }
+  state.wetterBusy = true; gas('hubWetter').then(w => { state.wetter = w; }).catch(e => { state.wetter = {fehler:String(e.message || e)}; }).finally(() => { state.wetterBusy = false; if (state.page === 'heute') render(); }); }
+function wetterZeile() {
+  if (!state.wetter && !state.wetterBusy) wetterLaden();
+  const w = state.wetter; if (!w || w.fehler || w.temp == null) return '';
+  const [ic, txt] = WMO(+w.code), heute = (w.tage || [])[0];
+  const tipp = heute && heute.regen >= 50 ? ' · Schirm mitnehmen ☂️' : heute && heute.min <= 0 ? ' · Glatt, warm anziehen 🧣' : '';
+  const next = (w.tage || []).slice(1).map(d => { const dd = parseD(d.datum); return `<span title="${esc(WMO(+d.code)[1])}">${dd ? WD[dd.getDay()] : ''} ${WMO(+d.code)[0]} ${Math.round(d.max)}°</span>`; }).join(' ');
+  return `<div class="wetter" title="${esc(txt)}"><span style="font-size:22px">${ic}</span><b>${Math.round(w.temp)}°</b><span class="mute">${esc(w.ort)} · ${esc(txt)}${heute ? ` · ${Math.round(heute.min)}° bis ${Math.round(heute.max)}°` : ''}${tipp}</span><span class="mute" style="margin-left:auto;display:flex;gap:10px">${next}</span></div>`;
+}
 function pHeute() {
   const t = today0(), f = fin(t.getFullYear(), t.getMonth()), ws = +S('warnschwelle') || 300;
   const week = upcoming(t, addDays(t, 7)).filter(o => o.betrag < 0), weekSum = week.reduce((a, o) => a - o.betrag, 0);
@@ -609,11 +644,13 @@ function pHeute() {
   const gruss = h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
   const summary = [offen ? `${offen} ${offen > 1 ? 'Sachen' : 'Sache'} zu tun` : 'Nichts mehr zu tun', heuteT ? `${heuteT} Termin${heuteT > 1 ? 'e' : ''} heute` : '', bald.length ? `${bald.length} Erinnerung${bald.length > 1 ? 'en' : ''}` : ''].filter(Boolean).join(' · ');
   return `${head(`${gruss}, ${esc(S('name') || 'Philipp')}`, `${WDL[t.getDay()]}, ${t.getDate()}. ${MON[t.getMonth()]} · ${summary}`)}
+  ${wetterZeile()}
   <div class="grid dense">
     <section class="tile b span2"><p class="lbl"><span class="dot"></span>Heute zu tun</p>
       ${todos.length ? todos.map(todoRow).join('') : '<p class="empty">Alles erledigt. Schön!</p>'}
       <div class="btns" style="margin-top:10px">${addBtn('todos', 'To-Do')}<button class="btn sm" data-act="nav" data-p="todos">Alle To-Dos</button></div>
     </section>
+    ${newsTile()}
     ${kalTile()}
     <section class="tile b" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Nächste Termine</p>
       ${termine.length ? termine.slice(-5).map(terminRow).join('') : '<p class="empty">Die nächsten 2 Wochen sind frei.</p>'}
@@ -1278,6 +1315,7 @@ document.addEventListener('click', e => {
   else if (a === 'kal-laden') { state.kal = null; kalLaden(); }
   else if (a === 'kal-m') { let mm = state.kalM + +el.dataset.dir, yy = state.kalY; if (mm < 0) { mm = 11; yy--; } if (mm > 11) { mm = 0; yy++; } state.kalY = yy; state.kalM = mm; state.kalSel = null; render(); }
   else if (a === 'kal-heute') { const t = today0(); state.kalY = t.getFullYear(); state.kalM = t.getMonth(); state.kalSel = null; render(); }
+  else if (a === 'news-next') { state.newsI = (state.newsI || 0) + 1; render(); }
   else if (a === 'kal-tag') { state.kalSel = el.dataset.d; render(); }
   else if (a === 'kal-auf') kalAuf(el.dataset.id, el.dataset.s);
   else if (a === 'kal-del') kalDel(el);
