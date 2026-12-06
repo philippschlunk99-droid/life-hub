@@ -1007,11 +1007,14 @@ function pEmails() {
   <p class="small mute" style="margin-top:10px">Antippen öffnet die Mail, dort kannst du direkt antworten. Die Mails werden nicht im Hub gespeichert, nur beim Öffnen frisch abgerufen.</p>`;
 }
 
+// Bezahlt-Markierung: gilt nur für den laufenden Monat, springt danach automatisch zurück
+const bezYM = () => { const t = today0(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); };
+const bezAn = k => S(k) === bezYM();
 function pFixkosten() {
   const proMonat = p => +p.betrag / (STEP[p.rhythmus] || 1);
   const L = DB.posten.filter(p => p.kategorie !== 'Einnahme' && (!parseD(p.ende) || parseD(p.ende) >= today0()))
-    .map(p => ({name:p.name, art:p.kategorie || 'Fixkosten', tag:p.tag, mon:proMonat(p), t:'posten', id:p.id, rh:p.rhythmus || 'monatlich'}));
-  DB.schulden.map(schuldInfo).filter(x => x.offen).forEach(x => L.push({name:x.s.glaeubiger, art:'Schulden-Rate', tag:x.s.tag, mon:+x.s.rate, t:'schulden', id:x.s.id, rh:'monatlich'}));
+    .map(p => ({name:p.name, art:p.kategorie || 'Fixkosten', tag:p.tag, mon:proMonat(p), t:'posten', id:p.id, rh:p.rhythmus || 'monatlich', bk:'bez_posten_' + p.id}));
+  DB.schulden.map(schuldInfo).filter(x => x.offen).forEach(x => L.push({name:x.s.glaeubiger, art:'Schulden-Rate', tag:x.s.tag, mon:+x.s.rate, t:'schulden', id:x.s.id, rh:'monatlich', bk:'bez_schulden_' + x.s.id}));
   L.sort((a, b) => b.mon - a.mon);
   const sum = L.reduce((a, x) => a + x.mon, 0), max = L.length ? L[0].mon : 1;
   const ein = DB.posten.filter(p => p.kategorie === 'Einnahme').reduce((a, p) => a + proMonat(p), 0);
@@ -1020,6 +1023,7 @@ function pFixkosten() {
   return `${head('Fixkosten', 'Was jeden Monat fest weggeht', addBtn('posten', 'Neu'))}
   <div class="grid">
     <section class="tile"><p class="lbl">Jeden Monat fest weg</p><p class="num neg">${money(sum)}</p><p class="small mute">${money(sum * 12)} im Jahr · ${L.length} Posten</p>
+      <p class="small" style="margin-top:8px">Diesen Monat bezahlt: <b class="pos">${L.filter(x => bezAn(x.bk)).length}</b> von ${L.length} · noch offen <b class="neg">${money(L.filter(x => !bezAn(x.bk)).reduce((a, x) => a + x.mon, 0))}</b></p>
       ${ein ? `<p class="small" style="margin-top:8px">Nach Fixkosten bleiben <b class="${ein - sum >= 0 ? 'pos' : 'neg'}">${money(ein - sum)}</b> von ${money(ein)} Einnahmen</p>` : ''}</section>
     <section class="tile"><p class="lbl">Aufgeteilt</p>
       ${arten.map(([k, v]) => `<div class="row"><span class="t">${nameArt[k]}</span><span class="a neg">${money(v)}</span></div>`).join('') || '<p class="empty">Noch nichts eingetragen.</p>'}</section>
@@ -1033,7 +1037,8 @@ function pFixkosten() {
       ${preisChart(v)}</section>`).join('')}</div>`; })()}
   <h2>Alle festen Kosten · größte zuerst</h2>
   <div class="tile">${L.map(x => `<div data-act="edit" data-t="${x.t}" data-id="${esc(x.id)}" style="cursor:pointer;padding:8px 0">
-    <div class="row" style="padding:0"><span class="t">${esc(x.name)} <span class="small mute">${esc(nameArt[x.art] || x.art)} · am ${esc(x.tag)}.${x.rh !== 'monatlich' ? ' · ' + esc(x.rh) : ''}</span></span><span class="a neg">${money(x.mon)}</span></div>
+    <div class="row" style="padding:0"><span class="t">${esc(x.name)} <span class="small mute">${esc(nameArt[x.art] || x.art)} · am ${esc(x.tag)}.${x.rh !== 'monatlich' ? ' · ' + esc(x.rh) : ''}</span></span><span class="a ${bezAn(x.bk) ? 'pos' : 'neg'}">${bezAn(x.bk) ? '✓ ' : ''}${money(x.mon)}</span></div>
+    <button class="btn sm" data-act="bez-toggle" data-k="${x.bk}" style="margin-top:6px;${bezAn(x.bk) ? 'border-color:var(--g);color:var(--g)' : ''}">${bezAn(x.bk) ? '✓ Bezahlt (zurücksetzen)' : 'Ist schon bezahlt'}</button>
     <div class="prog" style="margin:6px 0 0"><i style="width:${x.mon / max * 100}%"></i></div></div>`).join('') || '<p class="empty">Noch keine festen Kosten. Trag sie unter „Neu“ ein.</p>'}</div>`;
 }
 
@@ -1369,6 +1374,7 @@ document.addEventListener('click', e => {
   else if (a === 'kat-mehr') { state.katMehr = true; render(); }
   else if (a === 'kommt-alle') { state.kommtAlle = !state.kommtAlle; render(); }
   else if (a === 'fin-gesamt') { state.gesamt = el.dataset.v === '1'; render(); scrollTo(0, 0); }
+  else if (a === 'bez-toggle') { const k = el.dataset.k; setSetting(k, bezAn(k) ? '' : bezYM()); render(); toast(bezAn(k) ? 'Als bezahlt markiert' : 'Markierung entfernt'); }
   else if (a === 'bst-save') { const v = String($('#bst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('bargeld', r2(+v) + '|' + iso(today0()) + '|' + Date.now()); render(); toast('Bargeld gespeichert'); }
   else if (a === 'ums-fill') { const per = +String($('#ums').value).replace(',', '.'); if (!per || isNaN(per) || per <= 0) { toast('Bitte einen Betrag eingeben'); return; } setSetting('umschlaege', r2(per) + '|' + iso(today0())); upsert('umsaetze', {id:uid(), datum:iso(today0()), text:'Umschläge gefüllt (5 × ' + r2(per) + ' €)', betrag:r2(-5 * per), kategorie:'Abhebung', quelle:'manuell'}); toast('5 Umschläge gefüllt'); }
   else if (a === 'kst-save') { const v = String($('#kst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('kontostand', r2(+v) + '|' + iso(today0()) + '|' + Date.now()); render(); toast('Kontostand gespeichert'); }
