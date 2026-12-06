@@ -98,7 +98,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .chips button{flex:none;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;font-size:14px}
 .chips button.on{background:rgba(255,138,31,.15);border-color:rgba(255,138,31,.5);color:var(--or)}
 /* Alltag = orange, Mehr = blau (mit Glow) */
-.side button[data-p=todos]:hover,.chips button[data-p=todos]:hover,.side button[data-p=termine]:hover,.chips button[data-p=termine]:hover,.side button[data-p=essen]:hover,.chips button[data-p=essen]:hover,.side button[data-p=sachen]:hover,.chips button[data-p=sachen]:hover,.side button[data-p=todos].on,.chips button[data-p=todos].on,.side button[data-p=termine].on,.chips button[data-p=termine].on,.side button[data-p=essen].on,.chips button[data-p=essen].on,.side button[data-p=sachen].on,.chips button[data-p=sachen].on{background:rgba(255,138,31,.14);border-color:rgba(255,138,31,.5);color:var(--or2);box-shadow:0 0 18px rgba(255,138,31,.32)}
+.side button[data-p=emails]:hover,.chips button[data-p=emails]:hover,.side button[data-p=emails].on,.chips button[data-p=emails].on,.side button[data-p=todos]:hover,.chips button[data-p=todos]:hover,.side button[data-p=termine]:hover,.chips button[data-p=termine]:hover,.side button[data-p=essen]:hover,.chips button[data-p=essen]:hover,.side button[data-p=sachen]:hover,.chips button[data-p=sachen]:hover,.side button[data-p=todos].on,.chips button[data-p=todos].on,.side button[data-p=termine].on,.chips button[data-p=termine].on,.side button[data-p=essen].on,.chips button[data-p=essen].on,.side button[data-p=sachen].on,.chips button[data-p=sachen].on{background:rgba(255,138,31,.14);border-color:rgba(255,138,31,.5);color:var(--or2);box-shadow:0 0 18px rgba(255,138,31,.32)}
 .side button[data-p=dokumente]:hover,.chips button[data-p=dokumente]:hover,.side button[data-p=backup]:hover,.chips button[data-p=backup]:hover,.side button[data-p=einstellungen]:hover,.chips button[data-p=einstellungen]:hover,.side button[data-p=dokumente].on,.chips button[data-p=dokumente].on,.side button[data-p=backup].on,.chips button[data-p=backup].on,.side button[data-p=einstellungen].on,.chips button[data-p=einstellungen].on{background:rgba(61,139,255,.14);border-color:rgba(61,139,255,.5);color:var(--bl2);box-shadow:0 0 18px rgba(61,139,255,.35)}
 /* Geld-Reiter: rot = geht weg, grün = kommt rein, Finanzen = grün-rot */
 .side button[data-p=kalender]:hover,.chips button[data-p=kalender]:hover,.side button[data-p=fixkosten]:hover,.chips button[data-p=fixkosten]:hover,.side button[data-p=abos]:hover,.chips button[data-p=abos]:hover,.side button[data-p=schulden]:hover,.chips button[data-p=schulden]:hover,.side button[data-p=kalender].on,.chips button[data-p=kalender].on,.side button[data-p=fixkosten].on,.chips button[data-p=fixkosten].on,.side button[data-p=abos].on,.chips button[data-p=abos].on,.side button[data-p=schulden].on,.chips button[data-p=schulden].on{background:rgba(255,69,58,.13);border-color:rgba(255,69,58,.5);color:#ff7b73;box-shadow:0 0 18px rgba(255,69,58,.3)}
@@ -210,6 +210,7 @@ const IC = {
   finanzen:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>',
   abos:'<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
   schulden:'<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+  emails:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/>',
   kategorien:'<path d="M3 5h7v7H3zM14 5h7v7h-7zM3 16h7v4H3zM14 16h7v4h-7z"/>',
   fixkosten:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/>',
   steuer:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/>',
@@ -228,10 +229,10 @@ const IC = {
 const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[k] || ''}</svg>`;
 
 const PAGES = [
-  ['heute','Heute'],['todos','To-Dos'],['termine','Termine'],['essen','Essen'],['sachen','Meine Sachen'],
+  ['heute','Heute'],['todos','To-Dos'],['termine','Termine'],['emails','E-Mails'],['essen','Essen'],['sachen','Meine Sachen'],
   ['finanzen','Finanzen'],['kategorien','Kategorien'],['fixkosten','Fixkosten'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],
   ['dokumente','Dokumente'],['backup','Backup'],['einstellungen','Einstellungen']];
-const ALLTAG = ['todos','termine','essen','sachen'];
+const ALLTAG = ['todos','termine','emails','essen','sachen'];
 const GELD = ['finanzen','kategorien','fixkosten','kalender','abos','schulden','steuer'];
 const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : null;
 const TITLE = Object.fromEntries(PAGES);
@@ -281,7 +282,7 @@ const SCHEMA = {
 /* ============ Daten ============ */
 let DB = null;
 const LS = IS_GAS ? 'lifehub-cache' : 'lifehub-vorschau-v2';
-const state = {page:'heute', katSel:null, katAlle:true, katMehr:false, calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null, backups:null, backupBusy:false};
+const state = {page:'heute', mails:null, mailsBusy:false, mailsUngelesen:false, katSel:null, katAlle:true, katMehr:false, calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null, backups:null, backupBusy:false};
 
 function emptyDB() { return {todos:[], termine:[], sachen:[], posten:[], schulden:[], umsaetze:[], steuer:[], gerichte:[], wochenplan:[], dokumente:[], einstellungen:{}}; }
 
@@ -822,6 +823,30 @@ function pKategorien() {
   return `${head('Kategorien', 'Filtern und zuordnen', nav)}${chipsK}${katKreis(sum, state.katSel)}${body}${neu}`;
 }
 
+/* E-Mails: werden nur beim Öffnen frisch aus Gmail geholt, nie gespeichert */
+function mailsLaden() { if (state.mailsBusy) return; state.mailsBusy = true;
+  gas('hubMails', 40).then(m => { state.mails = m; }).catch(e => { state.mails = {fehler:String(e.message || e)}; }).finally(() => { state.mailsBusy = false; if (state.page === 'emails') render(); }); }
+function pEmails() {
+  const right = `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${state.mailsUngelesen ? 'pri' : ''}" data-act="mail-ungelesen">Nur ungelesene</button><button class="btn" data-act="mail-neu" ${state.mailsBusy ? 'disabled' : ''}>${state.mailsBusy ? 'Lade …' : 'Aktualisieren'}</button></div>`;
+  if (!IS_GAS && !state.mails) { const t = today0(); state.mails = {liste:[
+    {von:'Paketdienst', betreff:'Dein Paket kommt morgen', vorschau:'Hallo, deine Sendung wird morgen zwischen 10 und 14 Uhr zugestellt.', datum:iso(t) + ' 08:12', ungelesen:true, link:'#'},
+    {von:'Stadtwerke', betreff:'Deine Abschlagsrechnung', vorschau:'Im Anhang findest du deine neue Rechnung.', datum:iso(addDays(t, -1)) + ' 17:40', ungelesen:false, link:'#'},
+    {von:'Bank', betreff:'Neuer Kontoauszug verfügbar', vorschau:'Dein Kontoauszug für November liegt im Postfach.', datum:iso(addDays(t, -3)) + ' 09:05', ungelesen:false, link:'#'}]}; }
+  if (IS_GAS && !state.mails) { mailsLaden(); return `${head('E-Mails', 'Dein Gmail-Posteingang')}<p class="empty">Lade E-Mails …</p>`; }
+  if (state.mails.fehler) return `${head('E-Mails', 'Dein Gmail-Posteingang', right)}<div class="warn">E-Mails konnten nicht geladen werden: ${esc(state.mails.fehler)}<br><br>Wahrscheinlich fehlt noch die einmalige Google-Freigabe für Gmail.</div>`;
+  const all = state.mails.liste || [], L = state.mailsUngelesen ? all.filter(m => m.ungelesen) : all, neu = all.filter(m => m.ungelesen).length;
+  const safe = u => /^https:\/\/mail\.google\.com\//i.test(u) ? esc(u) : null;
+  const zeit = d => { const x = parseD(String(d).slice(0, 10)); if (!x) return ''; const n = dayDiff(x, today0()); return n === 0 ? String(d).slice(11, 16) + ' Uhr' : n === 1 ? 'Gestern' : fmtD(x); };
+  const row = m => { const u = safe(m.link); return `<${u ? `a href="${u}" target="_blank" rel="noopener noreferrer"` : 'div'} class="row" style="text-decoration:none;color:inherit;gap:12px;align-items:flex-start">
+    <span style="width:9px;height:9px;border-radius:50%;margin-top:7px;flex:none;background:${m.ungelesen ? 'var(--or)' : 'transparent'};box-shadow:${m.ungelesen ? '0 0 10px var(--or)' : 'none'}"></span>
+    <span class="t" style="min-width:0"><span style="display:flex;justify-content:space-between;gap:10px"><b style="font-weight:${m.ungelesen ? 700 : 500};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.von)}</b><span class="small mute" style="white-space:nowrap">${esc(zeit(m.datum))}</span></span>
+    <span style="display:block;font-weight:${m.ungelesen ? 600 : 400};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.betreff || '(kein Betreff)')}</span>
+    <span class="small mute" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.vorschau)}</span></span></${u ? 'a' : 'div'}>`; };
+  return `${head('E-Mails', `${neu} ungelesen · neueste oben`, right)}
+  <div class="tile">${L.map(row).join('') || `<p class="empty">${state.mailsUngelesen ? 'Keine ungelesenen Mails. 🎉' : 'Posteingang ist leer.'}</p>`}</div>
+  <p class="small mute" style="margin-top:10px">Antippen öffnet die Mail in Gmail. Die Mails werden nicht im Hub gespeichert, nur beim Öffnen frisch abgerufen.</p>`;
+}
+
 function pFixkosten() {
   const proMonat = p => +p.betrag / (STEP[p.rhythmus] || 1);
   const L = DB.posten.filter(p => p.kategorie !== 'Einnahme' && (!parseD(p.ende) || parseD(p.ende) >= today0()))
@@ -965,7 +990,7 @@ function pBackup() {
   <p class="small mute" style="margin-top:12px">Falls mal etwas schiefgeht: Backup öffnen, dort sind alle Daten. Claude kann sie dann zurückspielen.</p>`;
 }
 
-const RENDER = {heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
+const RENDER = {heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, emails:pEmails, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
 
 function navHTML() {
   const grpL = {todos:'Alltag', finanzen:'Geld', dokumente:'Mehr'};
@@ -1165,6 +1190,8 @@ document.addEventListener('click', e => {
   else if (a === 'kat-go') { state.katSel = el.dataset.k; state.katAlle = false; go('kategorien'); }
   else if (a === 'kat-alle') { state.katAlle = el.dataset.v === '1'; render(); }
   else if (a === 'kat-neu') { const v = String($('#katneu').value || '').replace(/[|]/g, ' ').trim().slice(0, 40); if (!v) { toast('Bitte einen Namen eingeben'); return; } if (KATS.includes(v)) { toast('Gibt es schon'); return; } setSetting('eigeneKategorien', [...eigeneKats(), v].join('|')); state.katSel = v; render(); toast('Kategorie angelegt: ' + v); }
+  else if (a === 'mail-neu') { state.mails = IS_GAS ? null : state.mails; if (IS_GAS) { mailsLaden(); render(); } }
+  else if (a === 'mail-ungelesen') { state.mailsUngelesen = !state.mailsUngelesen; render(); }
   else if (a === 'kat-mehr') { state.katMehr = true; render(); }
   else if (a === 'kommt-alle') { state.kommtAlle = !state.kommtAlle; render(); }
   else if (a === 'fin-gesamt') { state.gesamt = el.dataset.v === '1'; render(); scrollTo(0, 0); }
