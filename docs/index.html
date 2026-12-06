@@ -56,6 +56,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 /* Tiles */
 .hd{margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.kalcol{grid-row:span 2;display:flex;flex-direction:column}.kalcol .kl{flex:1;min-height:0;max-height:620px;overflow:auto;margin-right:-8px;padding-right:8px}.kalcol .kl .row{padding:7px 0}.grid.dense{grid-auto-flow:row dense}
 .span2{grid-column:span 2} @media(max-width:640px){.span2{grid-column:auto}}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:18px;transition:box-shadow .25s,transform .25s,border-color .25s;position:relative}
 .tile[data-act]{cursor:pointer}
@@ -525,7 +526,7 @@ function baldDran() {
 }
 
 /* Google-Kalender: wird nur frisch aus deinem Google-Konto geholt, nie im Hub gespeichert */
-const KAL_TAGE = 7;
+const KAL_TAGE = 14;
 function kalLaden(still) { if (state.kalBusy) return; if (!IS_GAS) { state.kal = kalDemo(); return; } state.kalBusy = true; if (!still) render();
   gas('hubKalender', KAL_TAGE).then(k => { state.kal = k; }).catch(e => { state.kal = {fehler:String(e.message || e)}; }).finally(() => { state.kalBusy = false; if (state.page === 'heute') render(); }); }
 function kalDemo() { const t = today0(), d = n => iso(addDays(t, n));
@@ -537,7 +538,7 @@ const kalFarbe = f => /^#[0-9a-f]{3,8}$/i.test(f || '') ? f : 'var(--or)';
 function kalTagName(d) { const n = dayDiff(today0(), d); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}`; }
 function kalTile() {
   if (!state.kal && !state.kalBusy) kalLaden(true);
-  const k = state.kal, btns = `<div class="btns" style="margin-top:10px"><button class="btn pri" data-act="kal-neu">${ico('plus')}Eintrag</button><button class="btn sm" data-act="kal-laden" ${state.kalBusy ? 'disabled' : ''}>${state.kalBusy ? 'Lade …' : 'Aktualisieren'}</button><a class="btn sm" style="text-decoration:none" href="https://calendar.google.com/calendar/r" target="_blank" rel="noopener">Google Kalender</a></div>`;
+  const k = state.kal, btns = `<div class="btns" style="margin-top:10px"><button class="btn sm pri" data-act="kal-neu">${ico('plus')}Eintrag</button><button class="btn sm" data-act="kal-laden" ${state.kalBusy ? 'disabled' : ''}>${state.kalBusy ? 'Lade …' : 'Aktualisieren'}</button><a class="btn sm" style="text-decoration:none" href="https://calendar.google.com/calendar/r" target="_blank" rel="noopener">Google Kalender</a></div>`;
   let body;
   if (!k) body = '<p class="empty">Lade deinen Kalender …</p>';
   else if (k.fehler) body = `<div class="warn">Kalender konnte nicht geladen werden: ${esc(k.fehler)}</div>`;
@@ -545,13 +546,13 @@ function kalTile() {
     const t = today0(), tage = {};
     (k.liste || []).forEach(e => { const d = parseD(String(e.start).slice(0, 10)); if (!d) return; const s = d < t ? t : d; const key = iso(s); (tage[key] = tage[key] || {d:s, L:[]}).L.push(e); });
     const keys = Object.keys(tage).sort().reverse();
-    const row = e => `<div class="row" data-act="kal-auf" data-id="${esc(e.id)}" data-s="${esc(e.start)}"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:${kalFarbe(e.farbe)};box-shadow:0 0 8px ${kalFarbe(e.farbe)}"></span><span class="small" style="width:62px;flex:none;font-variant-numeric:tabular-nums">${e.ganz ? 'ganztags' : esc(String(e.start).slice(11, 16))}</span><span class="t">${esc(e.titel || '(ohne Titel)')}${e.ort || e.kal !== k.standard ? `<br><span class="small mute">${esc([e.ort, e.kal !== k.standard ? e.kal : ''].filter(Boolean).join(' · '))}</span>` : ''}</span></div>`;
+    const row = e => `<div class="row" data-act="kal-auf" data-id="${esc(e.id)}" data-s="${esc(e.start)}"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:${kalFarbe(e.farbe)};box-shadow:0 0 8px ${kalFarbe(e.farbe)}"></span><span class="small" style="width:56px;flex:none;font-variant-numeric:tabular-nums">${e.ganz ? 'ganztags' : esc(String(e.start).slice(11, 16))}</span><span class="t">${esc(e.titel || '(ohne Titel)')}${e.ort || e.kal !== k.standard ? `<br><span class="small mute">${esc([e.ort, e.kal !== k.standard ? e.kal : ''].filter(Boolean).join(' · '))}</span>` : ''}</span></div>`;
     body = keys.length ? keys.map(key => { const g = tage[key]; g.L.sort((a, b) => (b.ganz ? '' : b.start).localeCompare(a.ganz ? '' : a.start));
       return `<p class="small ${dayDiff(t, g.d) === 0 ? 'acc' : 'mute'}" style="margin:12px 0 2px;font-weight:600">${kalTagName(g.d)}</p>${g.L.map(row).join('')}`; }).join('')
       : `<p class="empty">Die nächsten ${KAL_TAGE} Tage sind frei.</p>`;
     if (!(k.liste || []).some(e => String(e.start) <= iso(t) + ' 23:59' && String(e.ende) > iso(t) + ' 00:00')) body += '<p class="small mute" style="margin-top:10px">Heute steht nichts im Kalender.</p>';
   }
-  return `<section class="tile span2"><p class="lbl"><span class="dot"></span>Kalender · nächste ${KAL_TAGE} Tage</p>${body}${btns}</section>`;
+  return `<section class="tile kalcol"><p class="lbl"><span class="dot"></span>Kalender · 2 Wochen</p><div class="kl">${body}</div>${btns}</section>`;
 }
 function kalForm(e) {
   const t = e || {}, d = t.start ? String(t.start).slice(0, 10) : iso(today0());
@@ -596,7 +597,7 @@ function pHeute() {
   const gruss = h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
   const summary = [offen ? `${offen} ${offen > 1 ? 'Sachen' : 'Sache'} zu tun` : 'Nichts mehr zu tun', heuteT ? `${heuteT} Termin${heuteT > 1 ? 'e' : ''} heute` : '', bald.length ? `${bald.length} Erinnerung${bald.length > 1 ? 'en' : ''}` : ''].filter(Boolean).join(' · ');
   return `${head(`${gruss}, ${esc(S('name') || 'Philipp')}`, `${WDL[t.getDay()]}, ${t.getDate()}. ${MON[t.getMonth()]} · ${summary}`)}
-  <div class="grid">
+  <div class="grid dense">
     <section class="tile b span2"><p class="lbl"><span class="dot"></span>Heute zu tun</p>
       ${todos.length ? todos.map(todoRow).join('') : '<p class="empty">Alles erledigt. Schön!</p>'}
       <div class="btns" style="margin-top:10px">${addBtn('todos', 'To-Do')}<button class="btn sm" data-act="nav" data-p="todos">Alle To-Dos</button></div>
