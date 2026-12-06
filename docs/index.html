@@ -195,8 +195,12 @@ const rel = n => n === 0 ? 'heute' : n === 1 ? 'morgen' : n === -1 ? 'gestern' :
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const STEP = {'monatlich':1, 'vierteljährlich':3, 'halbjährlich':6, 'jährlich':12};
 const PLAN_TAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
-const KATS = ['Offen','Wohnen','Lebensmittel','Essen gehen / bestellen','Drogerie','Gesundheit','Mobilität','Reisen','Shopping','Freizeit','Games','Rauchen','Glücksspiel','Handy & Internet','Abos','KI / AI','Google Play','Versicherung','Schulden','Bargeld','Gebühren','Steuer & Beratung','Clips','Sonstiges',
+const KATS_BASIS = ['Offen','Wohnen','Lebensmittel','Essen gehen / bestellen','Drogerie','Gesundheit','Mobilität','Reisen','Shopping','Freizeit','Games','Rauchen','Glücksspiel','Handy & Internet','Abos','KI / AI','Google Play','Versicherung','Schulden','Bargeld','Gebühren','Steuer & Beratung','Clips','Sonstiges',
   'Gehalt','Arbeitsamt','Steuererstattung','Sonstige Einnahme','Umbuchung','Posten'];
+const KATS = [...KATS_BASIS];
+// Eigene Kategorien (z. B. Personen) stehen nur in der privaten Tabelle (Einstellung eigeneKategorien, mit | getrennt), nie im Code
+const eigeneKats = () => String((DB && DB.einstellungen && DB.einstellungen.eigeneKategorien) || '').split('|').map(k => k.trim()).filter(k => k && !KATS_BASIS.includes(k));
+function katsAuffrischen() { const i = KATS_BASIS.indexOf('Gehalt'); KATS.splice(0, KATS.length, ...KATS_BASIS.slice(0, i), ...eigeneKats(), ...KATS_BASIS.slice(i)); }
 const NICHT_ZAEHLEN = ['Umbuchung','Posten']; // eigene Überweisungen zählen nicht als Gewinn/Verlust
 
 /* Icons (einfache Linien) */
@@ -795,7 +799,8 @@ function pKategorien() {
       ${offenAlle.length ? `<h2>Ohne Kategorie · zuordnen</h2><div class="tile">${offenAlle.slice(0, state.katMehr ? 1e9 : 30).map(katRow).join('')}</div>
         ${offenAlle.length > 30 && !state.katMehr ? `<div class="btns" style="margin-top:10px"><button class="btn sm" data-act="kat-mehr">Alle ${offenAlle.length} zeigen</button></div>` : ''}` : ''}`;
   }
-  return `${head('Kategorien', 'Filtern und zuordnen', nav)}${chipsK}${body}`;
+  const neu = `<div class="btns" style="margin:18px 0 0;align-items:center;flex-wrap:wrap"><input id="katneu" class="inp" placeholder="Neue Kategorie, z. B. ein Name" maxlength="40" style="width:240px;min-height:38px"><button class="btn sm" data-act="kat-neu">${ico('plus')}Kategorie anlegen</button>${eigeneKats().length ? `<span class="small mute">Eigene: ${eigeneKats().map(esc).join(', ')}</span>` : ''}</div>`;
+  return `${head('Kategorien', 'Filtern und zuordnen', nav)}${chipsK}${body}${neu}`;
 }
 
 function pFixkosten() {
@@ -950,6 +955,7 @@ function navHTML() {
   $('#bar').innerHTML = bar.map(([p, l, i, grp]) => `<button data-act="nav" data-p="${p}" class="${grp.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
 }
 function render() {
+  try { katsAuffrischen(); } catch (e) {}
   if (!DB) return;
   navHTML();
   let html; try { html = RENDER[state.page](); } catch (e) { html = `<div class="warn">Fehler beim Anzeigen: ${esc(e.message)}</div>`; console.error(e); }
@@ -1139,6 +1145,7 @@ document.addEventListener('click', e => {
   else if (a === 'kat-sel') { state.katSel = el.dataset.k || null; render(); scrollTo(0, 0); }
   else if (a === 'kat-go') { state.katSel = el.dataset.k; state.katAlle = false; go('kategorien'); }
   else if (a === 'kat-alle') { state.katAlle = el.dataset.v === '1'; render(); }
+  else if (a === 'kat-neu') { const v = String($('#katneu').value || '').replace(/[|]/g, ' ').trim().slice(0, 40); if (!v) { toast('Bitte einen Namen eingeben'); return; } if (KATS.includes(v)) { toast('Gibt es schon'); return; } setSetting('eigeneKategorien', [...eigeneKats(), v].join('|')); state.katSel = v; render(); toast('Kategorie angelegt: ' + v); }
   else if (a === 'kat-mehr') { state.katMehr = true; render(); }
   else if (a === 'kommt-alle') { state.kommtAlle = !state.kommtAlle; render(); }
   else if (a === 'fin-gesamt') { state.gesamt = el.dataset.v === '1'; render(); scrollTo(0, 0); }
