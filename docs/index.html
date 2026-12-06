@@ -197,13 +197,13 @@ const rel = n => n === 0 ? 'heute' : n === 1 ? 'morgen' : n === -1 ? 'gestern' :
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const STEP = {'monatlich':1, 'vierteljährlich':3, 'halbjährlich':6, 'jährlich':12};
 const PLAN_TAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
-const KATS_BASIS = ['Offen','Wohnen','Lebensmittel','Essen gehen / bestellen','Drogerie','Gesundheit','Mobilität','Reisen','Shopping','Freizeit','Games','Rauchen','Glücksspiel','Handy & Internet','Abos','KI / AI','Google Play','Versicherung','Schulden','Bargeld','Gebühren','Steuer & Beratung','Clips','Sonstiges',
+const KATS_BASIS = ['Offen','Wohnen','Lebensmittel','Essen gehen / bestellen','Drogerie','Gesundheit','Mobilität','Reisen','Shopping','Freizeit','Games','Rauchen','Glücksspiel','Handy & Internet','Abos','KI / AI','Google Play','Versicherung','Schulden','Bargeld','Abhebung','Gebühren','Steuer & Beratung','Clips','Sonstiges',
   'Gehalt','Arbeitsamt','Steuererstattung','Sonstige Einnahme','Umbuchung','Posten'];
 const KATS = [...KATS_BASIS];
 // Eigene Kategorien (z. B. Personen) stehen nur in der privaten Tabelle (Einstellung eigeneKategorien, mit | getrennt), nie im Code
 const eigeneKats = () => String((DB && DB.einstellungen && DB.einstellungen.eigeneKategorien) || '').split('|').map(k => k.trim()).filter(k => k && !KATS_BASIS.includes(k));
 function katsAuffrischen() { const i = KATS_BASIS.indexOf('Gehalt'); KATS.splice(0, KATS.length, ...KATS_BASIS.slice(0, i), ...eigeneKats(), ...KATS_BASIS.slice(i)); }
-const NICHT_ZAEHLEN = ['Umbuchung','Posten']; // eigene Überweisungen zählen nicht als Gewinn/Verlust
+const NICHT_ZAEHLEN = ['Umbuchung','Posten','Abhebung']; // eigene Überweisungen zählen nicht als Gewinn/Verlust
 
 /* Icons (einfache Linien) */
 const IC = {
@@ -375,7 +375,7 @@ function demoDB() {
       {id:'d6', name:'Passwörter', link:'', hinweis:'Nur im Passwort-Manager (z. B. Bitwarden), nie hier'},
       {id:'d7', name:'Karte sperren', link:'', hinweis:'Sperr-Notruf 116 116'}
     ],
-    einstellungen: {name:'Philipp', warnschwelle:300}
+    einstellungen: {name:'Philipp', warnschwelle:300, bargeld:'85|' + iso(t)}
   };
 }
 
@@ -754,10 +754,29 @@ function dayGroups(L, desc) {
     return `<div style="display:flex;justify-content:space-between;align-items:baseline;margin:16px 4px 6px"><p class="lbl" style="margin:0">${dayLbl(parseD(k))}</p><span class="small ${sum < 0 ? 'neg' : 'pos'}">${sum < 0 ? '−' : '+'}${money(Math.abs(sum))}</span></div>
     <div class="tile" style="padding:6px 18px">${R.map(occRow).join('')}</div>`; }).join('');
 }
+// Konto: alles außer Barzahlungen. Abhebung (Geld vom Konto ins Bargeld) zieht vom Konto ab.
 function kontostand() { const v = String(S('kontostand') || ''); const [b, d] = v.split('|'); if (b === '' || isNaN(+b)) return null;
-  const sd = parseD(d), nach = sd ? DB.umsaetze.filter(u => { const x = parseD(u.datum); return x && x > sd; }).reduce((a, u) => a + +u.betrag, 0) : 0;
+  const sd = parseD(d), nach = sd ? DB.umsaetze.filter(u => { const x = parseD(u.datum); return x && x >= sd && u.kategorie !== 'Bargeld'; }).reduce((a, u) => a + (u.kategorie === 'Abhebung' ? -Math.abs(+u.betrag) : +u.betrag), 0) : 0;
   return {b:r2(+b + nach), basis:+b, d:sd}; }
+// Bargeld zu Hause: Bar-Ausgaben ziehen ab, Abhebungen kommen dazu
+function bargeldStand() { const v = String(S('bargeld') || ''); const [b, d] = v.split('|'); if (b === '' || isNaN(+b)) return null;
+  const sd = parseD(d), nach = sd ? DB.umsaetze.filter(u => { const x = parseD(u.datum); return x && x >= sd && (u.kategorie === 'Bargeld' || u.kategorie === 'Abhebung'); }).reduce((a, u) => a + (u.kategorie === 'Abhebung' ? Math.abs(+u.betrag) : +u.betrag), 0) : 0;
+  return {b:r2(+b + nach), basis:+b, d:sd}; }
+const bargeldTile = () => { const bs = bargeldStand(); return `<section class="tile"><p class="lbl">Bargeld zu Hause</p>${bs ? `<p class="num m ${bs.b >= 0 ? 'pos' : 'neg'}">${money(bs.b)}</p><p class="small mute">Stand ${fmtD(bs.d)}${bs.b !== bs.basis ? ' + neue Buchungen' : ''}</p>` : '<p class="empty">Im Reiter „Bargeld“ eintragen.</p>'}</section>`; };
 const kontoTile = () => { const ks = kontostand(); return `<section class="tile b"><p class="lbl"><span class="dot"></span>Kontostand</p>${ks ? `<p class="num m ${ks.b >= 0 ? 'blu' : 'neg'}">${money(ks.b)}</p><p class="small mute">Stand ${fmtD(ks.d)}${ks.b !== ks.basis ? ' + neue Buchungen' : ''}</p>` : '<p class="empty">Unten bei „Vorschau“ eintragen.</p>'}</section>`; };
+function pBargeld() {
+  const bs = bargeldStand(), ks = kontostand(), t = today0(), y = t.getFullYear(), m = t.getMonth();
+  const bar = DB.umsaetze.filter(u => (u.kategorie === 'Bargeld' || u.kategorie === 'Abhebung') && inMonth(u, y, m)).map(u => ({...u, d:parseD(u.datum)})).sort((a, b) => b.d - a.d);
+  return `${head('Bargeld', 'Bargeld zu Hause', `<button class="btn" data-act="fin-tab" data-v="">${ico('links')}Zurück zur Übersicht</button>`)}
+  <div class="grid">
+    <section class="tile"><p class="lbl"><span class="dot"></span>Bargeld zu Hause</p>${bs ? `<p class="num m ${bs.b >= 0 ? 'pos' : 'neg'}">${money(bs.b)}</p><p class="small mute">Stand ${fmtD(bs.d)}${bs.b !== bs.basis ? ' + neue Buchungen' : ''}</p>` : '<p class="empty">Noch kein Stand. Unten eintragen.</p>'}</section>
+    <section class="tile b"><p class="lbl"><span class="dot"></span>Konto + Bargeld</p>${ks && bs ? `<p class="num m ${ks.b + bs.b >= 0 ? 'blu' : 'neg'}">${money(ks.b + bs.b)}</p><p class="small mute">Kontostand + Bargeld</p>` : '<p class="empty">Kontostand und Bargeld eintragen.</p>'}</section>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap"><span class="small mute">Bargeld heute</span><input id="bst" class="inp" type="number" step="0.01" inputmode="decimal" placeholder="z. B. 120" value="${bs ? esc(bs.basis) : ''}" style="width:140px;min-height:38px"><button class="btn sm" data-act="bst-save">Speichern</button></div>
+  <p class="small mute" style="margin-top:6px">Bar bezahlt: Buchung mit Kategorie „Bargeld“. Geld vom Automaten: Kategorie „Abhebung“, mit Minus eintragen. Ausgaben und Verlust ändern sich dadurch nicht.</p>
+  <h2>Bargeld-Buchungen in diesem Monat</h2>
+  <div class="tile" style="padding:6px 18px">${bar.map(u => `<div class="row"><span class="t">${esc(u.text)}<br><span class="small mute">${fmtD(u.d)} · ${esc(u.kategorie)}</span></span>${amt(+u.betrag)}</div>`).join('') || '<p class="empty">Keine Bargeld-Buchungen in diesem Monat.</p>'}</div>`;
+}
 function pGesamt() {
   const U = DB.umsaetze.filter(u => !NICHT_ZAEHLEN.includes(u.kategorie)).map(u => ({d:parseD(u.datum), b:+u.betrag, text:String(u.text || '')})).filter(u => u.d && !isNaN(u.b));
   const ein = U.filter(u => u.b > 0).reduce((a, u) => a + u.b, 0), aus = U.filter(u => u.b < 0).reduce((a, u) => a - u.b, 0);
@@ -806,6 +825,7 @@ function pJahr() {
 
 function pFinanzen() {
   if (state.gesamt) return pGesamt();
+  if (state.finTab === 'bar') return pBargeld();
   if (state.finView === 'jahr') return pJahr();
   const y = state.finY, m = state.finM, f = fin(y, m);
   const months = []; for (let k = 5; k >= 0; k--) { const d = new Date(y, m - k, 1); months.push({d, f:fin(d.getFullYear(), d.getMonth())}); }
@@ -823,9 +843,10 @@ function pFinanzen() {
       ${prog.slice().reverse().map(x => `<div class="row"><span class="t">Bis Ende ${MON[x.end.getMonth()]}<br><span class="small mute">+${money(x.ein)} rein · −${money(x.aus)} fest raus</span></span>${ks ? `<span class="a ${ks.b + x.ein - x.aus >= 0 ? 'blu' : 'neg'}" style="font-weight:700">${money(ks.b + x.ein - x.aus)}</span>` : amt(x.ein - x.aus)}</div>`).join('')}
       <div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap"><span class="small mute">Kontostand heute</span><input id="kst" class="inp" type="number" step="0.01" inputmode="decimal" placeholder="z. B. 850" value="${ks ? esc(ks.b) : ''}" style="width:140px;min-height:38px"><button class="btn sm" data-act="kst-save">Speichern</button>${ks && ks.d ? `<span class="small mute">Stand ${fmtD(ks.d)}</span>` : ''}</div>
       <p class="small mute" style="margin-top:6px">Mit Kontostand siehst du, wie viel du am Monatsende ungefähr hast. Variable Ausgaben (Einkaufen usw.) sind nicht drin.</p></section>` : '';
-  return `${head('Finanzen', 'Monatsübersicht', `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" data-act="fin-view" data-v="jahr">Jahr</button><button class="btn" data-act="fin-gesamt" data-v="1">Gesamtübersicht</button>${nav}</div>`)}
+  return `${head('Finanzen', 'Monatsübersicht', `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" data-act="fin-view" data-v="jahr">Jahr</button><button class="btn" data-act="fin-tab" data-v="bar">Bargeld</button><button class="btn" data-act="fin-gesamt" data-v="1">Gesamtübersicht</button>${nav}</div>`)}
   <div class="grid">
     ${kontoTile()}
+    ${bargeldTile()}
     ${isCur ? `<section class="tile"><p class="lbl"><span class="dot" style="background:var(--g)"></span>Einnahmen · live</p><p class="num m pos">${money(f.einBis)}</p>
       <p class="small mute">schon eingegangen</p><div class="row" style="padding:6px 0 0"><span class="t small">kommt noch</span><span class="small pos">+${money(f.einKommt)}</span></div><div class="row" style="padding:2px 0 0"><span class="t small">ganzer Monat</span><span class="small"><b>${money(f.ein)}</b></span></div></section>
     <section class="tile rd"><p class="lbl"><span class="dot"></span>Ausgaben · live</p><p class="num m neg">${money(f.ausBis)}</p>
@@ -1146,7 +1167,7 @@ function render() {
   const demoNote = !IS_GAS ? '<p class="demo">Vorschau mit erfundenen Beispieldaten. Deine echten Daten verbindest du unter „Verwaltung“.</p>' : (!DB.posten.length && state.page === 'heute' ? '<div class="warn">Noch leer. Unter „Verwaltung“ kannst du Beispieldaten laden oder gleich unter „Abos“ und „Finanzen“ deine Posten eintragen.</div>' : '');
   $('#main').innerHTML = html + (state.page === 'einstellungen' ? '' : demoNote);
 }
-function go(p) { if (!RENDER[p]) p = 'heute'; if (state.page !== p) state.idea = null; state.page = p; try { if (location.hash !== '#' + p) history.replaceState(null, '', '#' + p); } catch (e) {} render(); window.scrollTo(0, 0); }
+function go(p) { if (!RENDER[p]) p = 'heute'; if (state.page !== p) { state.idea = null; state.finTab = null; } state.page = p; try { if (location.hash !== '#' + p) history.replaceState(null, '', '#' + p); } catch (e) {} render(); window.scrollTo(0, 0); }
 
 /* ============ Formular-Fenster ============ */
 function openForm(t, id, preset) {
@@ -1204,7 +1225,8 @@ function guessKat(text, b) {
   if (has(/inkasso|gerichtsvollz/)) return 'Schulden';
   if (has(/steuerberat|finanzamt|wiso|taxfix/)) return 'Steuer & Beratung';
   if (has(/abschlussposten|kontoabschluss|ablehnung einer|gebühr/) || (has(/entgelt/) && !has(/original/))) return 'Gebühren';
-  if (has(/^ga |geldautomat|bargeld|auszahlung/)) return 'Bargeld';
+  if (has(/^ga |geldautomat|auszahlung/)) return 'Abhebung';
+  if (has(/bargeld/)) return 'Bargeld';
   if (has(/apotheke|arzt|zahnarzt|klinik|optik/)) return 'Gesundheit';
   if (has(/rossmann|dm-drogerie|dm drogerie|müller/)) return 'Drogerie';
   if (has(/rewe|lidl|aldi|edeka|netto|penny|kaufland|norma|globus|getränke|bäcker/)) return 'Lebensmittel';
@@ -1348,6 +1370,8 @@ document.addEventListener('click', e => {
   else if (a === 'kat-mehr') { state.katMehr = true; render(); }
   else if (a === 'kommt-alle') { state.kommtAlle = !state.kommtAlle; render(); }
   else if (a === 'fin-gesamt') { state.gesamt = el.dataset.v === '1'; render(); scrollTo(0, 0); }
+  else if (a === 'fin-tab') { state.finTab = el.dataset.v === 'bar' ? 'bar' : null; render(); scrollTo(0, 0); }
+  else if (a === 'bst-save') { const v = String($('#bst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('bargeld', r2(+v) + '|' + iso(today0())); render(); toast('Bargeld gespeichert'); }
   else if (a === 'kst-save') { const v = String($('#kst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('kontostand', r2(+v) + '|' + iso(today0())); render(); toast('Kontostand gespeichert'); }
   else if (a === 'fin-m') { const d = new Date(state.finY, state.finM + +el.dataset.dir, 1); state.finY = d.getFullYear(); state.finM = d.getMonth(); render(); }
   else if (a === 'csv') openCSV();
