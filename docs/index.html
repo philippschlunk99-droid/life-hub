@@ -103,7 +103,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 /* Geld-Reiter: rot = geht weg, grün = kommt rein, Finanzen = grün-rot */
 .side button[data-p=kalender]:hover,.chips button[data-p=kalender]:hover,.side button[data-p=fixkosten]:hover,.chips button[data-p=fixkosten]:hover,.side button[data-p=abos]:hover,.chips button[data-p=abos]:hover,.side button[data-p=schulden]:hover,.chips button[data-p=schulden]:hover,.side button[data-p=kalender].on,.chips button[data-p=kalender].on,.side button[data-p=fixkosten].on,.chips button[data-p=fixkosten].on,.side button[data-p=abos].on,.chips button[data-p=abos].on,.side button[data-p=schulden].on,.chips button[data-p=schulden].on{background:rgba(255,69,58,.13);border-color:rgba(255,69,58,.5);color:#ff7b73;box-shadow:0 0 18px rgba(255,69,58,.3)}
 .side button[data-p=steuer]:hover,.chips button[data-p=steuer]:hover,.side button[data-p=steuer].on,.chips button[data-p=steuer].on{background:rgba(52,199,89,.13);border-color:rgba(52,199,89,.5);color:#5fe07f;box-shadow:0 0 18px rgba(52,199,89,.3)}
-.side button[data-p=finanzen]:hover,.chips button[data-p=finanzen]:hover,.side button[data-p=finanzen].on,.chips button[data-p=finanzen].on{background:linear-gradient(90deg,rgba(52,199,89,.16),rgba(255,69,58,.16));border-color:rgba(255,138,31,.35);color:var(--ink);box-shadow:-8px 0 18px rgba(52,199,89,.22),8px 0 18px rgba(255,69,58,.22)}
+.side button[data-p=finanzen]:hover,.chips button[data-p=finanzen]:hover,.side button[data-p=finanzen].on,.chips button[data-p=finanzen].on,.side button[data-p=kategorien]:hover,.chips button[data-p=kategorien]:hover,.side button[data-p=kategorien].on,.chips button[data-p=kategorien].on{background:linear-gradient(90deg,rgba(52,199,89,.16),rgba(255,69,58,.16));border-color:rgba(255,138,31,.35);color:var(--ink);box-shadow:-8px 0 18px rgba(52,199,89,.22),8px 0 18px rgba(255,69,58,.22)}
 .side button[data-p=finanzen]:hover .ico,.side button[data-p=finanzen].on .ico,.chips button[data-p=finanzen].on{color:var(--ink)}
 .side button[data-p=finanzen]:hover .ico,.side button[data-p=finanzen].on .ico{color:var(--g)}
 .mnav{display:flex;align-items:center;gap:8px}
@@ -206,6 +206,7 @@ const IC = {
   finanzen:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>',
   abos:'<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
   schulden:'<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+  kategorien:'<path d="M3 5h7v7H3zM14 5h7v7h-7zM3 16h7v4H3zM14 16h7v4h-7z"/>',
   fixkosten:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/>',
   steuer:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/>',
   essen:'<path d="M5 2v8a3 3 0 0 0 6 0V2M8 2v20M17 2c-2 2-3 5-3 8h3v12"/>',
@@ -224,10 +225,10 @@ const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[k
 
 const PAGES = [
   ['heute','Heute'],['todos','To-Dos'],['termine','Termine'],['essen','Essen'],['sachen','Meine Sachen'],
-  ['finanzen','Finanzen'],['fixkosten','Fixkosten'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],
+  ['finanzen','Finanzen'],['kategorien','Kategorien'],['fixkosten','Fixkosten'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],
   ['dokumente','Dokumente'],['backup','Backup'],['einstellungen','Einstellungen']];
 const ALLTAG = ['todos','termine','essen','sachen'];
-const GELD = ['finanzen','fixkosten','kalender','abos','schulden','steuer'];
+const GELD = ['finanzen','kategorien','fixkosten','kalender','abos','schulden','steuer'];
 const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : null;
 const TITLE = Object.fromEntries(PAGES);
 
@@ -276,7 +277,7 @@ const SCHEMA = {
 /* ============ Daten ============ */
 let DB = null;
 const LS = IS_GAS ? 'lifehub-cache' : 'lifehub-vorschau-v2';
-const state = {page:'heute', calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null, backups:null, backupBusy:false};
+const state = {page:'heute', katSel:null, katAlle:false, katMehr:false, calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null, backups:null, backupBusy:false};
 
 function emptyDB() { return {todos:[], termine:[], sachen:[], posten:[], schulden:[], umsaetze:[], steuer:[], gerichte:[], wochenplan:[], dokumente:[], einstellungen:{}}; }
 
@@ -716,7 +717,7 @@ function pFinanzen() {
       <div class="chart">${months.map(x => `<div class="c ${x.d.getMonth() === m ? 'on' : ''}" title="${MON[x.d.getMonth()]}: +${money(x.f.ein)} / −${money(x.f.aus)}"><div class="bars"><i class="g" style="height:${x.f.ein / max * 100}%"></i><i class="r" style="height:${x.f.aus / max * 100}%"></i></div><span>${MON[x.d.getMonth()].slice(0, 3)}</span></div>`).join('')}</div>
     </section>
     <section class="tile"><p class="lbl">Ausgaben nach Kategorie</p>${byKat['Offen'] ? `<p class="small acc" style="margin-bottom:6px">${vari.filter(v => v.k === 'Offen').length} Buchungen noch ohne Kategorie. Antippen und zuordnen.</p>` : ''}
-      ${Object.entries(byKat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row"><span class="t">${esc(k)}</span><span class="a neg">${money(v)}</span></div>`).join('') || '<p class="empty">Noch keine.</p>'}
+      ${Object.entries(byKat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row" data-act="kat-go" data-k="${esc(k)}" style="cursor:pointer"><span class="t">${esc(k)}</span><span class="a neg">${money(v)}</span></div>`).join('') || '<p class="empty">Noch keine.</p>'}
     </section>
   </div>
   <div class="btns" style="margin-top:18px">${addBtn('umsaetze', 'Ausgabe / Einnahme')}${addBtn('posten', 'Fester Posten')}<button class="btn" data-act="csv">${ico('upload')}Norisbank-CSV importieren</button></div>
@@ -765,6 +766,33 @@ function preisChart(v) {
   const col = v.last > v.first ? 'var(--r)' : 'var(--g)';
   return `<svg viewBox="-2 -4 ${W + 4} ${H + 8}" preserveAspectRatio="none" style="width:100%;height:76px;margin-top:8px" aria-hidden="true"><path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px ${col})"/></svg>
     <div class="small mute" style="display:flex;justify-content:space-between"><span>${MON[+v.pts[0].m.slice(5) - 1].slice(0, 3)} ${v.pts[0].m.slice(0, 4)}</span><span>${MON[+v.pts[n - 1].m.slice(5) - 1].slice(0, 3)} ${v.pts[n - 1].m.slice(0, 4)}</span></div>`;
+}
+
+/* Kategorien: filtern und zuordnen */
+const katSelect = u => `<select class="inp" data-kat="${esc(u.id)}" style="width:auto;min-height:34px;padding:4px 8px;font-size:.85em" aria-label="Kategorie">${KATS.filter(k => k !== 'Posten').map(k => `<option ${k === (u.kategorie || 'Offen') ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>`;
+const katRow = u => { const d = parseD(u.datum); return `<div class="row" style="gap:10px;flex-wrap:wrap">${d ? dateBox(d) : ''}<span class="t" style="min-width:140px">${esc(u.text)}<br><span class="small mute">${d ? fmtD(d) : ''}</span></span>${katSelect(u)}${amt(+u.betrag)}</div>`; };
+function pKategorien() {
+  const y = state.finY, m = state.finM, alle = state.katAlle, byDate = (a, b) => String(b.datum).localeCompare(String(a.datum));
+  const U = DB.umsaetze.filter(u => !isNaN(+u.betrag) && (alle || inMonth(u, y, m)));
+  const sum = {}; U.forEach(u => { const k = u.kategorie || 'Offen'; const x = sum[k] = sum[k] || {aus:0, ein:0, n:0}; x.n++; if (+u.betrag < 0) x.aus -= +u.betrag; else x.ein += +u.betrag; });
+  const K = Object.entries(sum).sort((a, b) => (b[1].aus + b[1].ein) - (a[1].aus + a[1].ein)), mx = Math.max(1, ...K.map(([, x]) => x.aus + x.ein));
+  const offenAlle = DB.umsaetze.filter(u => (u.kategorie || 'Offen') === 'Offen').sort(byDate);
+  const nav = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn ${alle ? '' : 'pri'}" data-act="kat-alle" data-v="0">Monat</button><button class="btn ${alle ? 'pri' : ''}" data-act="kat-alle" data-v="1">Alles</button>${alle ? '' : `<div class="mnav"><button class="ib" data-act="fin-m" data-dir="-1" aria-label="Vormonat">${ico('links')}</button><b>${MON[m]} ${y}</b><button class="ib" data-act="fin-m" data-dir="1" aria-label="Nächster Monat">${ico('rechts')}</button></div>`}</div>`;
+  const chipsK = `<div class="btns" style="margin:0 0 14px;flex-wrap:wrap">${['', ...K.map(([k]) => k)].map(k => `<button data-act="kat-sel" data-k="${esc(k)}" class="btn sm ${(state.katSel || '') === k ? 'pri' : ''}">${k ? esc(k === 'Offen' ? 'Ohne Kategorie' : k) : 'Alle'}</button>`).join('')}</div>`;
+  let body;
+  if (state.katSel) {
+    const L = U.filter(u => (u.kategorie || 'Offen') === state.katSel).sort(byDate), x = sum[state.katSel] || {aus:0, ein:0, n:0};
+    body = `<section class="tile ${x.aus > x.ein ? 'rd' : ''}" style="margin-bottom:14px"><p class="lbl">${esc(state.katSel)} · ${alle ? 'alles' : MON[m] + ' ' + y}</p>
+      <p class="num m ${x.aus > x.ein ? 'neg' : 'pos'}">${x.aus > x.ein ? '−' + money(x.aus - x.ein) : '+' + money(x.ein - x.aus)}</p><p class="small mute">${x.n} Buchungen</p></section>
+      <h2>Buchungen · neueste oben</h2><div class="tile">${L.map(katRow).join('') || '<p class="empty">Keine Buchungen.</p>'}</div>`;
+  } else {
+    body = `${offenAlle.length ? `<div class="warn" style="margin:0 0 14px">${offenAlle.length} Buchungen haben noch keine Kategorie. Unten direkt zuordnen.</div>` : ''}
+      <div class="tile">${K.map(([k, x]) => `<div data-act="kat-sel" data-k="${esc(k)}" style="cursor:pointer;padding:8px 0"><div class="row" style="padding:0"><span class="t">${esc(k === 'Offen' ? 'Ohne Kategorie' : k)} <span class="small mute">${x.n}×</span></span><span class="small">${x.ein ? `<span class="pos">+${money(x.ein)}</span> ` : ''}${x.aus ? `<span class="neg">−${money(x.aus)}</span>` : ''}</span></div>
+        <div class="prog" style="margin:6px 0 0"><i style="width:${(x.aus + x.ein) / mx * 100}%;background:${x.aus >= x.ein ? 'var(--r)' : 'var(--g)'}"></i></div></div>`).join('') || '<p class="empty">Keine Buchungen in diesem Zeitraum.</p>'}</div>
+      ${offenAlle.length ? `<h2>Ohne Kategorie · zuordnen</h2><div class="tile">${offenAlle.slice(0, state.katMehr ? 1e9 : 30).map(katRow).join('')}</div>
+        ${offenAlle.length > 30 && !state.katMehr ? `<div class="btns" style="margin-top:10px"><button class="btn sm" data-act="kat-mehr">Alle ${offenAlle.length} zeigen</button></div>` : ''}` : ''}`;
+  }
+  return `${head('Kategorien', 'Filtern und zuordnen', nav)}${chipsK}${body}`;
 }
 
 function pFixkosten() {
@@ -910,7 +938,7 @@ function pBackup() {
   <p class="small mute" style="margin-top:12px">Falls mal etwas schiefgeht: Backup öffnen, dort sind alle Daten. Claude kann sie dann zurückspielen.</p>`;
 }
 
-const RENDER = {heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
+const RENDER = {heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
 
 function navHTML() {
   const grpL = {todos:'Alltag', finanzen:'Geld', dokumente:'Mehr'};
@@ -1083,6 +1111,10 @@ document.addEventListener('click', e => {
   else if (a === 'fin-view') { state.finView = el.dataset.v; render(); scrollTo(0, 0); }
   else if (a === 'fin-y') { state.finY += +el.dataset.dir; render(); }
   else if (a === 'fin-goto') { state.finM = +el.dataset.m; state.finView = 'monat'; render(); scrollTo(0, 0); }
+  else if (a === 'kat-sel') { state.katSel = el.dataset.k || null; render(); scrollTo(0, 0); }
+  else if (a === 'kat-go') { state.katSel = el.dataset.k; state.katAlle = false; go('kategorien'); }
+  else if (a === 'kat-alle') { state.katAlle = el.dataset.v === '1'; render(); }
+  else if (a === 'kat-mehr') { state.katMehr = true; render(); }
   else if (a === 'kommt-alle') { state.kommtAlle = !state.kommtAlle; render(); }
   else if (a === 'fin-gesamt') { state.gesamt = el.dataset.v === '1'; render(); scrollTo(0, 0); }
   else if (a === 'kst-save') { const v = String($('#kst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('kontostand', r2(+v) + '|' + iso(today0())); render(); toast('Kontostand gespeichert'); }
@@ -1100,6 +1132,7 @@ document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.set) { setSetting(el.dataset.set, el.type === 'number' ? (+el.value || 0) : el.value.trim()); render(); }
   else if (el.dataset.setCheck) { setSetting(el.dataset.setCheck, el.checked ? 'ja' : ''); render(); }
+  else if (el.dataset.kat) { const u = DB.umsaetze.find(r => r.id === el.dataset.kat); if (u) { upsert('umsaetze', {...u, kategorie:el.value}); toast('Kategorie: ' + el.value); } }
   else if (el.dataset.plan) upsert('wochenplan', {id:el.dataset.plan, gericht:el.value});
   else if (el.dataset.todo) { const x = DB.todos.find(r => r.id === el.dataset.todo); if (x) { upsert('todos', {...x, erledigt: el.checked ? iso(today0()) : ''}); if (el.checked) toast('Erledigt'); } }
   else if (el.dataset.shop !== undefined) { let d = {}; try { d = JSON.parse(localStorage.getItem(shopKey()) || '{}'); d[el.dataset.shop] = el.checked; localStorage.setItem(shopKey(), JSON.stringify(d)); } catch (x) {} el.closest('.check').classList.toggle('done', el.checked); }
