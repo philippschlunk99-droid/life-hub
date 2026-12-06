@@ -56,7 +56,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 /* Tiles */
 .hd{margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
-.kalcol{grid-row:span 2;display:flex;flex-direction:column}.kalcol .kl{flex:1;min-height:0;max-height:620px;overflow:auto;margin-right:-8px;padding-right:8px}.kalcol .kl .row{padding:7px 0}.grid.dense{grid-auto-flow:row dense}
+.kalm .cal{gap:4px}.kalm .cal .d{min-height:62px;padding:5px;border-radius:10px;background:var(--card2)}.kalm .cal .d.o{opacity:.4}.kalm .cal .d:hover{border-color:rgba(255,138,31,.6);box-shadow:0 0 12px rgba(255,138,31,.25)}.kalm .cal .d .nm{font-size:11px;color:var(--fg,inherit);display:flex;align-items:center;gap:4px}.kalm .cal .d .nm i{width:6px;height:6px;border-radius:50%;flex:none}@media(max-width:640px){.kalm .cal .d{min-height:46px;padding:4px}.kalm .cal .d .nm{font-size:0;gap:0}.kalm .cal .d .nm i{width:7px;height:7px}.kalm .cal .d .nm.mute{display:none}}.grid.dense{grid-auto-flow:row dense}
 .span2{grid-column:span 2} @media(max-width:640px){.span2{grid-column:auto}}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:18px;transition:box-shadow .25s,transform .25s,border-color .25s;position:relative}
 .tile[data-act]{cursor:pointer}
@@ -283,7 +283,7 @@ const SCHEMA = {
 /* ============ Daten ============ */
 let DB = null;
 const LS = IS_GAS ? 'lifehub-cache' : 'lifehub-vorschau-v2';
-const state = {page:'heute', kal:null, kalBusy:false, mails:null, mailsBusy:false, mailsUngelesen:false, mailAuf:null, mailVoll:null, mailEntwurf:'', mailFrage:false, mailSendet:false, katSel:null, katAlle:true, katMehr:false, calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null, backups:null, backupBusy:false};
+const state = {page:'heute', kal:null, kalBusy:false, kalY:null, kalM:0, kalSel:null, mails:null, mailsBusy:false, mailsUngelesen:false, mailAuf:null, mailVoll:null, mailEntwurf:'', mailFrage:false, mailSendet:false, katSel:null, katAlle:true, katMehr:false, calY:0, calM:0, calSel:null, finY:0, finM:0, idea:null, csv:null, backups:null, backupBusy:false};
 
 function emptyDB() { return {todos:[], termine:[], sachen:[], posten:[], schulden:[], umsaetze:[], steuer:[], gerichte:[], wochenplan:[], dokumente:[], einstellungen:{}}; }
 
@@ -526,36 +526,48 @@ function baldDran() {
 }
 
 /* Google-Kalender: wird nur frisch aus deinem Google-Konto geholt, nie im Hub gespeichert */
-const KAL_TAGE = 14;
-function kalLaden(still) { if (state.kalBusy) return; if (!IS_GAS) { state.kal = kalDemo(); return; } state.kalBusy = true; if (!still) render();
-  gas('hubKalender', KAL_TAGE).then(k => { state.kal = k; }).catch(e => { state.kal = {fehler:String(e.message || e)}; }).finally(() => { state.kalBusy = false; if (state.page === 'heute') render(); }); }
+function kalStart(y, m) { const f = new Date(y, m, 1); return addDays(f, -((f.getDay() + 6) % 7)); }
+function kalKey() { return state.kalY + '-' + state.kalM; }
+function kalLaden(still) { if (state.kalBusy) return; const key = kalKey(), von = kalStart(state.kalY, state.kalM);
+  if (!IS_GAS) { state.kal = Object.assign(kalDemo(), {key}); return; } state.kalBusy = true; if (!still) render();
+  gas('hubKalender', 42, iso(von)).then(k => { state.kal = Object.assign(k, {key}); }).catch(e => { state.kal = {key, fehler:String(e.message || e)}; }).finally(() => { state.kalBusy = false; if (state.page === 'heute') { if (state.kal.key !== kalKey()) kalLaden(); else render(); } }); }
 function kalDemo() { const t = today0(), d = n => iso(addDays(t, n));
   return {standard:'Mein Kalender', liste:[
     {id:'kd1', kal:'Mein Kalender', farbe:'#ff8a1f', titel:'Friseur', ort:'Innenstadt', notiz:'', ganz:false, start:d(0) + ' 16:00', ende:d(0) + ' 16:45', aenderbar:true},
     {id:'kd2', kal:'Mein Kalender', farbe:'#ff8a1f', titel:'Training', ort:'', notiz:'', ganz:false, start:d(1) + ' 18:30', ende:d(1) + ' 20:00', aenderbar:true},
-    {id:'kd3', kal:'Feiertage', farbe:'#3d8bff', titel:'Nikolaus', ort:'', notiz:'', ganz:true, start:d(2) + ' 00:00', ende:d(3) + ' 00:00', aenderbar:false}]}; }
+    {id:'kd4', kal:'Mein Kalender', farbe:'#ff8a1f', titel:'Zahnarzt', ort:'', notiz:'', ganz:false, start:d(1) + ' 09:00', ende:d(1) + ' 09:30', aenderbar:true},
+    {id:'kd3', kal:'Feiertage', farbe:'#3d8bff', titel:'Nikolaus', ort:'', notiz:'', ganz:true, start:d(2) + ' 00:00', ende:d(3) + ' 00:00', aenderbar:false},
+    {id:'kd5', kal:'Mein Kalender', farbe:'#ff8a1f', titel:'Urlaub', ort:'', notiz:'', ganz:true, start:d(9) + ' 00:00', ende:d(12) + ' 00:00', aenderbar:true}]}; }
 const kalFarbe = f => /^#[0-9a-f]{3,8}$/i.test(f || '') ? f : 'var(--or)';
-function kalTagName(d) { const n = dayDiff(today0(), d); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${WD[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}`; }
+/* Termine je Tag (mehrtägige an jedem Tag) */
+function kalProTag(liste) { const out = {};
+  liste.forEach(e => { let d = parseD(String(e.start).slice(0, 10)); const end = parseD(String(e.ende || e.start).slice(0, 10)); if (!d) return;
+    const last = end && end > d ? (e.ganz || String(e.ende).slice(11) === '00:00' ? addDays(end, -1) : end) : d;
+    for (let i = 0; d <= last && i < 60; i++, d = addDays(d, 1)) (out[iso(d)] = out[iso(d)] || []).push(e); });
+  Object.values(out).forEach(L => L.sort((a, b) => (a.ganz ? '' : a.start).localeCompare(b.ganz ? '' : b.start)));
+  return out; }
 function kalTile() {
-  if (!state.kal && !state.kalBusy) kalLaden(true);
-  const k = state.kal, btns = `<div class="btns" style="margin-top:10px"><button class="btn sm pri" data-act="kal-neu">${ico('plus')}Eintrag</button><button class="btn sm" data-act="kal-laden" ${state.kalBusy ? 'disabled' : ''}>${state.kalBusy ? 'Lade …' : 'Aktualisieren'}</button><a class="btn sm" style="text-decoration:none" href="https://calendar.google.com/calendar/r" target="_blank" rel="noopener">Google Kalender</a></div>`;
-  let body;
-  if (!k) body = '<p class="empty">Lade deinen Kalender …</p>';
-  else if (k.fehler) body = `<div class="warn">Kalender konnte nicht geladen werden: ${esc(k.fehler)}</div>`;
-  else {
-    const t = today0(), tage = {};
-    (k.liste || []).forEach(e => { const d = parseD(String(e.start).slice(0, 10)); if (!d) return; const s = d < t ? t : d; const key = iso(s); (tage[key] = tage[key] || {d:s, L:[]}).L.push(e); });
-    const keys = Object.keys(tage).sort().reverse();
-    const row = e => `<div class="row" data-act="kal-auf" data-id="${esc(e.id)}" data-s="${esc(e.start)}"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:${kalFarbe(e.farbe)};box-shadow:0 0 8px ${kalFarbe(e.farbe)}"></span><span class="small" style="width:56px;flex:none;font-variant-numeric:tabular-nums">${e.ganz ? 'ganztags' : esc(String(e.start).slice(11, 16))}</span><span class="t">${esc(e.titel || '(ohne Titel)')}${e.ort || e.kal !== k.standard ? `<br><span class="small mute">${esc([e.ort, e.kal !== k.standard ? e.kal : ''].filter(Boolean).join(' · '))}</span>` : ''}</span></div>`;
-    body = keys.length ? keys.map(key => { const g = tage[key]; g.L.sort((a, b) => (b.ganz ? '' : b.start).localeCompare(a.ganz ? '' : a.start));
-      return `<p class="small ${dayDiff(t, g.d) === 0 ? 'acc' : 'mute'}" style="margin:12px 0 2px;font-weight:600">${kalTagName(g.d)}</p>${g.L.map(row).join('')}`; }).join('')
-      : `<p class="empty">Die nächsten ${KAL_TAGE} Tage sind frei.</p>`;
-    if (!(k.liste || []).some(e => String(e.start) <= iso(t) + ' 23:59' && String(e.ende) > iso(t) + ' 00:00')) body += '<p class="small mute" style="margin-top:10px">Heute steht nichts im Kalender.</p>';
-  }
-  return `<section class="tile kalcol"><p class="lbl"><span class="dot"></span>Kalender · 2 Wochen</p><div class="kl">${body}</div>${btns}</section>`;
+  const t = today0(); if (state.kalY == null) { state.kalY = t.getFullYear(); state.kalM = t.getMonth(); }
+  if ((!state.kal || state.kal.key !== kalKey()) && !state.kalBusy) kalLaden(true);
+  const y = state.kalY, m = state.kalM, k = state.kal && state.kal.key === kalKey() ? state.kal : null;
+  const nav = `<div class="mnav" style="margin:0"><button class="ib" data-act="kal-m" data-dir="-1" aria-label="Vormonat">${ico('links')}</button><b style="min-width:120px;text-align:center">${MON[m]} ${y}</b><button class="ib" data-act="kal-m" data-dir="1" aria-label="Nächster Monat">${ico('rechts')}</button></div>`;
+  const btns = `<div class="btns" style="margin-top:12px"><button class="btn sm pri" data-act="kal-neu">${ico('plus')}Eintrag</button><button class="btn sm" data-act="kal-heute">Heute</button><button class="btn sm" data-act="kal-laden" ${state.kalBusy ? 'disabled' : ''}>${state.kalBusy ? 'Lade …' : 'Aktualisieren'}</button><a class="btn sm" style="text-decoration:none" href="https://calendar.google.com/calendar/r" target="_blank" rel="noopener">Google Kalender</a></div>`;
+  const tage = k && !k.fehler ? kalProTag(k.liste || []) : {};
+  const start = kalStart(y, m), last = new Date(y, m + 1, 0), wochen = Math.ceil((dayDiff(start, last) + 1) / 7);
+  let cells = PLAN_TAGE.map(w => `<div class="wd">${w}</div>`).join('');
+  for (let i = 0; i < wochen * 7; i++) { const d = addDays(start, i), key = iso(d), L = tage[key] || [], fremd = d.getMonth() !== m;
+    cells += `<div class="d ${fremd ? 'o' : ''} ${key === iso(t) ? 'today' : ''} ${state.kalSel === key ? 'sel' : ''}" data-act="kal-tag" data-d="${key}"><span class="n">${d.getDate()}</span>
+      ${L.slice(0, 2).map(e => `<span class="nm"><i style="background:${kalFarbe(e.farbe)}"></i>${esc(e.titel || '(ohne Titel)')}</span>`).join('')}${L.length > 2 ? `<span class="nm mute">+${L.length - 2} mehr</span>` : ''}</div>`; }
+  const sel = state.kalSel && parseD(state.kalSel) ? state.kalSel : iso(t), selD = parseD(sel), SL = (tage[sel] || []).slice().reverse();
+  const row = e => `<div class="row" data-act="kal-auf" data-id="${esc(e.id)}" data-s="${esc(e.start)}"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:${kalFarbe(e.farbe)};box-shadow:0 0 8px ${kalFarbe(e.farbe)}"></span><span class="small" style="width:62px;flex:none;font-variant-numeric:tabular-nums">${e.ganz ? 'ganztags' : esc(String(e.start).slice(11, 16))}</span><span class="t">${esc(e.titel || '(ohne Titel)')}${e.ort || e.kal !== k.standard ? `<br><span class="small mute">${esc([e.ort, e.kal !== k.standard ? e.kal : ''].filter(Boolean).join(' · '))}</span>` : ''}</span></div>`;
+  const nd = dayDiff(t, selD), selName = nd === 0 ? 'Heute' : nd === 1 ? 'Morgen' : `${WDL[selD.getDay()]}, ${selD.getDate()}. ${MON[selD.getMonth()]}`;
+  const unten = !k ? '<p class="empty">Lade deinen Kalender …</p>' : k.fehler ? `<div class="warn">Kalender konnte nicht geladen werden: ${esc(k.fehler)}</div>`
+    : `<p class="small acc" style="margin:14px 0 2px;font-weight:600">${selName}</p>${SL.length ? SL.map(row).join('') : '<p class="empty">Nichts eingetragen.</p>'}`;
+  return `<section class="tile span2 kalm"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><p class="lbl" style="margin:0"><span class="dot"></span>Kalender</p>${nav}</div>
+    <div class="cal">${cells}</div>${unten}${btns}</section>`;
 }
 function kalForm(e) {
-  const t = e || {}, d = t.start ? String(t.start).slice(0, 10) : iso(today0());
+  const t = e || {}, d = t.start ? String(t.start).slice(0, 10) : (state.kalSel || iso(today0()));
   const ende = t.ganz || !t.ende ? '' : String(t.ende).slice(11, 16);
   $('#sheet').innerHTML = `<form id="kfrm"><h2>${e ? 'Termin ändern' : 'Neu im Kalender'}</h2><p class="small mute" style="margin:-8px 0 14px">Landet direkt in deinem Google Kalender und damit auch auf dem Handy.</p>
     <label class="f"><span>Was</span><input name="titel" maxlength="200" required value="${esc(t.titel || '')}"></label>
@@ -575,7 +587,7 @@ function kalForm(e) {
     closeForm();
     if (!IS_GAS) { toast('Vorschau: nichts gespeichert'); return; }
     toast('Speichere im Google Kalender …');
-    (e ? gas('hubKalAendern', e.id, x) : gas('hubKalNeu', x)).then(() => { toast('Im Google Kalender gespeichert'); state.kal = null; kalLaden(); }).catch(er => toast('Hat nicht geklappt: ' + (er.message || er)));
+    (e ? gas('hubKalAendern', e.id, x) : gas('hubKalNeu', x)).then(() => { toast('Im Google Kalender gespeichert'); state.kal = null; if (!e) { const nd = parseD(x.datum); state.kalY = nd.getFullYear(); state.kalM = nd.getMonth(); state.kalSel = x.datum; } kalLaden(); }).catch(er => toast('Hat nicht geklappt: ' + (er.message || er)));
   });
 }
 function kalAuf(id, s) { const e = ((state.kal && state.kal.liste) || []).find(x => x.id === id && x.start === s); if (!e) return;
@@ -1264,6 +1276,9 @@ document.addEventListener('click', e => {
   else if (a === 'close') closeForm();
   else if (a === 'kal-neu') kalForm();
   else if (a === 'kal-laden') { state.kal = null; kalLaden(); }
+  else if (a === 'kal-m') { let mm = state.kalM + +el.dataset.dir, yy = state.kalY; if (mm < 0) { mm = 11; yy--; } if (mm > 11) { mm = 0; yy++; } state.kalY = yy; state.kalM = mm; state.kalSel = null; render(); }
+  else if (a === 'kal-heute') { const t = today0(); state.kalY = t.getFullYear(); state.kalM = t.getMonth(); state.kalSel = null; render(); }
+  else if (a === 'kal-tag') { state.kalSel = el.dataset.d; render(); }
   else if (a === 'kal-auf') kalAuf(el.dataset.id, el.dataset.s);
   else if (a === 'kal-del') kalDel(el);
   else if (a === 'del') { if (el.dataset.sure) { const f = $('#frm'); closeForm(); removeRow(f.dataset.t, f.dataset.id); toast('Gelöscht'); } else { el.dataset.sure = 1; el.textContent = 'Wirklich löschen?'; } }
