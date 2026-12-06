@@ -51,7 +51,6 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
   .side button.on{background:rgba(255,138,31,.12);color:var(--or)}
   .side .sep{height:1px;background:var(--line);margin:10px 8px}
   main{padding:32px 40px 48px}
-  .chips{display:none!important}
 }
 /* Tiles */
 .hd{margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
@@ -225,7 +224,7 @@ const IC = {
   termine:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   sachen:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
   alltag:'<path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
-  stift:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  stift:'<path d="M4 20h4L19 9l-4-4L4 16z"/>', ich:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', links:'<path d="M15 18l-6-6 6-6"/>', rechts:'<path d="M9 18l6-6-6-6"/>',
   upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', backup:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>', wuerfel:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/>'
 };
@@ -233,11 +232,11 @@ const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[k
 
 const PAGES = [
   ['heute','Heute'],['todos','To-Dos'],['termine','Termine'],['emails','E-Mails'],['essen','Essen'],['sachen','Meine Sachen'],
-  ['finanzen','Finanzen'],['kategorien','Kategorien'],['fixkosten','Fixkosten'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],
+  ['finanzen','Übersicht'],['kategorien','Kategorien'],['fixkosten','Fixkosten'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],
   ['dokumente','Dokumente'],['backup','Backup'],['einstellungen','Einstellungen']];
 const ALLTAG = ['todos','termine','emails','essen','sachen'];
 const GELD = ['finanzen','kategorien','fixkosten','kalender','abos','schulden','steuer'];
-const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : null;
+const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : ['dokumente','backup','einstellungen'].includes(p) ? ['dokumente','backup','einstellungen'] : null;
 const TITLE = Object.fromEntries(PAGES);
 
 /* Formulare: welche Felder hat welche Tabelle */
@@ -615,16 +614,18 @@ function kalDel(el) {
 }
 
 /* Gute Nachricht des Tages: kommt über deinen Google-Speicher (Utopia Good News), nichts wird gespeichert */
-function newsLaden() { if (state.newsBusy) return; if (!IS_GAS) { state.news = {liste:[{titel:'Tierheim schickt Hunde in den Weihnachtsurlaub und vermittelt sie dadurch besser', text:'Beispieltext in der Vorschau.', link:'', datum:iso(today0())}, {titel:'Größte Wildtierbrücke der Welt öffnet', text:'', link:'', datum:iso(today0())}]}; return; }
+function newsLaden() { if (state.newsBusy) return; if (!IS_GAS) { state.news = {liste:[{titel:'Beispiel: Nord-Süd-Stromautobahn geht in Betrieb', text:'Beispieltext in der Vorschau.', link:'', datum:iso(today0())}, {titel:'Beispiel: Bauen soll wieder billiger werden', text:'', link:'', datum:iso(today0())}]}; return; }
   state.newsBusy = true; gas('hubGuteNachricht').then(n => { state.news = n; }).catch(e => { state.news = {fehler:String(e.message || e)}; }).finally(() => { state.newsBusy = false; if (state.page === 'heute') render(); }); }
 function newsTile() {
   if (!state.news && !state.newsBusy) newsLaden();
   const n = state.news, L = (n && n.liste) || [], i = L.length ? state.newsI % L.length : 0, x = L[i];
-  const safeU = u => /^https:\/\/utopia\.de\//.test(u || '') ? esc(u) : null;
+  const safeU = u => /^https:\/\/www\.tagesschau\.de\//.test(u || '') ? esc(u) : null;
+  if (n && !n.fehler && !L.length) return '';
+  if (n && n.fehler) return '';
   const body = !n ? '<p class="empty">Lade gute Nachricht …</p>' : n.fehler ? `<p class="empty">Gerade keine Nachricht: ${esc(n.fehler)}</p>` : !x ? '<p class="empty">Heute keine neue Nachricht.</p>'
     : `<p class="idea" style="font-size:17px;line-height:1.35">${esc(x.titel)}</p>${x.text ? `<p class="small mute" style="margin-top:6px">${esc(x.text)}</p>` : ''}
       <div class="btns" style="margin-top:12px">${safeU(x.link) ? `<a class="btn sm pri" style="text-decoration:none" href="${safeU(x.link)}" target="_blank" rel="noopener noreferrer">Lesen</a>` : ''}${L.length > 1 ? '<button class="btn sm" data-act="news-next">Noch eine</button>' : ''}</div>`;
-  return `<section class="tile"><p class="lbl"><span class="dot"></span>Gute Nachricht ☀️</p>${body}</section>`;
+  return `<section class="tile"><p class="lbl"><span class="dot"></span>Gute Nachricht für Deutschland ☀️</p>${body}${x ? `<p class="small mute" style="margin-top:10px">Quelle: tagesschau.de${L.length > 1 ? ` · ${i + 1} von ${L.length}` : ''}</p>` : ''}</section>`;
 }
 /* Wetter: kommt über deinen Google-Speicher (Ort steht nur dort, nicht hier im öffentlichen Code) */
 const WMO = c => c === 0 ? ['☀️', 'Sonnig'] : c <= 2 ? ['🌤️', 'Leicht bewölkt'] : c === 3 ? ['☁️', 'Bewölkt'] : c <= 48 ? ['🌫️', 'Nebel'] : c <= 57 ? ['🌦️', 'Nieselregen'] : c <= 67 ? ['🌧️', 'Regen'] : c <= 77 ? ['❄️', 'Schnee'] : c <= 82 ? ['🌦️', 'Schauer'] : c <= 86 ? ['🌨️', 'Schneeschauer'] : ['⛈️', 'Gewitter'];
@@ -1131,18 +1132,18 @@ function pBackup() {
 
 const RENDER = {heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, emails:pEmails, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
 
+const MEHR = ['dokumente','backup','einstellungen'];
+const BEREICHE = [['heute','Heute','heute',['heute']],['ich','Ich','ich',ALLTAG],['finanzen','Finanzen','finanzen',GELD],['verwaltung','Verwaltung','mehr',MEHR]];
 function navHTML() {
-  const grpL = {todos:'Alltag', finanzen:'Geld', dokumente:'Mehr'};
-  $('#side').innerHTML = `<div class="logo" data-act="home" role="button" tabindex="0" title="Neu laden und zu Heute" style="cursor:pointer"><b></b>Life Hub</div>` + PAGES.map(([p, l]) => `${grpL[p] ? `<div class="grp">${grpL[p]}</div>` : ''}<button data-act="nav" data-p="${p}" class="${state.page === p ? 'on' : ''}">${ico(p)}${l}</button>`).join('');
-  const bar = [['heute','Heute','heute',['heute']],['todos','Alltag','alltag',ALLTAG],['finanzen','Geld','finanzen',GELD],['einstellungen','Mehr','mehr',['dokumente','backup','einstellungen']]];
-  $('#bar').innerHTML = bar.map(([p, l, i, grp]) => `<button data-act="nav" data-p="${p}" class="${grp.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
+  $('#side').innerHTML = `<div class="logo" data-act="home" role="button" tabindex="0" title="Neu laden und zu Heute" style="cursor:pointer"><b></b>Life Hub</div>` + BEREICHE.map(([g, l, i, subs]) => `<button data-act="nav" data-p="${subs[0]}" class="${subs.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
+  $('#bar').innerHTML = BEREICHE.map(([g, l, i, subs]) => `<button data-act="nav" data-p="${subs[0]}" class="${subs.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
 }
 function render() {
   try { katsAuffrischen(); } catch (e) {}
   if (!DB) return;
   navHTML();
   let html; try { html = RENDER[state.page](); } catch (e) { html = `<div class="warn">Fehler beim Anzeigen: ${esc(e.message)}</div>`; console.error(e); }
-  const demoNote = !IS_GAS ? '<p class="demo">Vorschau mit erfundenen Beispieldaten. Deine echten Daten verbindest du unter „Mehr“.</p>' : (!DB.posten.length && state.page === 'heute' ? '<div class="warn">Noch leer. Unter „Mehr“ kannst du Beispieldaten laden oder gleich unter „Abos“ und „Finanzen“ deine Posten eintragen.</div>' : '');
+  const demoNote = !IS_GAS ? '<p class="demo">Vorschau mit erfundenen Beispieldaten. Deine echten Daten verbindest du unter „Verwaltung“.</p>' : (!DB.posten.length && state.page === 'heute' ? '<div class="warn">Noch leer. Unter „Verwaltung“ kannst du Beispieldaten laden oder gleich unter „Abos“ und „Finanzen“ deine Posten eintragen.</div>' : '');
   $('#main').innerHTML = html + (state.page === 'einstellungen' ? '' : demoNote);
 }
 function go(p) { if (!RENDER[p]) p = 'heute'; if (state.page !== p) state.idea = null; state.page = p; try { if (location.hash !== '#' + p) history.replaceState(null, '', '#' + p); } catch (e) {} render(); window.scrollTo(0, 0); }
@@ -1384,7 +1385,7 @@ if (IS_GAS) {
   let cached = null; try { cached = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) {}
   if (cached) { DB = normalize(cached); go(startPage); }
   gas('hubLaden').then(raw => { DB = normalize(raw || {}); saveLocal(); if (!document.getElementById('ov').classList.contains('open')) go(state.page === 'heute' && !cached ? startPage : state.page); })
-    .catch(e => { if (cached) toast('Offline: zeige letzten Stand.'); else $('#main').innerHTML = `<div class="warn">Konnte die Daten nicht laden: ${esc(e.message || e)}<br><br>Prüfe unter „Mehr“ den Verbindungs-Code.</div>`; if (!cached) { DB = emptyDB(); navHTML(); } });
+    .catch(e => { if (cached) toast('Offline: zeige letzten Stand.'); else $('#main').innerHTML = `<div class="warn">Konnte die Daten nicht laden: ${esc(e.message || e)}<br><br>Prüfe unter „Verwaltung“ den Verbindungs-Code.</div>`; if (!cached) { DB = emptyDB(); navHTML(); } });
 } else {
   let stored = null; try { stored = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) {}
   DB = stored ? normalize(stored) : demoDB();
