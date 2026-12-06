@@ -58,6 +58,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
 .kalm .cal{gap:4px}.kalm .cal .d{min-height:62px;padding:5px;border-radius:10px;background:var(--card2)}.kalm .cal .d.o{opacity:.4}.kalm .cal .d:hover{border-color:rgba(255,138,31,.6);box-shadow:0 0 12px rgba(255,138,31,.25)}.kalm .cal .d .nm{font-size:11px;color:var(--fg,inherit);display:flex;align-items:center;gap:4px}.kalm .cal .d .nm i{width:6px;height:6px;border-radius:50%;flex:none}@media(max-width:640px){.kalm .cal .d{min-height:46px;padding:4px}.kalm .cal .d .nm{font-size:0;gap:0}.kalm .cal .d .nm i{width:7px;height:7px}.kalm .cal .d .nm.mute{display:none}}.grid.dense{grid-auto-flow:row dense}
 .wetter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:14px}.wetter:hover{border-color:rgba(255,138,31,.5);box-shadow:0 0 18px rgba(255,138,31,.22)}
+.kfarbe{width:32px;height:32px;border-radius:50%;border:2px solid transparent;cursor:pointer;font-size:10px;color:var(--mute)}.kfarbe.on{border-color:#fff;box-shadow:0 0 0 2px var(--or),0 0 12px rgba(255,138,31,.5)}
 .span2{grid-column:span 2} @media(max-width:640px){.span2{grid-column:auto}}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:18px;transition:box-shadow .25s,transform .25s,border-color .25s;position:relative}
 .tile[data-act]{cursor:pointer}
@@ -577,6 +578,7 @@ function kalTile() {
   return `<section class="tile span2 kalm"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><p class="lbl" style="margin:0"><span class="dot"></span>Kalender</p>${nav}</div>
     <div class="cal">${cells}</div>${k && !k.fehler ? kalLegende(tage, y, m) : ''}${unten}${btns}</section>`;
 }
+const KAL_FARBEN = [['', '', 'Wie der Kalender'], ['11', '#d50000', 'Tomate'], ['4', '#e67c73', 'Flamingo'], ['6', '#f4511e', 'Mandarine'], ['5', '#f6bf26', 'Banane'], ['2', '#33b679', 'Salbei'], ['10', '#0b8043', 'Basilikum'], ['7', '#039be5', 'Pfau'], ['9', '#3f51b5', 'Heidelbeere'], ['1', '#7986cb', 'Lavendel'], ['3', '#8e24aa', 'Traube'], ['8', '#616161', 'Graphit']];
 function kalForm(e) {
   const t = e || {}, d = t.start ? String(t.start).slice(0, 10) : (state.kalSel || iso(today0()));
   const ende = t.ganz || !t.ende ? '' : String(t.ende).slice(11, 16);
@@ -586,13 +588,15 @@ function kalForm(e) {
     <label class="f"><span>Ganzer Tag?</span><select name="ganz"><option ${t.ganz ? '' : 'selected'}>Nein</option><option ${t.ganz ? 'selected' : ''}>Ja</option></select></label>
     <label class="f"><span>Von</span><input name="von" type="time" value="${esc(t.ganz || !t.start ? '' : String(t.start).slice(11, 16))}"></label>
     <label class="f"><span>Bis (leer = 1 Stunde)</span><input name="bis" type="time" value="${esc(ende)}"></label>
+    <div class="f"><span>Farbe</span><div style="display:flex;flex-wrap:wrap;gap:8px" id="kfarben">${KAL_FARBEN.map(([id, hex, name]) => `<button type="button" class="kfarbe ${String(t.farbId || '') === id ? 'on' : ''}" data-f="${id}" title="${name}" aria-label="${name}" style="background:${hex || 'var(--card2)'}">${id ? '' : 'Std.'}</button>`).join('')}</div><input type="hidden" name="farbe" value="${esc(t.farbId || '')}"></div>
     <label class="f"><span>Ort (optional)</span><input name="ort" maxlength="200" value="${esc(t.ort || '')}"></label>
     <label class="f"><span>Notiz (optional)</span><input name="notiz" maxlength="500" value="${esc(t.notiz || '')}"></label>
     <div class="btns" style="margin-top:8px"><button class="btn pri" type="submit">Speichern</button><button class="btn" type="button" data-act="close">Abbrechen</button>${e ? `<button class="btn del" type="button" data-act="kal-del" data-id="${esc(e.id)}">Löschen</button>` : ''}</div></form>`;
   $('#ov').classList.add('open');
   const f = $('#kfrm');
+  f.querySelectorAll('.kfarbe').forEach(btn => btn.addEventListener('click', () => { f.elements.farbe.value = btn.dataset.f; f.querySelectorAll('.kfarbe').forEach(x => x.classList.toggle('on', x === btn)); }));
   f.addEventListener('submit', ev => { ev.preventDefault();
-    const x = {titel:f.elements.titel.value.trim(), datum:f.elements.datum.value, ganz:f.elements.ganz.value === 'Ja', von:f.elements.von.value, bis:f.elements.bis.value, ort:f.elements.ort.value.trim(), notiz:f.elements.notiz.value.trim()};
+    const x = {titel:f.elements.titel.value.trim(), datum:f.elements.datum.value, ganz:f.elements.ganz.value === 'Ja', von:f.elements.von.value, bis:f.elements.bis.value, ort:f.elements.ort.value.trim(), notiz:f.elements.notiz.value.trim(), farbe:f.elements.farbe.value};
     if (!x.titel || !x.datum) { toast('Bitte Was und Datum ausfüllen.'); return; }
     if (!x.ganz && !x.von) { toast('Bitte eine Uhrzeit eintragen oder „Ganzer Tag: Ja“.'); return; }
     closeForm();
