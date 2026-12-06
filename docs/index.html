@@ -195,7 +195,7 @@ const rel = n => n === 0 ? 'heute' : n === 1 ? 'morgen' : n === -1 ? 'gestern' :
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const STEP = {'monatlich':1, 'vierteljährlich':3, 'halbjährlich':6, 'jährlich':12};
 const PLAN_TAGE = ['Mo','Di','Mi','Do','Fr','Sa','So'];
-const KATS = ['Offen','Wohnen','Lebensmittel','Essen gehen','Drogerie','Gesundheit','Mobilität','Shopping','Freizeit','Glücksspiel','Handy & Internet','Abos','Google Play','Versicherung','Schulden','Bargeld','Gebühren','Steuer & Beratung','Clips','Sonstiges',
+const KATS = ['Offen','Wohnen','Lebensmittel','Essen gehen','Drogerie','Gesundheit','Mobilität','Shopping','Freizeit','Rauchen','Glücksspiel','Handy & Internet','Abos','Google Play','Versicherung','Schulden','Bargeld','Gebühren','Steuer & Beratung','Clips','Sonstiges',
   'Gehalt','Arbeitsamt','Steuererstattung','Sonstige Einnahme','Umbuchung','Posten'];
 const NICHT_ZAEHLEN = ['Umbuchung','Posten']; // eigene Überweisungen zählen nicht als Gewinn/Verlust
 
@@ -1018,6 +1018,7 @@ function guessKat(text, b) {
   if (has(/lieferando|wolt|mcdonald|burger king|restaurant|döner|imbiss|pizzeria|kfc|subway/)) return 'Essen gehen';
   if (has(/deutsche bahn|db vertrieb|tankstelle|aral|shell|esso|jet |flixbus|eurowings|ryanair|uber|bolt/)) return 'Mobilität';
   if (has(/google play|play store|googleplay|google payment/)) return 'Google Play';
+  if (has(/tobaccoland|tabak|zigarette|tobacco|e-zigarette|vape|liquid/)) return 'Rauchen';
   if (has(/casino|spielbank|lotto|tipico|bwin|merkur spiel|spielhalle/)) return 'Glücksspiel';
   if (has(/netflix|spotify|disney|google.?one|apple\.com|youtube|grover|anthropic|claude|chatgpt|openai|capcut|twitch|patreon|komoot|amazon prime|dazn|audible/)) return 'Abos';
   if (has(/versicherung|allianz|huk|ergo|haftpflicht/)) return 'Versicherung';
