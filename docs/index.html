@@ -58,6 +58,13 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .kalm .cal{gap:4px}.kalm .cal .d{min-height:62px;padding:5px;border-radius:10px;background:var(--card2)}.kalm .cal .d.o{opacity:.4}.kalm .cal .d:hover{border-color:rgba(255,138,31,.6);box-shadow:0 0 12px rgba(255,138,31,.25)}.kalm .cal .d .nm{font-size:11px;color:var(--fg,inherit);display:flex;align-items:center;gap:4px}.kalm .cal .d .nm i{width:6px;height:6px;border-radius:50%;flex:none}@media(max-width:640px){.kalm .cal .d{min-height:46px;padding:4px}.kalm .cal .d .nm{font-size:0;gap:0}.kalm .cal .d .nm i{width:7px;height:7px}.kalm .cal .d .nm.mute{display:none}}.grid.dense{grid-auto-flow:row dense}
 .wetter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:14px}.wetter:hover{border-color:rgba(255,138,31,.5);box-shadow:0 0 18px rgba(255,138,31,.22)}
 .frei{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 14px;padding:8px 10px 8px 14px;border:1px dashed var(--line);border-radius:14px;font-size:14px}.frei .btns{margin-left:auto}
+.duo{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}.duo>.tile{grid-column:auto}@media(max-width:760px){.duo{grid-template-columns:minmax(0,1fr)}}
+.fokus{margin:0 0 14px}.zeile{display:flex;gap:10px;align-items:center}.zeile .inp{flex:1;min-width:0}
+.chk{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid var(--line);background:var(--card2);color:#fff;font-weight:800;font-size:16px;line-height:1;display:inline-grid;place-items:center;cursor:pointer;padding:0}.chk.an{background:var(--or);border-color:var(--or)}
+.fokus.fertig .idea{text-decoration:line-through;color:var(--mute)}
+.gw{display:flex;flex-direction:column;gap:8px}.gwb{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}.gwb .t{flex:1;min-width:0}.gwb.an{border-color:rgba(255,138,31,.5)}
+.woche{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 6px}.wt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-width:0;font:inherit}.wt .wd{font-size:12px;color:var(--mute)}.wt b{font-size:17px}.wt.heute{border-color:var(--or);box-shadow:0 0 14px rgba(255,138,31,.25)}.wt.alt{opacity:.55}.wt .pk{display:flex;gap:3px;height:7px}.p{display:inline-block;width:7px;height:7px;border-radius:50%}.p.bl{background:var(--bl)}.p.or{background:var(--or)}.p.gr{background:var(--g)}.wt .ess{font-size:11px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px}@media(max-width:640px){.wt .ess{display:none}}
+.wleg{margin:0 0 14px;display:flex;gap:12px;flex-wrap:wrap}.wleg .p{margin-right:5px}
 a.wetter{text-decoration:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}a.wetter:active{transform:scale(.99)}.wetter .mehr{color:var(--or);font-weight:600;white-space:nowrap}
 /* Schrift der Begrüßung: Orbitron, frei nach SIL Open Font License 1.1 */
 @font-face{font-family:"Orbitron";src:url(Orbitron.woff2) format("woff2");font-weight:400 900;font-display:swap}
@@ -631,11 +638,11 @@ function newsLaden() { if (state.newsBusy) return; if (!IS_GAS) { state.news = {
 function newsTile() {
   if (!state.news && !state.newsBusy) newsLaden();
   const n = state.news, L = (n && n.liste) || [], i = L.length ? state.newsI % L.length : 0, x = L[i];
-  const safeU = u => /^https:\/\/www\.tagesschau\.de\//.test(u || '') ? esc(u) : null;
+  const safeU = u => /^https:\/\/www\.(tagesschau|deutschlandfunk|zdf|zdfheute)\.de\//.test(u || '') ? esc(u) : null;
   const body = !n ? '<p class="empty">Lade gute Nachricht …</p>' : n.fehler ? `<p class="empty">Gerade keine Nachricht. Grund: ${esc(n.fehler)}</p><div class="btns"><button class="btn sm" data-act="news-neu">Nochmal versuchen</button></div>` : !x ? '<p class="empty">Heute wurde noch keine gute Nachricht gefunden.</p><div class="btns"><button class="btn sm" data-act="news-neu">Nochmal schauen</button></div>'
     : `<p class="idea" style="font-size:17px;line-height:1.35">${esc(x.titel)}</p>${x.text ? `<p class="small mute" style="margin-top:6px">${esc(x.text)}</p>` : ''}
       <div class="btns" style="margin-top:12px">${safeU(x.link) ? `<a class="btn sm pri" style="text-decoration:none" href="${safeU(x.link)}" target="_blank" rel="noopener noreferrer">Lesen</a>` : ''}${L.length > 1 ? '<button class="btn sm" data-act="news-next">Noch eine</button>' : ''}</div>`;
-  return `<section class="tile"><p class="lbl"><span class="dot"></span>Gute Nachricht für Deutschland ☀️</p>${body}${x ? `<p class="small mute" style="margin-top:10px">Quelle: tagesschau.de${L.length > 1 ? ` · ${i + 1} von ${L.length}` : ''}</p>` : ''}</section>`;
+  return `<section class="tile"><p class="lbl"><span class="dot"></span>Gute Nachricht für Deutschland ☀️</p>${body}${x ? `<p class="small mute" style="margin-top:10px">Quelle: ${esc(x.quelle || 'tagesschau.de')}${parseD(x.datum) ? ' · ' + rel(dayDiff(today0(), parseD(x.datum))) : ''}${L.length > 1 ? ` · ${i + 1} von ${L.length}` : ''}</p>` : ''}</section>`;
 }
 /* Wetter: kommt über deinen Google-Speicher (Ort steht nur dort, nicht hier im öffentlichen Code) */
 const WMO = c => c === 0 ? ['☀️', 'Sonnig'] : c <= 2 ? ['🌤️', 'Leicht bewölkt'] : c === 3 ? ['☁️', 'Bewölkt'] : c <= 48 ? ['🌫️', 'Nebel'] : c <= 57 ? ['🌦️', 'Nieselregen'] : c <= 67 ? ['🌧️', 'Regen'] : c <= 77 ? ['❄️', 'Schnee'] : c <= 82 ? ['🌦️', 'Schauer'] : c <= 86 ? ['🌨️', 'Schneeschauer'] : ['⛈️', 'Gewitter'];
@@ -653,6 +660,44 @@ function wetterZeile() {
 const p2 = n => String(n).padStart(2, '0');
 function uhrTxt() { const d = new Date(); return `${p2(d.getHours())}:${p2(d.getMinutes())}<span>:${p2(d.getSeconds())}</span>`; }
 setInterval(() => { const el = document.getElementById('uhr'); if (el) el.innerHTML = uhrTxt(); }, 1000);
+/* Heute-Extras: Das Eine, Vorfreude, Gewohnheiten, Wochenblick. Alles liegt als Einstellung im Speicher. */
+const jget = (k, d) => { try { const v = JSON.parse(S(k) || ''); return v == null ? d : v; } catch (e) { return d; } };
+const tagNr = d => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+function fokusTile() {
+  const f = jget('fokus', null), heute = f && f.d === iso(today0()) && f.txt ? f : null;
+  if (!heute || state.fokusEdit) return `<section class="tile fokus"><p class="lbl"><span class="dot"></span>Das Eine heute</p><form class="zeile" data-form="fokus"><input class="inp" name="txt" maxlength="120" placeholder="Was ist heute das Wichtigste?" value="${heute ? esc(heute.txt) : ''}" autocomplete="off"><button class="btn pri" type="submit">OK</button></form></section>`;
+  return `<section class="tile fokus${heute.ok ? ' fertig' : ''}"><p class="lbl"><span class="dot"></span>Das Eine heute</p><div class="zeile"><button class="chk${heute.ok ? ' an' : ''}" data-act="fokus-ok" aria-label="Erledigt">${heute.ok ? '✓' : ''}</button><p class="idea" style="margin:0;flex:1;min-width:0">${esc(heute.txt)}</p><button class="btn sm" data-act="fokus-edit">Ändern</button></div></section>`;
+}
+function vorfreudeTile() {
+  const t = today0(), id = String(S('vorfreude') || ''), alle = DB.termine.map(k => ({k, d:nextTermin(k)})).filter(x => x.d && x.d > t).sort((a, b) => a.d - b.d);
+  const x = id ? alle.find(x => String(x.k.id) === id) : null;
+  if (x) { const n = dayDiff(t, x.d); return `<section class="tile"><p class="lbl"><span class="dot"></span>Vorfreude</p><p class="num m" style="color:var(--or)">${n === 1 ? 'Morgen' : `Noch ${n} Tage`}</p><p class="small" style="margin-top:4px">bis <b>${esc(x.k.titel)}</b></p><div class="btns" style="margin-top:10px"><button class="btn sm" data-act="vf-set" data-id="">Anderes wählen</button></div></section>`; }
+  if (!alle.length) return '';
+  return `<section class="tile"><p class="lbl"><span class="dot"></span>Vorfreude</p><p class="small mute">Worauf freust du dich? Tipp es an:</p><div class="btns" style="margin-top:8px">${alle.slice(0, 4).map(x => `<button class="btn sm" data-act="vf-set" data-id="${esc(x.k.id)}">${esc(x.k.titel)}</button>`).join('')}</div></section>`;
+}
+const GW_STD = 'Sport, Wasser, Clip hochgeladen';
+const gwListe = () => String(S('gewohnheiten') == null ? GW_STD : S('gewohnheiten')).split(',').map(s => s.trim()).filter(Boolean).slice(0, 6);
+function gwSerie(tage, h) { let n = 0, d = tage.includes(h) ? h : h - 1; while (tage.includes(d)) { n++; d--; } return n; }
+function gewohnTile() {
+  const L = gwListe(), log = jget('gewohnLog', {}), h = tagNr(today0());
+  if (state.gwEdit) return `<section class="tile"><p class="lbl"><span class="dot"></span>Gewohnheiten</p><form class="zeile" data-form="gewohn"><input class="inp" name="txt" maxlength="150" value="${esc(L.join(', '))}" placeholder="z. B. Sport, Wasser" autocomplete="off"><button class="btn pri" type="submit">OK</button></form><p class="small mute" style="margin-top:6px">Mit Komma trennen, höchstens 6.</p></section>`;
+  return `<section class="tile"><p class="lbl"><span class="dot"></span>Gewohnheiten heute</p><div class="gw">${L.map((n, i) => { const tage = Array.isArray(log[n]) ? log[n] : [], an = tage.includes(h), s = gwSerie(tage, h); return `<button class="gwb${an ? ' an' : ''}" data-act="gw" data-i="${i}"><span class="chk${an ? ' an' : ''}">${an ? '✓' : ''}</span><span class="t">${esc(n)}</span>${s > 1 ? `<span class="badge or">🔥 ${s} Tage</span>` : ''}</button>`; }).join('')}</div><div class="btns" style="margin-top:10px"><button class="btn sm" data-act="gw-edit">Ändern</button></div></section>`;
+}
+function wochenblick() {
+  const t = today0(), ti = iso(t), mo = addDays(t, -((t.getDay() + 6) % 7));
+  return `<div class="woche">${PLAN_TAGE.map((tg, i) => { const d = addDays(mo, i), di = iso(d);
+    const n = DB.termine.filter(k => { const x = nextTermin(k), p = parseD(k.datum); return (x && iso(x) === di) || (k.art !== 'Geburtstag' && p && iso(p) === di); }).length;
+    const todo = DB.todos.filter(x => !x.erledigt && parseD(x.faellig) && iso(parseD(x.faellig)) === di).length, g = planOf(tg);
+    return `<button class="wt${di === ti ? ' heute' : ''}${d < t ? ' alt' : ''}" data-act="nav" data-p="kalender" aria-label="${WDL[d.getDay()]}"><span class="wd">${tg}</span><b>${d.getDate()}</b><span class="pk">${n ? '<i class="p bl"></i>' : ''}${todo ? '<i class="p or"></i>' : ''}${g ? '<i class="p gr"></i>' : ''}</span><span class="ess">${g ? esc(g) : '&nbsp;'}</span></button>`; }).join('')}</div>
+  <p class="small mute wleg"><span><i class="p bl"></i>Termin</span><span><i class="p or"></i>To-Do</span><span><i class="p gr"></i>Essen geplant</span></p>`;
+}
+document.addEventListener('submit', e => {
+  const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault();
+  const txt = String(f.elements.txt.value || '').trim();
+  if (f.dataset.form === 'fokus') { setSetting('fokus', JSON.stringify({d:iso(today0()), txt:txt.slice(0, 120), ok:false})); state.fokusEdit = false; }
+  else if (f.dataset.form === 'gewohn') { setSetting('gewohnheiten', txt.slice(0, 150)); state.gwEdit = false; }
+  render();
+});
 function pHeute() {
   const t = today0(), f = fin(t.getFullYear(), t.getMonth()), ws = +S('warnschwelle') || 300;
   const week = upcoming(t, addDays(t, 7)).filter(o => o.betrag < 0), weekSum = week.reduce((a, o) => a - o.betrag, 0);
@@ -670,13 +715,14 @@ function pHeute() {
   return `${head(`<span class="blitz" aria-hidden="true">⚡</span><span class="gruss">${gruss}, ${esc(S('name') || 'Philipp')}</span>`, `${WDL[t.getDay()]}, ${t.getDate()}. ${MON[t.getMonth()]} · ${summary}`, `<div class="uhr" id="uhr" aria-label="Uhrzeit">${uhrTxt()}</div>`)}
   ${wetterZeile()}
   ${frei}
+  ${fokusTile()}
+  ${wochenblick()}
   <div class="grid dense">
     ${todos.length ? `<section class="tile b span2"><p class="lbl"><span class="dot"></span>Heute zu tun</p>
       ${todos.map(todoRow).join('')}
       <div class="btns" style="margin-top:10px">${addBtn('todos', 'To-Do')}<button class="btn sm" data-act="nav" data-p="todos">Alle To-Dos</button></div>
     </section>` : ''}
-    ${newsTile()}
-    ${kalTile()}
+    <div class="duo">${kalTile()}${newsTile()}</div>
     ${termine.length ? `<section class="tile b" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Nächste Termine</p>
       ${termine.slice(-5).map(terminRow).join('')}
     </section>` : ''}
@@ -687,6 +733,8 @@ function pHeute() {
         ${!essen && idea ? '<button class="btn sm" data-act="idea-take">Nehm ich</button>' : ''}
       </div>
     </section>`}
+    ${vorfreudeTile()}
+    ${gewohnTile()}
     ${bald.length ? `<section class="tile rd" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Bald dran</p>
       ${bald.slice(-5).map(x => `<div class="row" data-act="nav" data-p="${x.pg}"><span class="t">${esc(x.txt)}<br><span class="small mute">${x.sub}</span></span><span class="badge ${dayDiff(t, x.d) <= 14 ? 'red' : 'or'}">${rel(dayDiff(t, x.d))}</span></div>`).join('')}
     </section>` : ''}
@@ -1382,6 +1430,13 @@ document.addEventListener('click', e => {
   else if (a === 'kal-heute') { const t = today0(); state.kalY = t.getFullYear(); state.kalM = t.getMonth(); state.kalSel = null; render(); }
   else if (a === 'news-next') { state.newsI = (state.newsI || 0) + 1; render(); }
   else if (a === 'news-neu') { state.news = null; render(); }
+  else if (a === 'fokus-ok') { const f = jget('fokus', null); if (f) { f.ok = !f.ok; setSetting('fokus', JSON.stringify(f)); render(); } }
+  else if (a === 'fokus-edit') { state.fokusEdit = true; render(); }
+  else if (a === 'vf-set') { setSetting('vorfreude', el.dataset.id || ''); render(); }
+  else if (a === 'gw-edit') { state.gwEdit = true; render(); }
+  else if (a === 'gw') { const n = gwListe()[+el.dataset.i], h = tagNr(today0()), alt = jget('gewohnLog', {}), log = {};
+    gwListe().forEach(k => { log[k] = (Array.isArray(alt[k]) ? alt[k] : []).filter(d => d > h - 30 && d <= h); });
+    if (n) { log[n] = log[n].includes(h) ? log[n].filter(d => d !== h) : log[n].concat(h); setSetting('gewohnLog', JSON.stringify(log)); render(); } }
   else if (a === 'kal-tag') { state.kalSel = el.dataset.d; render(); }
   else if (a === 'kal-auf') kalAuf(el.dataset.id, el.dataset.s);
   else if (a === 'kal-del') kalDel(el);
