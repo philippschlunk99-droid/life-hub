@@ -614,9 +614,9 @@ function kalForm(e) {
   $('#sheet').innerHTML = `<form id="kfrm"><h2>${e ? 'Termin ändern' : 'Neu im Kalender'}</h2><p class="small mute" style="margin:-8px 0 14px">Landet direkt in deinem Google Kalender und damit auch auf dem Handy.</p>
     <label class="f"><span>Was</span><input name="titel" maxlength="200" required value="${esc(t.titel || '')}"></label>
     <label class="f"><span>Datum</span><input name="datum" type="date" required value="${esc(d)}"></label>
-    <label class="f"><span>Ganzer Tag?</span><select name="ganz"><option ${t.ganz ? '' : 'selected'}>Nein</option><option ${t.ganz ? 'selected' : ''}>Ja</option></select></label>
-    <label class="f"><span>Von</span><input name="von" type="time" value="${esc(t.ganz || !t.start ? '' : String(t.start).slice(11, 16))}"></label>
-    <label class="f"><span>Bis (leer = 1 Stunde)</span><input name="bis" type="time" value="${esc(ende)}"></label>
+    <div class="f"><span>Dauer</span><div class="btns" id="kganz"><button type="button" class="btn sm" data-g="Ja">Ganztägig</button><button type="button" class="btn sm" data-g="Nein">Mit Uhrzeit</button></div><input type="hidden" name="ganz" value="${e && !t.ganz ? 'Nein' : 'Ja'}"></div>
+    <label class="f kzeit"><span>Von</span><input name="von" type="time" value="${esc(t.ganz || !t.start ? '' : String(t.start).slice(11, 16))}"></label>
+    <label class="f kzeit"><span>Bis (leer = 1 Stunde)</span><input name="bis" type="time" value="${esc(ende)}"></label>
     <div class="f"><span>Farbe</span><div style="display:flex;flex-wrap:wrap;gap:8px" id="kfarben">${KAL_FARBEN.map(([id, hex, name]) => `<button type="button" class="kfarbe ${String(t.farbId || '') === id ? 'on' : ''}" data-f="${id}" title="${name}" aria-label="${name}" style="background:${hex || 'var(--card2)'}">${id ? '' : 'Std.'}</button>`).join('')}</div><input type="hidden" name="farbe" value="${esc(t.farbId || '')}"></div>
     <label class="f"><span>Ort (optional)</span><input name="ort" maxlength="200" value="${esc(t.ort || '')}"></label>
     <label class="f"><span>Notiz (optional)</span><input name="notiz" maxlength="500" value="${esc(t.notiz || '')}"></label>
@@ -624,10 +624,12 @@ function kalForm(e) {
   $('#ov').classList.add('open');
   const f = $('#kfrm');
   f.querySelectorAll('.kfarbe').forEach(btn => btn.addEventListener('click', () => { f.elements.farbe.value = btn.dataset.f; f.querySelectorAll('.kfarbe').forEach(x => x.classList.toggle('on', x === btn)); }));
+  const ganzZeig = () => { const g = f.elements.ganz.value === 'Ja'; f.querySelectorAll('#kganz .btn').forEach(b => b.classList.toggle('pri', b.dataset.g === f.elements.ganz.value)); f.querySelectorAll('.kzeit').forEach(l => { l.style.display = g ? 'none' : ''; }); };
+  f.querySelectorAll('#kganz .btn').forEach(b => b.addEventListener('click', () => { f.elements.ganz.value = b.dataset.g; ganzZeig(); })); ganzZeig();
   f.addEventListener('submit', ev => { ev.preventDefault();
-    const x = {titel:f.elements.titel.value.trim(), datum:f.elements.datum.value, ganz:f.elements.ganz.value === 'Ja', von:f.elements.von.value, bis:f.elements.bis.value, ort:f.elements.ort.value.trim(), notiz:f.elements.notiz.value.trim(), farbe:f.elements.farbe.value};
+    const x = {titel:f.elements.titel.value.trim(), datum:f.elements.datum.value, ganz:f.elements.ganz.value === 'Ja' || !f.elements.von.value, von:f.elements.von.value, bis:f.elements.bis.value, ort:f.elements.ort.value.trim(), notiz:f.elements.notiz.value.trim(), farbe:f.elements.farbe.value};
     if (!x.titel || !x.datum) { toast('Bitte Was und Datum ausfüllen.'); return; }
-    if (!x.ganz && !x.von) { toast('Bitte eine Uhrzeit eintragen oder „Ganzer Tag: Ja“.'); return; }
+    if (x.ganz) { x.von = ''; x.bis = ''; }
     closeForm();
     if (!IS_GAS) { toast('Vorschau: nichts gespeichert'); return; }
     toast('Speichere im Google Kalender …');
