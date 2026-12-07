@@ -64,6 +64,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .ordbar{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.griff{color:var(--mute);font-size:18px;line-height:1;padding-left:4px}.ordbar .griff+b{padding-left:0}
 .ord.zieht{pointer-events:none;position:relative;z-index:50;background:var(--bg);box-shadow:0 14px 40px rgba(0,0,0,.65),0 0 24px rgba(255,138,31,.35);border-style:solid}.ord.zieht .ordbar{cursor:grabbing}
 .ordhin{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border:1px solid var(--or);border-radius:14px;font-size:14px}
+.sbbox{grid-row:span 2;background:radial-gradient(ellipse at 50% 62%,rgba(255,138,31,.16),transparent 62%),var(--card)}#sbfig{display:block;width:100%;height:460px;touch-action:pan-y;cursor:grab}.sbsw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sbsw .kfarbe{box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}.sbcol{width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;cursor:pointer}.sbout{display:inline-flex;gap:3px}
 .fokus{margin:0 0 14px}.zeile{display:flex;gap:10px;align-items:center}.zeile .inp{flex:1;min-width:0}
 .chk{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid var(--line);background:var(--card2);color:#fff;font-weight:800;font-size:16px;line-height:1;display:inline-grid;place-items:center;cursor:pointer;padding:0}.chk.an{background:var(--or);border-color:var(--or)}
 .fokus.fertig .idea{text-decoration:line-through;color:var(--mute)}
@@ -255,10 +256,10 @@ const IC = {
 const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[k] || ''}</svg>`;
 
 const PAGES = [
-  ['heute','Heute'],['todos','To-Dos'],['termine','Termine'],['emails','E-Mails'],['essen','Essen'],['sachen','Meine Sachen'],
+  ['heute','Heute'],['steckbrief','Steckbrief'],['todos','To-Dos'],['termine','Termine'],['emails','E-Mails'],['essen','Essen'],['sachen','Meine Sachen'],
   ['finanzen','Übersicht'],['kategorien','Kategorien'],['fixkosten','Fixkosten'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],
   ['dokumente','Dokumente'],['backup','Backup'],['einstellungen','Einstellungen']];
-const ALLTAG = ['todos','termine','emails','essen','sachen'];
+const ALLTAG = ['steckbrief','todos','termine','emails','essen','sachen'];
 const GELD = ['finanzen','kategorien','fixkosten','kalender','abos','schulden','steuer'];
 const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : ['dokumente','backup','einstellungen'].includes(p) ? ['dokumente','backup','einstellungen'] : null;
 const TITLE = Object.fromEntries(PAGES);
@@ -733,7 +734,7 @@ function termineInKalender() {
 }
 document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault();
-  const txt = String(f.elements.txt.value || '').trim();
+  if (!f.elements.txt) return; const txt = String(f.elements.txt.value || '').trim();
   if (f.dataset.form === 'fokus') { setSetting('fokus', JSON.stringify({d:iso(today0()), txt:txt.slice(0, 120), ok:false})); state.fokusEdit = false; }
   else if (f.dataset.form === 'gewohn') { setSetting('gewohnheiten', txt.slice(0, 150)); state.gwEdit = false; }
   render();
@@ -1307,7 +1308,118 @@ function pBackup() {
   <p class="small mute" style="margin-top:12px">Falls mal etwas schiefgeht: Backup öffnen, dort sind alle Daten. Claude kann sie dann zurückspielen.</p>`;
 }
 
-const RENDER = {heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, emails:pEmails, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
+/* ============ Steckbrief mit drehbarer Figur ============
+   Persönliche Angaben (Geburtstag, Größe, Gewicht) stehen nur im eigenen Speicher als Einstellung „steckbrief“, nie hier im Code. */
+const SB_FARBEN = ['#f5f5f7', '#111114', '#6b7280', '#1e3a5f', '#3d8bff', '#0b8043', '#f6bf26', '#ff8a1f', '#d50000', '#8e24aa', '#7b4a2b', '#e8d5b0'];
+const SB_HAUT = ['#f3d2b8', '#e0b08c', '#c68e63', '#9a6a45', '#6b4429'], SB_HAAR = ['#e8d28a', '#a8743c', '#5a3a22', '#3a2a1c', '#111114', '#b0b0b8'];
+const SB_TEILE = [['top', 'Oberteil', ['T-Shirt', 'Langarm', 'Hoodie', 'Jacke', 'Tanktop', 'Ohne']], ['hose', 'Hose', ['Jeans', 'Jogger', 'Shorts']], ['schuh', 'Schuhe', ['Sneaker', 'Stiefel']], ['kopf', 'Kopf', ['Nichts', 'Cap', 'Mütze']]];
+const SB_STD = {top:'T-Shirt', topF:'#f5f5f7', hose:'Jeans', hoseF:'#1e3a5f', schuh:'Sneaker', schuhF:'#f5f5f7', kopf:'Nichts', kopfF:'#111114', haut:'#e0b08c', haar:'#3a2a1c'};
+const sbHex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null;
+const sbDaten = () => { const d = jget('steckbrief', null); return d && typeof d === 'object' ? d : (IS_GAS ? {} : {geb:'1995-05-15', cm:180, kg:78}); };
+function sbOutfit() { if (!state.sbO) { const o = jget('outfit', {}); state.sbO = Object.assign({}, SB_STD, o && typeof o === 'object' ? o : {}); } return state.sbO; }
+function sbSpeichern() { setSetting('outfit', JSON.stringify(sbOutfit())); }
+function sbTon(hex, f) { const n = parseInt((sbHex(hex) || '#888888').slice(1), 16), z = f < 0 ? 0 : 255, p = Math.abs(f), k = s => Math.round(((n >> s) & 255) * (1 - p) + z * p); return `rgb(${k(16)},${k(8)},${k(0)})`; }
+function sbZeichnen() {
+  const c = document.getElementById('sbfig'); if (!c) return;
+  const d = sbDaten(), o = sbOutfit(), M = Math.min(2.2, Math.max(1.4, (+d.cm || 180) / 100)), bmi = (+d.kg || 75) / (M * M), g = Math.min(1.45, Math.max(.82, Math.pow(bmi / 22, .8)));
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = c.clientWidth, Hc = c.clientHeight; if (!W || !Hc) return;
+  if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(Hc * dpr); }
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, Hc);
+  const a = state.sbW == null ? .45 : state.sbW, ca = Math.cos(a), sa = Math.sin(a), sc = (Hc - 34) / 2.06, bx = W / 2, by = Hc - 18, h = M;
+  const P = p => [bx + (p[0] * ca + p[2] * sa) * sc, by - p[1] * sc, -p[0] * sa + p[2] * ca];
+  const T = [], add = (A, B, r1, r2, dz, col) => T.push({A, B, r1, r2, dz, col});
+  const haut = sbHex(o.haut) || SB_STD.haut, top = sbHex(o.topF) || SB_STD.topF, hose = sbHex(o.hoseF) || SB_STD.hoseF, schuh = sbHex(o.schuhF) || SB_STD.schuhF, kopfF = sbHex(o.kopfF) || SB_STD.kopfF, haar = sbHex(o.haar) || SB_STD.haar;
+  const lang = ['Langarm', 'Hoodie', 'Jacke'].includes(o.top), dick = o.top === 'Hoodie' || o.top === 'Jacke' ? 1.2 : o.top === 'Ohne' ? 1 : 1.07, rumpf = o.top === 'Ohne' ? haut : top;
+  /* Boden-Schatten */
+  x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.ellipse(bx, by + 2, .2 * h * sc, .035 * h * sc, 0, 0, 7); x.fill();
+  /* Kopf, Haare, Augen, Hals */
+  add([0, .925 * h, 0], [0, .945 * h, 0], .056 * h, .056 * h, 1.08, haut);
+  if (o.kopf !== 'Mütze') add([0, .95 * h, -.014 * h], [0, .962 * h, -.02 * h], .057 * h, .052 * h, 1.05, haar);
+  add([-.021 * h, .938 * h, .055 * h], [-.021 * h, .938 * h, .055 * h], .006 * h, .006 * h, 1, '#1a1a1e'); add([.021 * h, .938 * h, .055 * h], [.021 * h, .938 * h, .055 * h], .006 * h, .006 * h, 1, '#1a1a1e');
+  add([0, .845 * h, 0], [0, .885 * h, 0], .027 * h, .025 * h, 1, haut);
+  if (o.kopf === 'Cap') { add([0, .962 * h, -.004 * h], [0, .972 * h, -.004 * h], .06 * h, .055 * h, 1.05, kopfF); add([0, .955 * h, .05 * h], [0, .95 * h, .11 * h], .03 * h, .026 * h, 1, kopfF); }
+  if (o.kopf === 'Mütze') add([0, .952 * h, -.006 * h], [0, .985 * h, -.01 * h], .061 * h, .048 * h, 1.05, kopfF);
+  /* Rumpf */
+  add([0, .8 * h, 0], [0, .66 * h, 0], .094 * h * g * dick, .08 * h * g * dick, .6, rumpf);
+  add([0, .66 * h, 0], [0, .56 * h, 0], .08 * h * g * dick, .084 * h * g * dick, .64, rumpf);
+  add([-.105 * h, .815 * h, 0], [.105 * h, .815 * h, 0], .04 * h * dick, .04 * h * dick, 1, o.top === 'Tanktop' || o.top === 'Ohne' ? haut : top);
+  if (o.top === 'Hoodie') add([0, .865 * h, -.045 * h], [0, .84 * h, -.055 * h], .05 * h, .045 * h, 1, top);
+  if (o.top === 'Jacke') add([-.032 * h, .856 * h, 0], [.032 * h, .856 * h, 0], .03 * h, .03 * h, 1, top);
+  add([-.045 * h, .53 * h, 0], [.045 * h, .53 * h, 0], .058 * h * g, .058 * h * g, .9, hose);
+  [-1, 1].forEach(s => {
+    /* Arme */
+    const S = [s * .128 * h, .805 * h, 0], E = [s * .152 * h, .64 * h, -.005 * h], Wr = [s * .162 * h, .49 * h, .02 * h], mid = [(S[0] + E[0]) / 2, (S[1] + E[1]) / 2, 0], aD = lang ? dick : 1;
+    if (lang) add(S, E, .031 * h * g * aD, .027 * h * g * aD, 1, top);
+    else if (o.top === 'T-Shirt') { add(S, mid, .033 * h * g, .031 * h * g, 1, top); add(mid, E, .028 * h * g, .025 * h * g, 1, haut); }
+    else add(S, E, .03 * h * g, .025 * h * g, 1, haut);
+    add(E, Wr, .025 * h * g * aD, .02 * h * aD, 1, lang ? top : haut);
+    add([s * .165 * h, .455 * h, .026 * h], [s * .165 * h, .455 * h, .026 * h], .023 * h, .023 * h, 1, haut);
+    /* Beine */
+    const Hf = [s * .05 * h, .515 * h, 0], K = [s * .055 * h, .285 * h, .006 * h], An = [s * .055 * h, .05 * h, 0], weit = o.hose === 'Jogger' ? 1.24 : 1.08;
+    if (o.hose === 'Shorts') { const k2 = [Hf[0] + (K[0] - Hf[0]) * .55, Hf[1] + (K[1] - Hf[1]) * .55, 0]; add(Hf, k2, .05 * h * g * 1.15, .046 * h * g * 1.15, 1, hose); add(k2, K, .04 * h * g, .034 * h * g, 1, haut); add(K, An, .033 * h * g, .023 * h, 1, haut); }
+    else { add(Hf, K, .048 * h * g * weit, .036 * h * g * weit, 1, hose); add(K, An, .034 * h * g * weit, (o.hose === 'Jogger' ? .026 : .027) * h * weit, 1, hose); }
+    /* Schuhe */
+    if (o.schuh === 'Stiefel') add([An[0], .13 * h, 0], An, .034 * h, .03 * h, 1, schuh);
+    add([An[0], .03 * h, -.012 * h], [s * .058 * h, .02 * h, .078 * h], .028 * h, .022 * h, 1, schuh);
+  });
+  T.map(t => { const p = P(t.A), q = P(t.B); return {t, p, q, z:(p[2] + q[2]) / 2}; }).sort((m, n) => m.z - n.z).forEach(({t, p, q}) => {
+    const fl = Math.sqrt(ca * ca + t.dz * t.dz * sa * sa), w1 = t.r1 * fl * sc, w2 = t.r2 * fl * sc, dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy);
+    const gr = x.createLinearGradient(Math.min(p[0] - w1, q[0] - w2), 0, Math.max(p[0] + w1, q[0] + w2), 0);
+    gr.addColorStop(0, sbTon(t.col, .16)); gr.addColorStop(.45, t.col); gr.addColorStop(1, sbTon(t.col, -.38));
+    x.fillStyle = gr; x.beginPath();
+    if (L < .5) { x.arc(p[0], p[1], Math.max(w1, w2), 0, 7); }
+    else { const nx = -dy / L, ny = dx / L, an = Math.atan2(ny, nx);
+      x.moveTo(p[0] + nx * w1, p[1] + ny * w1); x.lineTo(q[0] + nx * w2, q[1] + ny * w2); x.arc(q[0], q[1], w2, an, an - Math.PI, true); x.lineTo(p[0] - nx * w1, p[1] - ny * w1); x.arc(p[0], p[1], w1, an - Math.PI, an - 2 * Math.PI, true); }
+    x.fill();
+  });
+}
+function sbLauf() { if (state.sbRaf) return; const tick = () => { state.sbRaf = 0; if (!document.getElementById('sbfig') || state.page !== 'steckbrief') return; if (state.sbDreh !== false && !state.sbZug) { state.sbW = (state.sbW == null ? .45 : state.sbW) + .008; } sbZeichnen(); state.sbRaf = requestAnimationFrame(tick); }; state.sbRaf = requestAnimationFrame(tick); }
+document.addEventListener('pointerdown', e => { if (e.target.id !== 'sbfig') return; state.sbZug = {x:e.clientX, w:state.sbW == null ? .45 : state.sbW, id:e.pointerId}; try { e.target.setPointerCapture(e.pointerId); } catch (x) {} });
+document.addEventListener('pointermove', e => { const z = state.sbZug; if (z && z.id === e.pointerId) state.sbW = z.w + (e.clientX - z.x) * .012; });
+['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, e => { if (state.sbZug && state.sbZug.id === e.pointerId) state.sbZug = null; }));
+document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.sbf; if (!f || !sbHex(e.target.value)) return; sbOutfit()[f] = e.target.value; sbSpeichern(); render(); });
+function sbKlick(a, el) {
+  const o = sbOutfit(), merk = () => { const L = jget('outfits', []); return Array.isArray(L) ? L : []; };
+  if (a === 'sb-typ') { o[el.dataset.k] = el.dataset.v; sbSpeichern(); }
+  else if (a === 'sb-farbe') { if (sbHex(el.dataset.v)) { o[el.dataset.f] = el.dataset.v; sbSpeichern(); } }
+  else if (a === 'sb-edit') state.sbEdit = !state.sbEdit;
+  else if (a === 'sb-dreh') state.sbDreh = state.sbDreh === false;
+  else if (a === 'sb-merk') { const L = merk(); if (L.length >= 6) { toast('Höchstens 6 Outfits. Lösch erst eins.'); return; } L.push(Object.assign({}, o)); setSetting('outfits', JSON.stringify(L)); toast('Outfit gemerkt'); }
+  else if (a === 'sb-lade') { const x = merk()[+el.dataset.i]; if (x) { state.sbO = Object.assign({}, SB_STD, x); sbSpeichern(); } }
+  else if (a === 'sb-weg') { const L = merk(); L.splice(+el.dataset.i, 1); setSetting('outfits', JSON.stringify(L)); }
+  render();
+}
+function pSteckbrief() {
+  const d = sbDaten(), o = sbOutfit(), t = today0(), geb = parseD(d.geb), cm = +d.cm || 0, kg = +d.kg || 0;
+  let alterJ = null, bisGeb = null, tage = null, stern = '';
+  if (geb) { alterJ = t.getFullYear() - geb.getFullYear() - (t < new Date(t.getFullYear(), geb.getMonth(), geb.getDate()) ? 1 : 0);
+    let n = new Date(t.getFullYear(), geb.getMonth(), geb.getDate()); if (n < t) n = new Date(t.getFullYear() + 1, geb.getMonth(), geb.getDate()); bisGeb = dayDiff(t, n); tage = Math.round((t - geb) / 864e5);
+    const md = (geb.getMonth() + 1) * 100 + geb.getDate(), Z = [[120, 'Steinbock'], [219, 'Wassermann'], [320, 'Fische'], [420, 'Widder'], [520, 'Stier'], [621, 'Zwillinge'], [722, 'Krebs'], [822, 'Löwe'], [922, 'Jungfrau'], [1023, 'Waage'], [1122, 'Skorpion'], [1221, 'Schütze'], [1231, 'Steinbock']]; stern = Z.find(z => md <= z[0])[1]; }
+  const zeile = (l, v) => `<div class="row" style="padding:9px 0"><span class="t mute">${l}</span><b>${v}</b></div>`;
+  const fakten = geb || cm || kg ? `${alterJ != null ? zeile('Alter', alterJ + ' Jahre') : ''}${geb ? zeile('Geburtstag', `${geb.getDate()}. ${MON[geb.getMonth()]} ${geb.getFullYear()}`) : ''}${bisGeb != null ? zeile('Nächster Geburtstag', bisGeb === 0 ? 'heute 🎉' : rel(bisGeb)) : ''}${stern ? zeile('Sternzeichen', stern) : ''}${cm ? zeile('Größe', (cm / 100).toFixed(2).replace('.', ',') + ' m') : ''}${kg ? zeile('Gewicht', String(kg).replace('.', ',') + ' kg') : ''}${tage ? zeile('Tage auf der Welt', tage.toLocaleString('de-DE')) : ''}` : '<p class="empty">Noch nichts eingetragen. Tipp auf „Bearbeiten“.</p>';
+  const form = `<form data-form="steckbrief"><label class="f"><span>Geburtstag</span><input name="geb" type="date" value="${geb ? iso(geb) : ''}"></label><label class="f"><span>Größe in cm</span><input name="cm" inputmode="numeric" maxlength="3" value="${cm || ''}"></label><label class="f"><span>Gewicht in kg</span><input name="kg" inputmode="decimal" maxlength="5" value="${kg ? String(kg).replace('.', ',') : ''}"></label><div class="btns"><button class="btn pri" type="submit">Speichern</button><button class="btn" type="button" data-act="sb-edit">Abbrechen</button></div></form>`;
+  const sw = (feld, liste) => `<div class="sbsw">${liste.map(c => `<button class="kfarbe ${String(o[feld]).toLowerCase() === c ? 'on' : ''}" data-act="sb-farbe" data-f="${feld}" data-v="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}<input type="color" class="sbcol" data-sbf="${feld}" value="${sbHex(o[feld]) || '#888888'}" aria-label="Eigene Farbe"></div>`;
+  const teile = SB_TEILE.map(([k, name, typen]) => `<p class="lbl" style="margin-top:14px">${name}</p><div class="chips" style="margin:0 0 8px">${typen.map(v => `<button data-act="sb-typ" data-k="${k}" data-v="${v}" class="${o[k] === v ? 'on' : ''}">${v}</button>`).join('')}</div>${o[k] === 'Ohne' || o[k] === 'Nichts' ? '' : sw(k + 'F', SB_FARBEN)}`).join('');
+  const L = jget('outfits', []), merk = Array.isArray(L) ? L : [];
+  sbLauf();
+  return `${head('Steckbrief', 'Diese Angaben liegen nur in deinem Speicher')}
+  <div class="grid">
+    <section class="tile sbbox"><p class="lbl"><span class="dot"></span>Deine Figur</p><canvas id="sbfig" aria-label="Drehbare Figur"></canvas>
+      <div class="btns" style="justify-content:center"><span class="small mute" style="align-self:center">Ziehen zum Drehen</span><button class="btn sm" data-act="sb-dreh">${state.sbDreh === false ? 'Drehen an' : 'Drehen aus'}</button></div></section>
+    <section class="tile"><div style="display:flex;justify-content:space-between;align-items:center"><p class="lbl" style="margin:0"><span class="dot"></span>Über mich</p>${state.sbEdit ? '' : '<button class="btn sm" data-act="sb-edit">Bearbeiten</button>'}</div>
+      ${state.sbEdit ? form : fakten}
+      <p class="lbl" style="margin-top:16px">Gemerkte Outfits</p>
+      ${merk.length ? `<div class="btns">${merk.map((m, i) => `<span class="sbout"><button class="btn sm" data-act="sb-lade" data-i="${i}"><i class="p" style="background:${sbHex(m.topF) || '#888'}"></i><i class="p" style="background:${sbHex(m.hoseF) || '#888'};margin:0 6px 0 3px"></i>Outfit ${i + 1}</button><button class="btn sm" data-act="sb-weg" data-i="${i}" aria-label="Outfit ${i + 1} löschen">✕</button></span>`).join('')}</div>` : '<p class="empty">Noch keins gemerkt.</p>'}
+      <div class="btns" style="margin-top:10px"><button class="btn sm pri" data-act="sb-merk">Dieses Outfit merken</button></div></section>
+    <section class="tile"><p class="lbl"><span class="dot"></span>Kleiderschrank</p>${teile}
+      <p class="lbl" style="margin-top:14px">Haut</p>${sw('haut', SB_HAUT)}<p class="lbl" style="margin-top:14px">Haare</p>${sw('haar', SB_HAAR)}</section>
+  </div>`;
+}
+document.addEventListener('submit', e => { const f = e.target.closest('form[data-form="steckbrief"]'); if (!f) return; e.preventDefault();
+  const cm = Math.round(parseFloat(String(f.elements.cm.value).replace(',', '.'))) || '', kg = Math.round(parseFloat(String(f.elements.kg.value).replace(',', '.')) * 10) / 10 || '';
+  if ((cm && (cm < 100 || cm > 230)) || (kg && (kg < 30 || kg > 250))) { toast('Bitte Größe in cm und Gewicht in kg prüfen.'); return; }
+  setSetting('steckbrief', JSON.stringify({geb:f.elements.geb.value || '', cm, kg})); state.sbEdit = false; render(); toast('Gespeichert'); });
+const RENDER = {steckbrief:pSteckbrief, heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, emails:pEmails, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
 
 const MEHR = ['dokumente','backup','einstellungen'];
 const BEREICHE = [['heute','Heute','heute',['heute']],['ich','Ich','ich',ALLTAG],['finanzen','Finanzen','finanzen',GELD],['verwaltung','Verwaltung','mehr',MEHR]];
@@ -1508,6 +1620,7 @@ document.addEventListener('click', e => {
   else if (a === 'nav') { state.gesamt = false; go(el.dataset.p); }
   else if (a === 'add') { if (el.dataset.t === 'termine') kalForm(); else openForm(el.dataset.t); }
   else if (a === 'geb-neu') openForm('termine', null, {art:'Geburtstag'});
+  else if (a.indexOf('sb-') === 0) sbKlick(a, el);
   else if (a === 'w-tag') { state.wSel = state.wSel === el.dataset.d ? null : el.dataset.d; render(); }
   else if (a === 'w-neu') { state.kalSel = el.dataset.d; kalForm(); }
   else if (a === 'edit') openForm(el.dataset.t, el.dataset.id);
