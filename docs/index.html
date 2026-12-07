@@ -1413,7 +1413,7 @@ function sbKette(P, M, n, stoff, SP, SC, SI, teile, farbe) {
   const pk = []; for (let i = 0; i < n; i++) if (M[i * 6] === 0 && (M[i * 6 + 1] === 1 || M[i * 6 + 1] === 2)) pk.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
   if (stoff) for (let k = 0; k < stoff.length; k++) pk.push(stoff[k]);
   const rand = (x, y, vorn) => { let z = vorn ? -9 : 9; for (let k = 0; k < pk.length; k += 3) { const dx = pk[k] - x, dy = pk[k + 1] - y; if (dx * dx + dy * dy < .00016) z = vorn ? Math.max(z, pk[k + 2]) : Math.min(z, pk[k + 2]); } return z; };
-  const s0 = SI.length, yO = .868, yU = .775, hw = .0285, N = 56, vorn = [];
+  const s0 = SI.length, yO = .868, yU = .748, hw = .0285, N = 72, vorn = [];
   for (let j = 0; j <= N; j++) { const s = -1 + 2 * j / N, x = hw * s, y = yU + (yO - yU) * Math.pow(Math.abs(s), 1.6); let z = rand(x, y, true); if (z < -8) z = vorn.length ? vorn[vorn.length - 1][2] : .05; vorn.push([x, y, z + .004]); }
   for (let it = 0; it < 5; it++) for (let j = 1; j < N; j++) vorn[j][2] = Math.max(vorn[j][2] * .5 + (vorn[j - 1][2] + vorn[j + 1][2]) / 4, vorn[j][2] - .0015);
   const glied = j => j % 2 ? 255 : 175; sbRohr(SP, SC, SI, vorn, .0015, false, [0, 0, 1], glied);
@@ -1421,13 +1421,13 @@ function sbKette(P, M, n, stoff, SP, SC, SI, teile, farbe) {
   for (let j = 0; j <= 20; j++) { const w = Math.PI * j / 20; hinten.push([hw * Math.cos(w), yO + .005 * Math.sin(w), (j === 0 ? vorn[N][2] : j === 20 ? vorn[0][2] : zA) - tief * Math.sin(w)]); }
   sbRohr(SP, SC, SI, hinten, .0015, false, [0, 1, 0], glied);
   /* Anhänger */
-  const m = vorn[N / 2], R = .0125, cy = m[1] - R - .002, cz = m[2] + .002, basis = SP.length / 3, RI = 9, SE = 48;
+  const m = vorn[N / 2], R = .0098, cy = m[1] - R - .0045, cz = m[2] + .002, basis = SP.length / 3, RI = 12, SE = 60;
   for (let seite = 0; seite < 2; seite++) for (let r = 0; r <= RI; r++) for (let k = 0; k < SE; k++) { const rho = r / RI, phi = 2 * Math.PI * k / SE; SP.push(R * rho * Math.cos(phi), cy + R * rho * Math.sin(phi), cz - seite * .003);
-    let h = 235; if (!seite) { const fl = ((phi + rho * 2.4) / (2 * Math.PI / 3)) % 1; if (rho < .17 || (rho > .3 && rho < .86 && fl < .4)) h = 45; else if (rho > .9) h = 255; else h = 205; } else h = 150; SC.push(h, h, h); }
+    let h = 150; if (!seite) { const fl = (((phi - rho * 1.1) / (2 * Math.PI / 3)) % 1 + 1) % 1, stein = (r + k) % 2 ? 255 : 190; h = rho > .88 ? 245 : rho < .2 ? stein : rho < .84 && fl < .2 + .34 * rho ? 22 : stein; } SC.push(h, h, h); }
   const ix = (seite, r, k) => basis + seite * (RI + 1) * SE + r * SE + k % SE;
   for (let seite = 0; seite < 2; seite++) for (let r = 0; r < RI; r++) for (let k = 0; k < SE; k++) SI.push(ix(seite, r, k), ix(seite, r + 1, k), ix(seite, r, k + 1), ix(seite, r, k + 1), ix(seite, r + 1, k), ix(seite, r + 1, k + 1));
   for (let k = 0; k < SE; k++) SI.push(ix(0, RI, k), ix(1, RI, k), ix(0, RI, k + 1), ix(0, RI, k + 1), ix(1, RI, k), ix(1, RI, k + 1));
-  sbRohr(SP, SC, SI, [[0, m[1] + .001, m[2]], [0, cy + R, cz - .0015]], .0012, false, [1, 0, 0]);
+  sbRohr(SP, SC, SI, [[0, m[1] + .001, m[2]], [0, cy + R - .001, cz - .0015]], .0021, false, [1, 0, 0]);
   teile.push({s:s0, n:SI.length - s0, farbe, sp:.7, stoff:true, haut:0});
 }
 /* Lockige Frisur: viele kleine, unregelmäßige Haar-Knäuel auf dem Oberkopf, vorn fallen sie in die Stirn. Seiten bleiben kurz. */
