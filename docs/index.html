@@ -61,12 +61,14 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .duo{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}.duo>.tile{grid-column:auto}@media(max-width:760px){.duo{grid-template-columns:minmax(0,1fr)}}
 .grid>.fokus,.grid>.wbox{grid-column:1/-1;margin:0}.wbox .wleg{margin-bottom:0}.voll{grid-column:1/-1}
 .ord{border:1px dashed rgba(255,138,31,.55);border-radius:var(--rad);padding:8px;min-width:0}.ordbar{display:flex;align-items:center;gap:8px;margin-bottom:8px}.ordbar b{flex:1;font-size:14px;padding-left:6px}.ordbar .btn:disabled{opacity:.3}.ordin{pointer-events:none;opacity:.6;max-height:130px;overflow:hidden;border-radius:14px}
+.ordbar{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.griff{color:var(--mute);font-size:18px;line-height:1;padding-left:4px}.ordbar .griff+b{padding-left:0}
+.ord.zieht{pointer-events:none;position:relative;z-index:50;background:var(--bg);box-shadow:0 14px 40px rgba(0,0,0,.65),0 0 24px rgba(255,138,31,.35);border-style:solid}.ord.zieht .ordbar{cursor:grabbing}
 .ordhin{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border:1px solid var(--or);border-radius:14px;font-size:14px}
 .fokus{margin:0 0 14px}.zeile{display:flex;gap:10px;align-items:center}.zeile .inp{flex:1;min-width:0}
 .chk{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid var(--line);background:var(--card2);color:#fff;font-weight:800;font-size:16px;line-height:1;display:inline-grid;place-items:center;cursor:pointer;padding:0}.chk.an{background:var(--or);border-color:var(--or)}
 .fokus.fertig .idea{text-decoration:line-through;color:var(--mute)}
 .gw{display:flex;flex-direction:column;gap:8px}.gwb{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}.gwb .t{flex:1;min-width:0}.gwb.an{border-color:rgba(255,138,31,.5)}
-.woche{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 6px}.wt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-width:0;font:inherit}.wt .wd{font-size:12px;color:var(--mute)}.wt b{font-size:17px}.wt.heute{border-color:var(--or);box-shadow:0 0 14px rgba(255,138,31,.25)}.wt.alt{opacity:.55}.wt .pk{display:flex;gap:3px;height:7px}.p{display:inline-block;width:7px;height:7px;border-radius:50%}.p.bl{background:var(--bl)}.p.or{background:var(--or)}.p.gr{background:var(--g)}.wt .ess{font-size:11px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px}@media(max-width:640px){.wt .ess{display:none}}
+.woche{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 6px}.wt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-width:0;font:inherit}.wt .wd{font-size:12px;color:var(--mute)}.wt b{font-size:17px}.wt.heute{border-color:var(--or);box-shadow:0 0 14px rgba(255,138,31,.25)}.wt.alt{opacity:.55}.wt .pk{display:flex;gap:3px;height:7px}.p{display:inline-block;width:7px;height:7px;border-radius:50%}.p.bl{background:var(--bl)}.p.or{background:var(--or)}.p.gr{background:#ff4fd8}.wt .ess{font-size:11px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px}@media(max-width:640px){.wt .ess{display:none}}
 .wleg{margin:0 0 14px;display:flex;gap:12px;flex-wrap:wrap}.wleg .p{margin-right:5px}
 a.wetter{text-decoration:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}a.wetter:active{transform:scale(.99)}.wetter .mehr{color:var(--or);font-weight:600;white-space:nowrap}
 /* Schrift der Begrüßung: Orbitron, frei nach SIL Open Font License 1.1 */
@@ -585,7 +587,7 @@ function kalTile() {
   const y = state.kalY, m = state.kalM, k = state.kal && state.kal.key === kalKey() ? state.kal : null;
   const nav = `<div class="mnav" style="margin:0"><button class="ib" data-act="kal-m" data-dir="-1" aria-label="Vormonat">${ico('links')}</button><b style="min-width:120px;text-align:center">${MON[m]} ${y}</b><button class="ib" data-act="kal-m" data-dir="1" aria-label="Nächster Monat">${ico('rechts')}</button></div>`;
   const btns = `<div class="btns" style="margin-top:12px"><button class="btn sm pri" data-act="kal-neu">${ico('plus')}Eintrag</button><button class="btn sm" data-act="kal-heute">Heute</button><button class="btn sm" data-act="kal-laden" ${state.kalBusy ? 'disabled' : ''}>${state.kalBusy ? 'Lade …' : 'Aktualisieren'}</button><a class="btn sm" style="text-decoration:none" href="https://calendar.google.com/calendar/r" target="_blank" rel="noopener">Google Kalender</a></div>`;
-  const tage = k && !k.fehler ? kalProTag(k.liste || []) : {};
+  const tage = k && !k.fehler ? kalProTag((k.liste || []).filter(e => !/^\s*(kalenderwoche|kw)\s*\d+\s*$/i.test(e.titel || ''))) : {};
   const start = kalStart(y, m), last = new Date(y, m + 1, 0), wochen = Math.ceil((dayDiff(start, last) + 1) / 7);
   let cells = PLAN_TAGE.map(w => `<div class="wd">${w}</div>`).join('');
   for (let i = 0; i < wochen * 7; i++) { const d = addDays(start, i), key = iso(d), L = tage[key] || [], fremd = d.getMonth() !== m;
@@ -707,9 +709,28 @@ function heuteOrdnung() { const o = jget('heuteOrdnung', []), a = (Array.isArray
 function heuteRaster(K) {
   const ord = heuteOrdnung();
   if (!state.ordnen) return `<div class="grid">${ord.map(k => K[k][0]).join('')}</div><div class="btns" style="margin-top:16px;justify-content:center"><button class="btn sm" data-act="ord-an">Kacheln anordnen</button></div>`;
-  return `<div class="ordhin"><span>Mit den Pfeilen verschieben. Die Reihenfolge bleibt gespeichert.</span><span class="btns"><button class="btn sm" data-act="ord-std">Standard</button><button class="btn sm pri" data-act="ord-aus">Fertig</button></span></div>
-  <div class="grid">${ord.map((k, i) => `<div class="ord ${K[k][2]}"><div class="ordbar"><b>${K[k][1]}</b><button class="btn sm" data-act="ord" data-k="${k}" data-d="-1"${i ? '' : ' disabled'} aria-label="${K[k][1]} nach vorn">▲</button><button class="btn sm" data-act="ord" data-k="${k}" data-d="1"${i < ord.length - 1 ? '' : ' disabled'} aria-label="${K[k][1]} nach hinten">▼</button></div><div class="ordin">${K[k][0] || '<p class="empty" style="padding:8px">Gerade leer, deshalb sonst ausgeblendet.</p>'}</div></div>`).join('')}</div>`;
+  return `<div class="ordhin"><span>Kachel am Balken anfassen und ziehen, oder die Pfeile nutzen. Die Reihenfolge bleibt gespeichert.</span><span class="btns"><button class="btn sm" data-act="ord-std">Standard</button><button class="btn sm pri" data-act="ord-aus">Fertig</button></span></div>
+  <div class="grid">${ord.map((k, i) => `<div class="ord ${K[k][2]}" data-k="${k}"><div class="ordbar"><span class="griff" aria-hidden="true">⠿</span><b>${K[k][1]}</b><button class="btn sm" data-act="ord" data-k="${k}" data-d="-1"${i ? '' : ' disabled'} aria-label="${K[k][1]} nach vorn">▲</button><button class="btn sm" data-act="ord" data-k="${k}" data-d="1"${i < ord.length - 1 ? '' : ' disabled'} aria-label="${K[k][1]} nach hinten">▼</button></div><div class="ordin">${K[k][0] || '<p class="empty" style="padding:8px">Gerade leer, deshalb sonst ausgeblendet.</p>'}</div></div>`).join('')}</div>`;
 }
+/* Kacheln ziehen (Maus und Finger): am Balken anfassen. Am Bildschirmrand rollt die Seite mit. */
+let zieh = null;
+function ziehTick() { const z = zieh; if (!z) return;
+  if (!z.el.parentNode) { zieh = null; return; }
+  if (z.y < 90) scrollBy(0, -14); else if (z.y > innerHeight - 120) scrollBy(0, 14);
+  const u = document.elementFromPoint(z.x, z.y), ziel = u && u.closest('.ord');
+  if (ziel && ziel !== z.el && ziel !== z.letzt) { const vor = z.el.compareDocumentPosition(ziel) & Node.DOCUMENT_POSITION_PRECEDING; ziel.parentNode.insertBefore(z.el, vor ? ziel : ziel.nextSibling); z.letzt = ziel; z.bewegt = true; }
+  else if (!ziel) z.letzt = null;
+  z.el.style.transform = 'none'; const r = z.el.getBoundingClientRect(); z.el.style.transform = `translate(${z.x - z.ox - r.left}px,${z.y - z.oy - r.top}px)`;
+  z.raf = requestAnimationFrame(ziehTick); }
+document.addEventListener('pointerdown', e => { const bar = e.target.closest('.ordbar'); if (!bar || zieh || e.target.closest('button') || e.button > 0) return;
+  const el = bar.parentNode, r = el.getBoundingClientRect(); e.preventDefault();
+  zieh = {el, x:e.clientX, y:e.clientY, ox:e.clientX - r.left, oy:e.clientY - r.top, letzt:null, id:e.pointerId, bewegt:false};
+  el.classList.add('zieht'); try { bar.setPointerCapture(e.pointerId); } catch (x) {}
+  ziehTick(); });
+document.addEventListener('pointermove', e => { if (zieh && e.pointerId === zieh.id) { zieh.x = e.clientX; zieh.y = e.clientY; } });
+function ziehEnde(e) { const z = zieh; if (!z || e.pointerId !== z.id) return; zieh = null; cancelAnimationFrame(z.raf); z.el.classList.remove('zieht'); z.el.style.transform = '';
+  if (z.bewegt && z.el.parentNode) { setSetting('heuteOrdnung', JSON.stringify([...z.el.parentNode.children].map(c => c.dataset.k).filter(Boolean))); render(); } }
+document.addEventListener('pointerup', ziehEnde); document.addEventListener('pointercancel', ziehEnde);
 function pHeute() {
   const t = today0(), f = fin(t.getFullYear(), t.getMonth()), ws = +S('warnschwelle') || 300;
   const week = upcoming(t, addDays(t, 7)).filter(o => o.betrag < 0), weekSum = week.reduce((a, o) => a - o.betrag, 0);
