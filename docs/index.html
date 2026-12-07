@@ -57,6 +57,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
 .kalm .cal{gap:4px}.kalm .cal .d{min-height:62px;padding:5px;border-radius:10px;background:var(--card2)}.kalm .cal .d.o{opacity:.4}.kalm .cal .d:hover{border-color:rgba(255,138,31,.6);box-shadow:0 0 12px rgba(255,138,31,.25)}.kalm .cal .d .nm{font-size:11px;color:var(--fg,inherit);display:flex;align-items:center;gap:4px}.kalm .cal .d .nm i{width:6px;height:6px;border-radius:50%;flex:none}@media(max-width:640px){.kalm .cal .d{min-height:46px;padding:4px}.kalm .cal .d .nm{font-size:0;gap:0}.kalm .cal .d .nm i{width:7px;height:7px}.kalm .cal .d .nm.mute{display:none}}.grid.dense{grid-auto-flow:row dense}
 .wetter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:14px}.wetter:hover{border-color:rgba(255,138,31,.5);box-shadow:0 0 18px rgba(255,138,31,.22)}
+.frei{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 14px;padding:8px 10px 8px 14px;border:1px dashed var(--line);border-radius:14px;font-size:14px}.frei .btns{margin-left:auto}
 a.wetter{text-decoration:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}a.wetter:active{transform:scale(.99)}.wetter .mehr{color:var(--or);font-weight:600;white-space:nowrap}
 /* Schrift der Begrüßung: Orbitron, frei nach SIL Open Font License 1.1 */
 @font-face{font-family:"Orbitron";src:url(Orbitron.woff2) format("woff2");font-weight:400 900;font-display:swap}
@@ -660,31 +661,37 @@ function pHeute() {
   const next = upcoming(t, addDays(t, 45)).find(o => o.betrag < 0);
   const todos = todosHeute(), offen = todos.filter(x => !x.erledigt).length;
   const termine = terminListe(t, 14), heuteT = termine.filter(x => dayDiff(t, x.d) === 0).length;
-  const bald = baldDran(), essen = planOf(planDay(t)), h = new Date().getHours(), idea = state.idea;
+  const bald = baldDran(), essen = planOf(planDay(t)), h = new Date().getHours();
+  if (!essen && !state.idea) state.idea = pickIdea();
+  const idea = state.idea, essenLeer = !essen && !idea;
+  const leer = [todos.length ? '' : 'keine To-Dos', termine.length ? '' : 'keine Termine in 2 Wochen', bald.length ? '' : 'keine Fristen', essenLeer ? 'kein Essen geplant' : ''].filter(Boolean);
+  const mini = (attr, label) => `<button class="btn sm" ${attr}>${ico('plus')}${label}</button>`;
+  const frei = leer.length ? `<div class="frei"><span class="mute"><b style="color:var(--ink)">Heute frei:</b> ${leer.join(' · ')}</span><div class="btns">${todos.length ? '' : mini('data-act="add" data-t="todos"', 'To-Do')}${termine.length ? '' : mini('data-act="add" data-t="termine"', 'Termin')}${essenLeer ? mini('data-act="nav" data-p="essen"', 'Essen') : ''}</div></div>` : '';
   const gruss = h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
   const summary = [offen ? `${offen} ${offen > 1 ? 'Sachen' : 'Sache'} zu tun` : 'Nichts mehr zu tun', heuteT ? `${heuteT} Termin${heuteT > 1 ? 'e' : ''} heute` : '', bald.length ? `${bald.length} Erinnerung${bald.length > 1 ? 'en' : ''}` : ''].filter(Boolean).join(' · ');
   return `${head(`<span class="blitz" aria-hidden="true">⚡</span><span class="gruss">${gruss}, ${esc(S('name') || 'Philipp')}</span>`, `${WDL[t.getDay()]}, ${t.getDate()}. ${MON[t.getMonth()]} · ${summary}`, `<div class="uhr" id="uhr" aria-label="Uhrzeit">${uhrTxt()}</div>`)}
   ${wetterZeile()}
+  ${frei}
   <div class="grid dense">
-    <section class="tile b span2"><p class="lbl"><span class="dot"></span>Heute zu tun</p>
-      ${todos.length ? todos.map(todoRow).join('') : '<p class="empty">Alles erledigt. Schön!</p>'}
+    ${todos.length ? `<section class="tile b span2"><p class="lbl"><span class="dot"></span>Heute zu tun</p>
+      ${todos.map(todoRow).join('')}
       <div class="btns" style="margin-top:10px">${addBtn('todos', 'To-Do')}<button class="btn sm" data-act="nav" data-p="todos">Alle To-Dos</button></div>
-    </section>
+    </section>` : ''}
     ${newsTile()}
     ${kalTile()}
-    <section class="tile b" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Nächste Termine</p>
-      ${termine.length ? termine.slice(-5).map(terminRow).join('') : '<p class="empty">Die nächsten 2 Wochen sind frei.</p>'}
-    </section>
-    <section class="tile" ${tileNav('essen')}><p class="lbl"><span class="dot"></span>Essen heute</p>
+    ${termine.length ? `<section class="tile b" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Nächste Termine</p>
+      ${termine.slice(-5).map(terminRow).join('')}
+    </section>` : ''}
+    ${essenLeer ? '' : `<section class="tile" ${tileNav('essen')}><p class="lbl"><span class="dot"></span>Essen heute</p>
       ${essen ? `<p class="idea">${esc(essen)}</p>` : idea ? `<p class="idea">${esc(idea.name)}</p><p class="small mute">${idea.minuten ? esc(idea.minuten) + ' Min · ' : ''}Vorschlag</p>` : '<p class="empty">Noch nichts geplant.</p>'}
       <div class="btns" style="margin-top:12px">
         ${essen ? '' : `<button class="btn sm pri" data-act="idea">${ico('wuerfel')}${idea ? 'Anderer Vorschlag' : 'Was esse ich heute?'}</button>`}
         ${!essen && idea ? '<button class="btn sm" data-act="idea-take">Nehm ich</button>' : ''}
       </div>
-    </section>
-    <section class="tile rd" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Bald dran</p>
-      ${bald.length ? bald.slice(-5).map(x => `<div class="row" data-act="nav" data-p="${x.pg}"><span class="t">${esc(x.txt)}<br><span class="small mute">${x.sub}</span></span><span class="badge ${dayDiff(t, x.d) <= 14 ? 'red' : 'or'}">${rel(dayDiff(t, x.d))}</span></div>`).join('') : '<p class="empty">Keine Fristen, Garantien oder Geburtstage in Sicht.</p>'}
-    </section>
+    </section>`}
+    ${bald.length ? `<section class="tile rd" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Bald dran</p>
+      ${bald.slice(-5).map(x => `<div class="row" data-act="nav" data-p="${x.pg}"><span class="t">${esc(x.txt)}<br><span class="small mute">${x.sub}</span></span><span class="badge ${dayDiff(t, x.d) <= 14 ? 'red' : 'or'}">${rel(dayDiff(t, x.d))}</span></div>`).join('')}
+    </section>` : ''}
     <section class="tile" ${tileNav('finanzen')}><p class="lbl"><span class="dot"></span>Geld im ${MON[t.getMonth()]}</p>
       ${(() => { const ks = kontostand(); return ks ? `<p class="num m ${ks.b >= 0 ? 'blu' : 'neg'}">${money(ks.b)}</p><p class="small mute">Kontostand</p>` : ''; })()}
       <p class="small" style="margin-top:6px">${f.restBis >= 0 ? 'Gewinn' : 'Verlust'} live: <b class="${f.restBis >= 0 ? 'pos' : 'neg'}">${f.restBis >= 0 ? '+' : '−'}${money(Math.abs(f.restBis))}</b> · Ende ${MON[t.getMonth()]}: <span class="${f.rest >= 0 ? 'pos' : 'neg'}">${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</span></p>
