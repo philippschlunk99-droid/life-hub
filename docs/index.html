@@ -57,6 +57,13 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
 .kalm .cal{gap:4px}.kalm .cal .d{min-height:62px;padding:5px;border-radius:10px;background:var(--card2)}.kalm .cal .d.o{opacity:.4}.kalm .cal .d:hover{border-color:rgba(255,138,31,.6);box-shadow:0 0 12px rgba(255,138,31,.25)}.kalm .cal .d .nm{font-size:11px;color:var(--fg,inherit);display:flex;align-items:center;gap:4px}.kalm .cal .d .nm i{width:6px;height:6px;border-radius:50%;flex:none}@media(max-width:640px){.kalm .cal .d{min-height:46px;padding:4px}.kalm .cal .d .nm{font-size:0;gap:0}.kalm .cal .d .nm i{width:7px;height:7px}.kalm .cal .d .nm.mute{display:none}}.grid.dense{grid-auto-flow:row dense}
 .wetter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:14px}.wetter:hover{border-color:rgba(255,138,31,.5);box-shadow:0 0 18px rgba(255,138,31,.22)}
+a.wetter{text-decoration:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}a.wetter:active{transform:scale(.99)}.wetter .mehr{color:var(--or);font-weight:600;white-space:nowrap}
+.gruss{display:inline-block;font-style:italic;font-weight:800;letter-spacing:-.01em;padding-right:.12em;background:linear-gradient(100deg,#ff2a1a 0%,#ff5a1f 30%,#ff8a1f 48%,#ffe27a 56%,#ff8a1f 64%,#ff3b1f 100%);background-size:220% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 14px rgba(255,80,20,.45));animation:grussBlitz 4.5s ease-in-out infinite}
+.blitz{display:inline-block;font-style:normal;margin-right:.18em;color:#ffd23f;filter:drop-shadow(0 0 8px rgba(255,190,40,.9));animation:blitzZuck 4.5s ease-in-out infinite}
+@keyframes grussBlitz{0%,55%{background-position:100% 0}85%,100%{background-position:0 0}}
+@keyframes blitzZuck{0%,60%,100%{opacity:1;transform:none}64%{opacity:.35;transform:scale(1.15) rotate(-8deg)}68%{opacity:1;transform:scale(1.1)}72%{opacity:.5}76%{opacity:1;transform:none}}
+.uhr{font-variant-numeric:tabular-nums;font-weight:800;font-size:clamp(26px,4vw,36px);line-height:1.1;letter-spacing:-.02em;white-space:nowrap;color:var(--ink);text-shadow:0 0 18px rgba(255,90,31,.35)}.uhr span{font-size:.6em;margin-left:1px;background:linear-gradient(100deg,#ff3b1f,#ff8a1f);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+@media(prefers-reduced-motion:reduce){.gruss,.blitz{animation:none}.gruss{background-position:0 0}}
 .kfarbe{width:32px;height:32px;border-radius:50%;border:2px solid transparent;cursor:pointer;font-size:10px;color:var(--mute)}.kfarbe.on{border-color:#fff;box-shadow:0 0 0 2px var(--or),0 0 12px rgba(255,138,31,.5)}
 .span2{grid-column:span 2} @media(max-width:640px){.span2{grid-column:auto}}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:18px;transition:box-shadow .25s,transform .25s,border-color .25s;position:relative}
@@ -639,8 +646,12 @@ function wetterZeile() {
   const [ic, txt] = WMO(+w.code), heute = (w.tage || [])[0];
   const tipp = heute && heute.regen >= 50 ? ' · Schirm mitnehmen ☂️' : heute && heute.min <= 0 ? ' · Glatt, warm anziehen 🧣' : '';
   const next = (w.tage || []).slice(1).map(d => { const dd = parseD(d.datum); return `<span title="${esc(WMO(+d.code)[1])}">${dd ? WD[dd.getDay()] : ''} ${WMO(+d.code)[0]} ${Math.round(d.max)}°</span>`; }).join(' ');
-  return `<div class="wetter" title="${esc(txt)}"><span style="font-size:22px">${ic}</span><b>${Math.round(w.temp)}°</b><span class="mute">${esc(w.ort)} · ${esc(txt)}${heute ? ` · ${Math.round(heute.min)}° bis ${Math.round(heute.max)}°` : ''}${tipp}</span><span class="mute" style="margin-left:auto;display:flex;gap:10px">${next}</span></div>`;
+  const wUrl = 'https://www.google.com/search?q=' + encodeURIComponent('Wetter ' + (w.ort || ''));
+  return `<a class="wetter" href="${esc(wUrl)}" target="_blank" rel="noopener noreferrer" title="Zum Wetterbericht" aria-label="Wetterbericht öffnen"><span style="font-size:22px">${ic}</span><b>${Math.round(w.temp)}°</b><span class="mute">${esc(w.ort)} · ${esc(txt)}${heute ? ` · ${Math.round(heute.min)}° bis ${Math.round(heute.max)}°` : ''}${tipp}</span><span class="mute" style="margin-left:auto;display:flex;gap:10px">${next}<span class="mehr">Mehr ›</span></span></a>`;
 }
+const p2 = n => String(n).padStart(2, '0');
+function uhrTxt() { const d = new Date(); return `${p2(d.getHours())}:${p2(d.getMinutes())}<span>:${p2(d.getSeconds())}</span>`; }
+setInterval(() => { const el = document.getElementById('uhr'); if (el) el.innerHTML = uhrTxt(); }, 1000);
 function pHeute() {
   const t = today0(), f = fin(t.getFullYear(), t.getMonth()), ws = +S('warnschwelle') || 300;
   const week = upcoming(t, addDays(t, 7)).filter(o => o.betrag < 0), weekSum = week.reduce((a, o) => a - o.betrag, 0);
@@ -650,7 +661,7 @@ function pHeute() {
   const bald = baldDran(), essen = planOf(planDay(t)), h = new Date().getHours(), idea = state.idea;
   const gruss = h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
   const summary = [offen ? `${offen} ${offen > 1 ? 'Sachen' : 'Sache'} zu tun` : 'Nichts mehr zu tun', heuteT ? `${heuteT} Termin${heuteT > 1 ? 'e' : ''} heute` : '', bald.length ? `${bald.length} Erinnerung${bald.length > 1 ? 'en' : ''}` : ''].filter(Boolean).join(' · ');
-  return `${head(`${gruss}, ${esc(S('name') || 'Philipp')}`, `${WDL[t.getDay()]}, ${t.getDate()}. ${MON[t.getMonth()]} · ${summary}`)}
+  return `${head(`<span class="blitz" aria-hidden="true">⚡</span><span class="gruss">${gruss}, ${esc(S('name') || 'Philipp')}</span>`, `${WDL[t.getDay()]}, ${t.getDate()}. ${MON[t.getMonth()]} · ${summary}`, `<div class="uhr" id="uhr" aria-label="Uhrzeit">${uhrTxt()}</div>`)}
   ${wetterZeile()}
   <div class="grid dense">
     <section class="tile b span2"><p class="lbl"><span class="dot"></span>Heute zu tun</p>
