@@ -1313,7 +1313,8 @@ function pBackup() {
 const SB_FARBEN = ['#f5f5f7', '#111114', '#6b7280', '#1e3a5f', '#3d8bff', '#0b8043', '#f6bf26', '#ff8a1f', '#d50000', '#8e24aa', '#7b4a2b', '#e8d5b0'];
 const SB_HAUT = ['#f3d2b8', '#e0b08c', '#c68e63', '#9a6a45', '#6b4429'], SB_HAAR = ['#e8d28a', '#a8743c', '#5a3a22', '#3a2a1c', '#111114', '#b0b0b8'];
 const SB_TEILE = [['top', 'Oberteil', ['T-Shirt', 'Langarm', 'Hoodie', 'Jacke', 'Tanktop', 'Ohne']], ['hose', 'Hose', ['Jeans', 'Jogger', 'Shorts']], ['schuh', 'Schuhe', ['Sneaker', 'Stiefel']], ['kopf', 'Kopf', ['Nichts', 'Cap', 'Mütze']]];
-const SB_STD = {top:'T-Shirt', topF:'#f5f5f7', hose:'Jeans', hoseF:'#1e3a5f', schuh:'Sneaker', schuhF:'#f5f5f7', kopf:'Nichts', kopfF:'#111114', haut:'#e0b08c', haar:'#3a2a1c'};
+const SB_AUSSEHEN = [['frisur', 'Frisur', ['Kurz', 'Locken', 'Glatze']], ['bart', 'Bart', ['Kein', 'Stoppeln', 'Vollbart']], ['augen', 'Augen', ['Braun', 'Blau', 'Grün', 'Grau']], ['statur', 'Statur', ['Schmal', 'Normal', 'Sportlich', 'Kräftig']]];
+const SB_STD = {frisur:'Kurz', bart:'Kein', augen:'Braun', statur:'Normal', top:'T-Shirt', topF:'#f5f5f7', hose:'Jeans', hoseF:'#1e3a5f', schuh:'Sneaker', schuhF:'#f5f5f7', kopf:'Nichts', kopfF:'#111114', haut:'#e0b08c', haar:'#3a2a1c'};
 const sbHex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null;
 const sbDaten = () => { const d = jget('steckbrief', null); return d && typeof d === 'object' ? d : (IS_GAS ? {} : {geb:'1995-05-15', cm:180, kg:78}); };
 function sbOutfit() { if (!state.sbO) { const o = jget('outfit', {}); state.sbO = Object.assign({}, SB_STD, o && typeof o === 'object' ? o : {}); } return state.sbO; }
@@ -1322,17 +1323,17 @@ function sbSpeichern() { setSetting('outfit', JSON.stringify(sbOutfit())); }
    Gezeichnet mit WebGL ohne fremde Bibliothek. Größe und Gewicht kommen aus dem Steckbrief. */
 const SBG = {};
 function sbLaden() {
-  if (SBG.p) return; SBG.p = fetch('figur.bin?2').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => {
+  if (SBG.p) return; SBG.p = fetch('figur.bin?3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => {
     const h = new Uint32Array(b, 0, 4), n = h[1], nt = h[2]; let o = 16; const al = k => { const s = o; o += k + (4 - k % 4) % 4; return s; };
-    if (h[0] !== 0x32474946) throw 0;
-    SBG.q = h[3]; SBG.pos = new Int16Array(b, al(n * 6), n * 3); SBG.dF = new Int16Array(b, al(n * 6), n * 3); SBG.dT = new Int16Array(b, al(n * 6), n * 3);
-    SBG.meta = new Uint8Array(b, al(n * 4), n * 4); SBG.idx = new Uint16Array(b, al(nt * 6), nt * 3);
+    if (h[0] !== 0x33474946) throw 0;
+    SBG.q = h[3]; SBG.pos = new Int16Array(b, al(n * 6), n * 3); SBG.dF = new Int16Array(b, al(n * 6), n * 3); SBG.dT = new Int16Array(b, al(n * 6), n * 3); SBG.dM = new Int16Array(b, al(n * 6), n * 3);
+    SBG.meta = new Uint8Array(b, al(n * 6), n * 6); SBG.idx = new Uint16Array(b, al(nt * 6), nt * 3);
     /* Schirm für die Cap: kleiner Bogen vor der Stirn, wird hier dazugebaut */
-    const K = 9, q = h[3], gross = (alt, m) => { const x = new alt.constructor(alt.length + 2 * K * m); x.set(alt); return x; }, pos = gross(SBG.pos, 3), meta = gross(SBG.meta, 4), idx = new Uint16Array(SBG.idx.length + (K - 1) * 6);
+    const K = 9, q = h[3], gross = (alt, m) => { const x = new alt.constructor(alt.length + 2 * K * m); x.set(alt); return x; }, pos = gross(SBG.pos, 3), meta = gross(SBG.meta, 6), idx = new Uint16Array(SBG.idx.length + (K - 1) * 6);
     idx.set(SBG.idx); for (let k = 0; k < K; k++) { const w = Math.PI * k / (K - 1), c = Math.cos(w), s = Math.sin(w), i = n + k * 2;
-      pos.set([.041 * c * q, .973 * q, (.04 + .042 * s) * q, .053 * c * q, (.972 - .014 * s) * q, (.04 + .112 * s) * q].map(Math.round), i * 3); meta.set([5, 0, 0, 255, 5, 0, 0, 255], i * 4);
+      pos.set([.041 * c * q, .973 * q, (.04 + .042 * s) * q, .053 * c * q, (.972 - .014 * s) * q, (.04 + .112 * s) * q].map(Math.round), i * 3); meta.set([5, 0, 0, 255, 0, 0, 5, 0, 0, 255, 0, 0], i * 6);
       if (k < K - 1) idx.set([i, i + 1, i + 2, i + 1, i + 3, i + 2], SBG.idx.length + k * 6); }
-    const N = n + 2 * K; SBG.pos = pos; SBG.dF = gross(SBG.dF, 3); SBG.dT = gross(SBG.dT, 3); SBG.meta = meta; SBG.idx = idx; SBG.n = N;
+    const N = n + 2 * K; SBG.pos = pos; SBG.dF = gross(SBG.dF, 3); SBG.dT = gross(SBG.dT, 3); SBG.dM = gross(SBG.dM, 3); SBG.meta = meta; SBG.idx = idx; SBG.n = N;
     /* Nachbarn je Punkt (zum Glätten von Stoff und Haaren) */
     const st = new Uint32Array(N + 1); for (let k = 0; k < idx.length; k++) st[idx[k] + 1] += 2; for (let i = 0; i < N; i++) st[i + 1] += st[i];
     const nb = new Uint16Array(st[N]), fl = st.slice(0, N); for (let k = 0; k < idx.length; k += 3) for (let c = 0; c < 3; c++) { const v = idx[k + c]; nb[fl[v]++] = idx[k + (c + 1) % 3]; nb[fl[v]++] = idx[k + (c + 2) % 3]; }
@@ -1355,7 +1356,7 @@ function sbGL() {
   gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { SBG.keinGL = true; return null; }
   gl.useProgram(pr); SBG.u = {}; ['uR', 'uS', 'uF', 'uAsp', 'uD', 'uCy', 'uC', 'uSp', 'uHaut'].forEach(k => SBG.u[k] = gl.getUniformLocation(pr, k));
   SBG.a = {P:gl.getAttribLocation(pr, 'aP'), N:gl.getAttribLocation(pr, 'aN'), C:gl.getAttribLocation(pr, 'aC')};
-  ['bP', 'bN', 'bC', 'bI', 'bSP', 'bSN'].forEach(k => SBG[k] = gl.createBuffer());
+  ['bP', 'bN', 'bC', 'bI', 'bSP', 'bSN', 'bSC'].forEach(k => SBG[k] = gl.createBuffer());
   gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); SBG.gl = null; SBG.cv = null; SBG.form = SBG.kleid = null; });
   SBG.cv = cv; SBG.gl = gl; SBG.form = SBG.kleid = null; return gl;
@@ -1370,39 +1371,61 @@ function sbNormalen(P, I, n) {
 /* Körperform aus Größe und Gewicht: f = kräftiger, t = schmaler */
 function sbForm(gl) {
   const d = sbDaten(), m = Math.min(2.2, Math.max(1.4, (+d.cm || 180) / 100)), bmi = (+d.kg || 75) / (m * m);
-  const f = Math.min(2.5, Math.max(0, (bmi - 22.5) / 6)), t = Math.min(1.6, Math.max(0, (22.5 - bmi) / 4.5)), key = f.toFixed(3) + '|' + t.toFixed(3);
+  const st = sbOutfit().statur, mu = st === 'Sportlich' ? .55 : st === 'Kräftig' ? 1.15 : 0;
+  const f = Math.min(2.5, Math.max(0, (bmi - 22.5) / 6)), t = Math.min(1.6, Math.max(0, (22.5 - bmi) / 4.5) + (st === 'Schmal' ? .6 : 0)), key = f.toFixed(3) + '|' + t.toFixed(3) + '|' + mu;
   SBG.s = Math.min(1.1, Math.max(.86, m / 1.8)); if (SBG.form === key) return;
   const n = SBG.n, q = SBG.q, P = new Float32Array(n * 3);
-  for (let i = 0; i < n * 3; i++) P[i] = (SBG.pos[i] + f * SBG.dF[i] + t * SBG.dT[i]) / q;
+  for (let i = 0; i < n * 3; i++) P[i] = (SBG.pos[i] + f * SBG.dF[i] + t * SBG.dT[i] + mu * SBG.dM[i]) / q;
   const N = sbNormalen(P, SBG.idx, n);
   gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bP); gl.bufferData(gl.ARRAY_BUFFER, P, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bN); gl.bufferData(gl.ARRAY_BUFFER, N, gl.STATIC_DRAW);
   SBG.P = P; SBG.N = N; SBG.form = key; SBG.kleid = null;
+}
+/* Lockige Frisur: viele kleine, unregelmäßige Haar-Knäuel auf dem Oberkopf, vorn fallen sie in die Stirn. Seiten bleiben kurz. */
+function sbLocken(P, NN, M, n, linie, SP, SC, SI, teile, haar) {
+  let z = 20261207; const rnd = () => { z |= 0; z = z + 0x6D2B79F5 | 0; let t = Math.imul(z ^ z >>> 15, 1 | z); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  if (!SBG.kugel) { const t = (1 + Math.sqrt(5)) / 2, v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(p => { const l = Math.hypot(...p); return p.map(x => x / l); });
+    let f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    const mitte = {}, mid = (a, b) => { const k = a < b ? a + '_' + b : b + '_' + a; if (mitte[k] == null) { const p = [0, 1, 2].map(c => v[a][c] + v[b][c]), l = Math.hypot(...p); mitte[k] = v.length; v.push(p.map(x => x / l)); } return mitte[k]; };
+    f = f.flatMap(([a, b, c]) => { const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a); return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]; }); SBG.kugel = {v, f}; }
+  const K = SBG.kugel, s0 = SI.length, saat = [];
+  for (let i = 0; i < n; i++) { if (M[i * 6] !== 0 || M[i * 6 + 1] !== 0) continue; const h = linie(i, .972, .5); if (h <= 0) continue; if (Math.abs(P[i * 3]) > .034 && P[i * 3 + 1] < .975) continue;
+    const x = P[i * 3], y = P[i * 3 + 1], w = P[i * 3 + 2]; let frei = true; for (const q of saat) if (Math.hypot(q[0] - x, q[1] - y, q[2] - w) < .0095) { frei = false; break; } if (frei) saat.push([x, y, w, i, Math.min(1, h / .035)]); }
+  const knaeuel = (cx, cy, cz, r, hell) => { const basis = SP.length / 3, qx = .8 + .45 * rnd(), qy = .75 + .4 * rnd(), qz = .8 + .45 * rnd();
+    K.v.forEach(p => { const k = r * (.86 + .28 * rnd()); SP.push(cx + p[0] * k * qx, cy + p[1] * k * qy, cz + p[2] * k * qz); const d = Math.round(255 * Math.min(1, hell * (.74 + .26 * (p[1] * .5 + .5)))); SC.push(d, d, d); });
+    K.f.forEach(t => SI.push(basis + t[0], basis + t[1], basis + t[2])); };
+  saat.forEach(([x, y, w, i, h]) => { const nx = NN[i * 3], ny = NN[i * 3 + 1], nz = NN[i * 3 + 2], r = (.0085 + .004 * rnd()) * (.75 + .35 * h), vorn = w > .07 && h < .5;
+    knaeuel(x + nx * r * .5, y + ny * r * .5 - (vorn ? .006 : 0), w + nz * r * .5 + (vorn ? .005 : 0), r, .72 + .3 * rnd());
+    if (h > .35) { const r2 = r * (.85 + .3 * rnd()), ab = r * 1.2 + .004 * h; knaeuel(x + nx * ab + (rnd() - .5) * .012, y + ny * ab + (rnd() - .3) * .01, w + nz * ab + (rnd() - .5) * .012, r2, .8 + .3 * rnd()); }
+    if (h > .8 && rnd() < .45) { const ab = r * 2.1 + .006; knaeuel(x + nx * ab + (rnd() - .5) * .016, y + ny * ab, w + nz * ab + (rnd() - .5) * .016, r * .8, .9 + .25 * rnd()); } });
+  teile.push({s:s0, n:SI.length - s0, farbe:haar, sp:.06, stoff:true, haut:0});
 }
 /* Farben, Kleidung und Haare. Stoff und Haare sind eigene Hüllen über dem Körper: aufgeblasen, geglättet (damit es wie Stoff fällt) und mit Mindestabstand zur Haut. */
 function sbKleid(gl) {
   const o = sbOutfit(), key = JSON.stringify(o); if (SBG.kleid === key) return;
   const M = SBG.meta, I = SBG.idx, P = SBG.P, NN = SBG.N, n = SBG.n, hex = (v, std) => { const z = parseInt((sbHex(v) || std).slice(1), 16); return [(z >> 16 & 255) / 255, (z >> 8 & 255) / 255, (z & 255) / 255].map(x => Math.pow(x, 1.15)); };
   const haut = hex(o.haut, SB_STD.haut), haar = hex(o.haar, SB_STD.haar), C = new Uint8Array(n * 3);
-  for (let i = 0; i < n; i++) { let r = 1, g = 1, b = 1; const netz = M[i * 4], zo = M[i * 4 + 1], p = M[i * 4 + 2];
-    if (netz === 3) { if (zo === 21) { r = .46; g = .31; b = .19; } else if (zo === 22) r = g = b = .06; }
-    else if (netz === 0) { r = g = b = M[i * 4 + 3] / 255;
+  const iris = {Blau:[.3, .5, .72], Grün:[.32, .5, .3], Grau:[.5, .55, .6]}[o.augen] || [.46, .31, .19], bartS = o.bart === 'Stoppeln' ? .42 : o.bart === 'Vollbart' ? .9 : 0, hr = [0, 1, 2].map(c => Math.min(1, haar[c] / haut[c]) * .8);
+  for (let i = 0; i < n; i++) { let r = 1, g = 1, b = 1; const netz = M[i * 6], zo = M[i * 6 + 1], p = M[i * 6 + 2];
+    if (netz === 3) { if (zo === 21) { r = iris[0]; g = iris[1]; b = iris[2]; } else if (zo === 22) r = g = b = .06; }
+    else if (netz === 0) { r = g = b = M[i * 6 + 3] / 255;
       if (p >= 128) { const s = (p - 128) / 127; r *= 1 - .08 * s; g *= 1 - .3 * s; b *= 1 - .26 * s; }
-      else if (p > 0) { const s = p / 127 * .92; r = r * (1 - s) + s * Math.min(1, haar[0] / haut[0]) * .8; g = g * (1 - s) + s * Math.min(1, haar[1] / haut[1]) * .8; b = b * (1 - s) + s * Math.min(1, haar[2] / haut[2]) * .8; } }
+      else if (p > 0) { const s = p / 127 * .92; r = r * (1 - s) + s * hr[0]; g = g * (1 - s) + s * hr[1]; b = b * (1 - s) + s * hr[2]; }
+      if (bartS && M[i * 6 + 4]) { const s = M[i * 6 + 4] / 255 * bartS; r = r * (1 - s) + s * hr[0]; g = g * (1 - s) + s * hr[1]; b = b * (1 - s) + s * hr[2]; } }
     C[i * 3] = r * 255; C[i * 3 + 1] = g * 255; C[i * 3 + 2] = b * 255; }
   gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bC); gl.bufferData(gl.ARRAY_BUFFER, C, gl.STATIC_DRAW);
-  const teile = [], alle = [], SP = [], SI = [], add = (netz, farbe, sp, hautW) => { const s = alle.length; for (let k = 0; k < I.length; k += 3) if (M[I[k] * 4] === netz) alle.push(I[k], I[k + 1], I[k + 2]); if (alle.length > s) teile.push({s, n:alle.length - s, farbe, sp, haut:hautW || 0}); };
+  const teile = [], alle = [], SP = [], SI = [], SC = [], add = (netz, farbe, sp, hautW) => { const s = alle.length; for (let k = 0; k < I.length; k += 3) if (M[I[k] * 6] === netz) alle.push(I[k], I[k + 1], I[k + 2]); if (alle.length > s) teile.push({s, n:alle.length - s, farbe, sp, haut:hautW || 0}); };
   const lokal = new Int32Array(n).fill(-1), nbS = SBG.nbS, nb = SBG.nb;
   const huelle = (netz, ok, inf, glatt, farbe, sp, nach) => {
-    const L = [], T = []; for (let k = 0; k < I.length; k += 3) { const a = I[k], b = I[k + 1], c = I[k + 2]; if (M[a * 4] !== netz || !(ok(a) && ok(b) && ok(c))) continue; [a, b, c].forEach(v => { if (lokal[v] < 0) { lokal[v] = L.length; L.push(v); } T.push(lokal[v]); }); }
+    const L = [], T = []; for (let k = 0; k < I.length; k += 3) { const a = I[k], b = I[k + 1], c = I[k + 2]; if (M[a * 6] !== netz || !(ok(a) && ok(b) && ok(c))) continue; [a, b, c].forEach(v => { if (lokal[v] < 0) { lokal[v] = L.length; L.push(v); } T.push(lokal[v]); }); }
     const m = L.length; if (!m) return; let X = new Float32Array(m * 3); const D = new Float32Array(m);
     for (let j = 0; j < m; j++) { const i = L[j], d = typeof inf === 'function' ? inf(i) : inf; D[j] = d; for (let c = 0; c < 3; c++) X[j * 3 + c] = P[i * 3 + c] + NN[i * 3 + c] * d; }
     for (let it = 0; it < glatt; it++) { const Y = new Float32Array(X); for (let j = 0; j < m; j++) { const i = L[j]; let sx = 0, sy = 0, sz = 0, cnt = 0; for (let e = nbS[i]; e < nbS[i + 1]; e++) { const l = lokal[nb[e]]; if (l < 0) continue; sx += X[l * 3]; sy += X[l * 3 + 1]; sz += X[l * 3 + 2]; cnt++; } if (cnt) { Y[j * 3] = X[j * 3] * .5 + sx / cnt * .5; Y[j * 3 + 1] = X[j * 3 + 1] * .5 + sy / cnt * .5; Y[j * 3 + 2] = X[j * 3 + 2] * .5 + sz / cnt * .5; } } X = Y; }
     for (let j = 0; j < m; j++) { const i = L[j], ab = (X[j * 3] - P[i * 3]) * NN[i * 3] + (X[j * 3 + 1] - P[i * 3 + 1]) * NN[i * 3 + 1] + (X[j * 3 + 2] - P[i * 3 + 2]) * NN[i * 3 + 2], min = D[j] * .55; if (ab < min) for (let c = 0; c < 3; c++) X[j * 3 + c] += NN[i * 3 + c] * (min - ab); }
     if (nach) nach(X, L);
-    const basis = SP.length / 3, s = SI.length; for (let j = 0; j < m * 3; j++) SP.push(X[j]); T.forEach(l => SI.push(basis + l)); L.forEach(v => lokal[v] = -1);
+    const basis = SP.length / 3, s = SI.length; for (let j = 0; j < m * 3; j++) { SP.push(X[j]); SC.push(255); } T.forEach(l => SI.push(basis + l)); L.forEach(v => lokal[v] = -1);
     teile.push({s, n:T.length, farbe, sp, stoff:true, haut:0});
   };
-  const zone = (...z) => i => z.includes(M[i * 4 + 1]);
+  const zone = (...z) => i => z.includes(M[i * 6 + 1]);
   add(0, haut, .08, 1); add(3, [1, 1, 1], .5); add(4, [.13, .09, .07], 0);
   const H = {Jeans:[.007, 2], Jogger:[.015, 7], Shorts:[.014, 6]}[o.hose] || [.007, 2];
   huelle(1, zone(...(o.hose === 'Shorts' ? [3, 15, 9, 10] : [3, 15, 9, 10, 11, 12])), H[0], H[1], hex(o.hoseF, SB_STD.hoseF), .03);
@@ -1411,13 +1434,17 @@ function sbKleid(gl) {
   huelle(1, zone(...(o.schuh === 'Stiefel' ? [13, 12] : [13])), .014, 10, hex(o.schuhF, SB_STD.schuhF), .14, X => { for (let j = 1; j < X.length; j += 3) if (X[j] < .022) { const t = Math.max(0, X[j]) / .022; X[j] = -.005 + t * t * .027; } });
   /* Haare und Kopfbedeckung: Kopfhaut-Bereich, Ohren bleiben frei */
   const linie = (i, vorn, schraeg) => P[i * 3 + 1] - vorn - schraeg * (P[i * 3 + 2] - .085);
-  const kopf = (vorn, schraeg, ohr) => i => M[i * 4 + 1] === 0 && (ohr || !(Math.abs(P[i * 3]) > .0425 && P[i * 3 + 1] < .95)) && linie(i, vorn, schraeg) > 0;
+  const kopf = (vorn, schraeg, ohr) => i => M[i * 6 + 1] === 0 && (ohr || !(Math.abs(P[i * 3]) > .0425 && P[i * 3 + 1] < .95)) && linie(i, vorn, schraeg) > 0;
   if (o.kopf === 'Mütze') huelle(0, kopf(.958, .35, true), .012, 4, hex(o.kopfF, SB_STD.kopfF), .02);
-  else { huelle(0, kopf(.978, .75), i => .003 + .011 * Math.min(1, linie(i, .978, .75) / .025), 2, haar, .1);
-    if (o.kopf === 'Cap') { const c = hex(o.kopfF, SB_STD.kopfF); huelle(0, kopf(.963, .3), .017, 4, c, .04); add(5, c, .04); } }
+  else if (o.frisur !== 'Glatze') { const lo = o.frisur === 'Locken' && o.kopf !== 'Cap';
+    huelle(0, kopf(.978, .75), i => .003 + (lo ? .004 : .011) * Math.min(1, linie(i, .978, .75) / .025), 2, lo ? haar.map(x => x * .8) : haar, .1);
+    if (lo) sbLocken(P, NN, M, n, linie, SP, SC, SI, teile, haar);
+  }
+  if (o.kopf === 'Cap') { const c = hex(o.kopfF, SB_STD.kopfF); huelle(0, kopf(.963, .3), .017, 4, c, .04); add(5, c, .04); }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, SBG.bI); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(alle.concat(SI)), gl.STATIC_DRAW);
   const sp = new Float32Array(SP); gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bSP); gl.bufferData(gl.ARRAY_BUFFER, sp, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bSN); gl.bufferData(gl.ARRAY_BUFFER, sbNormalen(sp, SI, sp.length / 3), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bSC); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(SC), gl.STATIC_DRAW);
   teile.forEach(t => { if (t.stoff) t.s += alle.length; }); SBG.teile = teile; SBG.kleid = key;
 }
 function sbZeichnen() {
@@ -1432,10 +1459,10 @@ function sbZeichnen() {
   const a = state.sbW == null ? .45 : state.sbW, u = SBG.u, F = 4.7, nah = SBG.nah = (SBG.nah || 0) + ((state.sbNah ? 1 : 0) - (SBG.nah || 0)) * .14, e = nah * nah * (3 - 2 * nah);
   gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.uniform2f(u.uR, Math.cos(a), Math.sin(a)); gl.uniform1f(u.uS, SBG.s); gl.uniform1f(u.uF, F); gl.uniform1f(u.uAsp, W / H); gl.uniform1f(u.uD, (.6 - .45 * e) * F); gl.uniform1f(u.uCy, .53 + (.93 * SBG.s - .53) * e);
-  const binde = (bp, bn, farbe) => { gl.bindBuffer(gl.ARRAY_BUFFER, bp); gl.enableVertexAttribArray(SBG.a.P); gl.vertexAttribPointer(SBG.a.P, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, bn); gl.enableVertexAttribArray(SBG.a.N); gl.vertexAttribPointer(SBG.a.N, 3, gl.FLOAT, false, 0, 0);
-    if (farbe) { gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bC); gl.enableVertexAttribArray(SBG.a.C); gl.vertexAttribPointer(SBG.a.C, 3, gl.UNSIGNED_BYTE, true, 0, 0); } else { gl.disableVertexAttribArray(SBG.a.C); gl.vertexAttrib3f(SBG.a.C, 1, 1, 1); } };
+  const binde = (bp, bn, bc) => { gl.bindBuffer(gl.ARRAY_BUFFER, bp); gl.enableVertexAttribArray(SBG.a.P); gl.vertexAttribPointer(SBG.a.P, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, bn); gl.enableVertexAttribArray(SBG.a.N); gl.vertexAttribPointer(SBG.a.N, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bc); gl.enableVertexAttribArray(SBG.a.C); gl.vertexAttribPointer(SBG.a.C, 3, gl.UNSIGNED_BYTE, true, 0, 0); };
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, SBG.bI);
-  [false, true].forEach(stoff => { binde(stoff ? SBG.bSP : SBG.bP, stoff ? SBG.bSN : SBG.bN, !stoff);
+  [false, true].forEach(stoff => { binde(stoff ? SBG.bSP : SBG.bP, stoff ? SBG.bSN : SBG.bN, stoff ? SBG.bSC : SBG.bC);
     SBG.teile.forEach(t => { if (!!t.stoff !== stoff) return; gl.uniform3fv(u.uC, t.farbe); gl.uniform1f(u.uSp, t.sp); gl.uniform1f(u.uHaut, t.haut); gl.drawElements(gl.TRIANGLES, t.n, gl.UNSIGNED_SHORT, t.s * 2); }); });
 }
 function sbLauf() { if (state.sbRaf) return; const tick = () => { state.sbRaf = 0; if (!document.getElementById('sbfig') || state.page !== 'steckbrief') return; if (state.sbDreh !== false && !state.sbZug) { state.sbW = (state.sbW == null ? .45 : state.sbW) + .008; } sbZeichnen(); state.sbRaf = requestAnimationFrame(tick); }; state.sbRaf = requestAnimationFrame(tick); }
@@ -1451,7 +1478,7 @@ function sbKlick(a, el) {
   else if (a === 'sb-dreh') state.sbDreh = state.sbDreh === false;
   else if (a === 'sb-nah') state.sbNah = !state.sbNah;
   else if (a === 'sb-merk') { const L = merk(); if (L.length >= 6) { toast('Höchstens 6 Outfits. Lösch erst eins.'); return; } L.push(Object.assign({}, o)); setSetting('outfits', JSON.stringify(L)); toast('Outfit gemerkt'); }
-  else if (a === 'sb-lade') { const x = merk()[+el.dataset.i]; if (x) { state.sbO = Object.assign({}, SB_STD, x); sbSpeichern(); } }
+  else if (a === 'sb-lade') { const x = merk()[+el.dataset.i]; if (x) { const jetzt = {}; SB_AUSSEHEN.forEach(([k]) => jetzt[k] = o[k]); state.sbO = Object.assign({}, SB_STD, jetzt, x); sbSpeichern(); } }
   else if (a === 'sb-weg') { const L = merk(); L.splice(+el.dataset.i, 1); setSetting('outfits', JSON.stringify(L)); }
   render();
 }
@@ -1479,6 +1506,7 @@ function pSteckbrief() {
       <div class="btns" style="margin-top:10px"><button class="btn sm pri" data-act="sb-merk">Dieses Outfit merken</button></div></section>
     <section class="tile"><p class="lbl"><span class="dot"></span>Kleiderschrank</p>${teile}
       <p class="lbl" style="margin-top:14px">Haut</p>${sw('haut', SB_HAUT)}<p class="lbl" style="margin-top:14px">Haare</p>${sw('haar', SB_HAAR)}</section>
+    <section class="tile"><p class="lbl"><span class="dot"></span>Aussehen</p>${SB_AUSSEHEN.map(([k, name, typen], nr) => `<p class="lbl" style="margin-top:${nr ? 14 : 0}px">${name}</p><div class="chips" style="margin:0 0 8px">${typen.map(v => `<button data-act="sb-typ" data-k="${k}" data-v="${v}" class="${o[k] === v ? 'on' : ''}">${v}</button>`).join('')}</div>`).join('')}</section>
   </div>`;
 }
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-form="steckbrief"]'); if (!f) return; e.preventDefault();
