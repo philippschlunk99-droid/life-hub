@@ -783,7 +783,10 @@ function pHeute() {
   const gT = gRoh.map(e => { const s = parseD(String(e.start).slice(0, 10)); return {g:e, d:s && s < t ? t : s}; })
     .filter(x => x.d && dayDiff(t, x.d) <= 14 && gZahl[klein(x.g.titel)] < 3);
   const tZeit = x => x.g ? (x.g.ganz ? '' : String(x.g.start).slice(11, 16)) : String(x.k.uhrzeit || '');
-  const termine = hubT.concat(gT).sort((a, b) => b.d - a.d || tZeit(b).localeCompare(tZeit(a))), heuteT = termine.filter(x => dayDiff(t, x.d) === 0).length;
+  const termine = hubT.concat(gT).sort((a, b) => b.d - a.d || tZeit(b).localeCompare(tZeit(a))), freiRe = /^(urlaub|frei|krank)/i, std = state.kalBald && state.kalBald.standard;
+  /* Urlaub, Frei, Krank und ganztägige Einträge fremder Kalender (z. B. Feiertage) zählen nicht als Termin */
+  const keinTermin = x => !!x.g && (freiRe.test(String(x.g.titel || '').trim()) || (x.g.ganz && !!std && x.g.kal !== std));
+  const heuteT = termine.filter(x => dayDiff(t, x.d) === 0 && !keinTermin(x)).length, heuteFrei = (termine.find(x => dayDiff(t, x.d) === 0 && x.g && freiRe.test(String(x.g.titel || '').trim())) || {g:{}}).g.titel || '';
   const gRow = x => { const n = dayDiff(t, x.d); return `<div class="row" data-act="nav" data-p="kalender">${dateBox(x.d)}<span class="t"><i class="p" style="background:${kalFarbe(x.g.farbe)};margin-right:7px;vertical-align:middle"></i>${esc(x.g.titel || '(ohne Titel)')}<br><span class="small mute">${esc([kalZeit(x.g), x.g.ort].filter(Boolean).join(' · '))}</span></span><span class="badge ${n <= 1 ? 'red' : ''}">${rel(n)}</span></div>`; };
   const bald = baldDran(), essen = planOf(planDay(t)), h = new Date().getHours();
   if (!essen && !state.idea) state.idea = pickIdea();
@@ -792,7 +795,7 @@ function pHeute() {
   const mini = (attr, label) => `<button class="btn sm" ${attr}>${ico('plus')}${label}</button>`;
   const frei = leer.length ? `<div class="frei"><span class="mute"><b style="color:var(--ink)">Heute frei:</b> ${leer.join(' · ')}</span><div class="btns">${todos.length ? '' : mini('data-act="add" data-t="todos"', 'To-Do')}${termine.length ? '' : mini('data-act="add" data-t="termine"', 'Termin')}${essenLeer ? mini('data-act="nav" data-p="essen"', 'Essen') : ''}</div></div>` : '';
   const gruss = h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
-  const summary = [offen ? `${offen} ${offen > 1 ? 'Sachen' : 'Sache'} zu tun` : 'Nichts mehr zu tun', heuteT ? `${heuteT} Termin${heuteT > 1 ? 'e' : ''} heute` : '', bald.length ? `${bald.length} Erinnerung${bald.length > 1 ? 'en' : ''}` : ''].filter(Boolean).join(' · ');
+  const summary = [offen ? `${offen} ${offen > 1 ? 'Sachen' : 'Sache'} zu tun` : 'Nichts mehr zu tun', heuteT ? `${heuteT} Termin${heuteT > 1 ? 'e' : ''} heute` : '', heuteFrei ? esc(heuteFrei) : '', bald.length ? `${bald.length} Erinnerung${bald.length > 1 ? 'en' : ''}` : ''].filter(Boolean).join(' · ');
   return `${head(`<span class="blitz" aria-hidden="true">⚡</span><span class="gruss">${gruss}, ${esc(S('name') || 'Philipp')}</span>`, `${WDL[t.getDay()]}, ${t.getDate()}. ${MON[t.getMonth()]} · ${summary}`, `<div class="uhr" id="uhr" aria-label="Uhrzeit">${uhrTxt()}</div>`)}
   ${wetterZeile()}
   ${frei}
