@@ -632,9 +632,7 @@ function newsTile() {
   if (!state.news && !state.newsBusy) newsLaden();
   const n = state.news, L = (n && n.liste) || [], i = L.length ? state.newsI % L.length : 0, x = L[i];
   const safeU = u => /^https:\/\/www\.tagesschau\.de\//.test(u || '') ? esc(u) : null;
-  if (n && !n.fehler && !L.length) return '';
-  if (n && n.fehler) return '';
-  const body = !n ? '<p class="empty">Lade gute Nachricht …</p>' : n.fehler ? `<p class="empty">Gerade keine Nachricht: ${esc(n.fehler)}</p>` : !x ? '<p class="empty">Heute keine neue Nachricht.</p>'
+  const body = !n ? '<p class="empty">Lade gute Nachricht …</p>' : n.fehler ? `<p class="empty">Gerade keine Nachricht. Grund: ${esc(n.fehler)}</p><div class="btns"><button class="btn sm" data-act="news-neu">Nochmal versuchen</button></div>` : !x ? '<p class="empty">Heute wurde noch keine gute Nachricht gefunden.</p><div class="btns"><button class="btn sm" data-act="news-neu">Nochmal schauen</button></div>'
     : `<p class="idea" style="font-size:17px;line-height:1.35">${esc(x.titel)}</p>${x.text ? `<p class="small mute" style="margin-top:6px">${esc(x.text)}</p>` : ''}
       <div class="btns" style="margin-top:12px">${safeU(x.link) ? `<a class="btn sm pri" style="text-decoration:none" href="${safeU(x.link)}" target="_blank" rel="noopener noreferrer">Lesen</a>` : ''}${L.length > 1 ? '<button class="btn sm" data-act="news-next">Noch eine</button>' : ''}</div>`;
   return `<section class="tile"><p class="lbl"><span class="dot"></span>Gute Nachricht für Deutschland ☀️</p>${body}${x ? `<p class="small mute" style="margin-top:10px">Quelle: tagesschau.de${L.length > 1 ? ` · ${i + 1} von ${L.length}` : ''}</p>` : ''}</section>`;
@@ -1383,6 +1381,7 @@ document.addEventListener('click', e => {
   else if (a === 'kal-m') { let mm = state.kalM + +el.dataset.dir, yy = state.kalY; if (mm < 0) { mm = 11; yy--; } if (mm > 11) { mm = 0; yy++; } state.kalY = yy; state.kalM = mm; state.kalSel = null; render(); }
   else if (a === 'kal-heute') { const t = today0(); state.kalY = t.getFullYear(); state.kalM = t.getMonth(); state.kalSel = null; render(); }
   else if (a === 'news-next') { state.newsI = (state.newsI || 0) + 1; render(); }
+  else if (a === 'news-neu') { state.news = null; render(); }
   else if (a === 'kal-tag') { state.kalSel = el.dataset.d; render(); }
   else if (a === 'kal-auf') kalAuf(el.dataset.id, el.dataset.s);
   else if (a === 'kal-del') kalDel(el);
