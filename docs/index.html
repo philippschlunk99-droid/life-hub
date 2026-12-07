@@ -556,6 +556,10 @@ function kalKey() { return state.kalY + '-' + state.kalM; }
 function kalLaden(still) { if (state.kalBusy) return; const key = kalKey(), von = kalStart(state.kalY, state.kalM);
   if (!IS_GAS) { state.kal = Object.assign(kalDemo(), {key}); return; } state.kalBusy = true; if (!still) render();
   gas('hubKalender', 42, iso(von)).then(k => { state.kal = Object.assign(k, {key}); }).catch(e => { state.kal = {key, fehler:String(e.message || e)}; }).finally(() => { state.kalBusy = false; if (state.page === 'heute') { if (state.kal.key !== kalKey()) kalLaden(); else render(); } }); }
+/* Kalender-Einträge der nächsten 2 Wochen für „Nächste Termine“ auf Heute */
+function kalBaldLaden() { const key = iso(today0()); if (state.kalBaldBusy || (state.kalBald && state.kalBald.key === key)) return;
+  if (!IS_GAS) { state.kalBald = Object.assign(kalDemo(), {key}); return; }
+  state.kalBaldBusy = true; gas('hubKalender', 15, key).then(k => { state.kalBald = Object.assign(k, {key}); }).catch(() => { state.kalBald = {key, liste:[]}; }).finally(() => { state.kalBaldBusy = false; if (state.page === 'heute') render(); }); }
 function kalDemo() { const t = today0(), d = n => iso(addDays(t, n));
   return {standard:'Mein Kalender', liste:[
     {id:'kd1', kal:'Mein Kalender', farbe:'#ff8a1f', titel:'Friseur', ort:'Innenstadt', notiz:'', ganz:false, start:d(0) + ' 16:00', ende:d(0) + ' 16:45', aenderbar:true},
@@ -616,7 +620,7 @@ function kalForm(e) {
     <div class="f"><span>Farbe</span><div style="display:flex;flex-wrap:wrap;gap:8px" id="kfarben">${KAL_FARBEN.map(([id, hex, name]) => `<button type="button" class="kfarbe ${String(t.farbId || '') === id ? 'on' : ''}" data-f="${id}" title="${name}" aria-label="${name}" style="background:${hex || 'var(--card2)'}">${id ? '' : 'Std.'}</button>`).join('')}</div><input type="hidden" name="farbe" value="${esc(t.farbId || '')}"></div>
     <label class="f"><span>Ort (optional)</span><input name="ort" maxlength="200" value="${esc(t.ort || '')}"></label>
     <label class="f"><span>Notiz (optional)</span><input name="notiz" maxlength="500" value="${esc(t.notiz || '')}"></label>
-    <div class="btns" style="margin-top:8px"><button class="btn pri" type="submit">Speichern</button><button class="btn" type="button" data-act="close">Abbrechen</button>${e ? `<button class="btn del" type="button" data-act="kal-del" data-id="${esc(e.id)}">Löschen</button>` : ''}</div></form>`;
+    <div class="btns" style="margin-top:8px"><button class="btn pri" type="submit">Speichern</button><button class="btn" type="button" data-act="close">Abbrechen</button>${e ? `<button class="btn del" type="button" data-act="kal-del" data-id="${esc(e.id)}">Löschen</button>` : '<button class="btn" type="button" data-act="geb-neu">Es ist ein Geburtstag</button>'}</div></form>`;
   $('#ov').classList.add('open');
   const f = $('#kfrm');
   f.querySelectorAll('.kfarbe').forEach(btn => btn.addEventListener('click', () => { f.elements.farbe.value = btn.dataset.f; f.querySelectorAll('.kfarbe').forEach(x => x.classList.toggle('on', x === btn)); }));
@@ -627,7 +631,7 @@ function kalForm(e) {
     closeForm();
     if (!IS_GAS) { toast('Vorschau: nichts gespeichert'); return; }
     toast('Speichere im Google Kalender …');
-    (e ? gas('hubKalAendern', e.id, x) : gas('hubKalNeu', x)).then(() => { toast('Im Google Kalender gespeichert'); state.kal = null; if (!e) { const nd = parseD(x.datum); state.kalY = nd.getFullYear(); state.kalM = nd.getMonth(); state.kalSel = x.datum; } kalLaden(); }).catch(er => toast('Hat nicht geklappt: ' + (er.message || er)));
+    (e ? gas('hubKalAendern', e.id, x) : gas('hubKalNeu', x)).then(() => { toast('Im Google Kalender gespeichert'); state.kal = null; state.kalBald = null; if (!e) { const nd = parseD(x.datum); state.kalY = nd.getFullYear(); state.kalM = nd.getMonth(); state.kalSel = x.datum; } kalLaden(); }).catch(er => toast('Hat nicht geklappt: ' + (er.message || er)));
   });
 }
 function kalAuf(id, s) { const e = ((state.kal && state.kal.liste) || []).find(x => x.id === id && x.start === s); if (!e) return;
@@ -636,7 +640,7 @@ function kalAuf(id, s) { const e = ((state.kal && state.kal.liste) || []).find(x
 function kalDel(el) {
   if (!el.dataset.sicher) { el.dataset.sicher = '1'; el.textContent = 'Wirklich löschen?'; return; }
   const id = el.dataset.id; closeForm(); if (!IS_GAS) return;
-  gas('hubKalLoeschen', id).then(() => { toast('Termin gelöscht'); state.kal = null; kalLaden(); }).catch(er => toast('Löschen hat nicht geklappt: ' + (er.message || er)));
+  gas('hubKalLoeschen', id).then(() => { toast('Termin gelöscht'); state.kal = null; state.kalBald = null; kalLaden(); }).catch(er => toast('Löschen hat nicht geklappt: ' + (er.message || er)));
 }
 
 /* Gute Nachricht des Tages: kommt über deinen Google-Speicher (Utopia Good News), nichts wird gespeichert */
@@ -740,7 +744,13 @@ function pHeute() {
   const week = upcoming(t, addDays(t, 7)).filter(o => o.betrag < 0), weekSum = week.reduce((a, o) => a - o.betrag, 0);
   const next = upcoming(t, addDays(t, 45)).find(o => o.betrag < 0);
   const todos = todosHeute(), offen = todos.filter(x => !x.erledigt).length;
-  const termine = terminListe(t, 14), heuteT = termine.filter(x => dayDiff(t, x.d) === 0).length;
+  const hubT = terminListe(t, 14), klein = s => String(s || '').trim().toLowerCase(); kalBaldLaden();
+  const gRoh = kalOhneKW((state.kalBald && state.kalBald.liste) || []), gZahl = {}; gRoh.forEach(e => { gZahl[klein(e.titel)] = (gZahl[klein(e.titel)] || 0) + 1; });
+  const gT = gRoh.map(e => { const s = parseD(String(e.start).slice(0, 10)); return {g:e, d:s && s < t ? t : s}; })
+    .filter(x => x.d && dayDiff(t, x.d) <= 14 && gZahl[klein(x.g.titel)] < 3 && !hubT.some(h => iso(h.d) === iso(x.d) && klein(h.k.titel) === klein(x.g.titel)));
+  const tZeit = x => x.g ? (x.g.ganz ? '' : String(x.g.start).slice(11, 16)) : String(x.k.uhrzeit || '');
+  const termine = hubT.concat(gT).sort((a, b) => b.d - a.d || tZeit(b).localeCompare(tZeit(a))), heuteT = termine.filter(x => dayDiff(t, x.d) === 0).length;
+  const gRow = x => { const n = dayDiff(t, x.d); return `<div class="row" data-act="nav" data-p="kalender">${dateBox(x.d)}<span class="t"><i class="p" style="background:${kalFarbe(x.g.farbe)};margin-right:7px;vertical-align:middle"></i>${esc(x.g.titel || '(ohne Titel)')}<br><span class="small mute">${esc([kalZeit(x.g), x.g.ort].filter(Boolean).join(' · '))}</span></span><span class="badge ${n <= 1 ? 'red' : ''}">${rel(n)}</span></div>`; };
   const bald = baldDran(), essen = planOf(planDay(t)), h = new Date().getHours();
   if (!essen && !state.idea) state.idea = pickIdea();
   const idea = state.idea, essenLeer = !essen && !idea;
@@ -762,7 +772,7 @@ function pHeute() {
     </section>` : '', 'Heute zu tun', 'span2'],
     news: [newsTile(), 'Gute Nachricht', ''],
     termine: [termine.length ? `<section class="tile b" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Nächste Termine</p>
-      ${termine.slice(-5).map(terminRow).join('')}
+      ${termine.slice(-6).map(x => x.g ? gRow(x) : terminRow(x)).join('')}
     </section>` : '', 'Nächste Termine', ''],
     essen: [essenLeer ? '' : `<section class="tile" ${tileNav('essen')}><p class="lbl"><span class="dot"></span>Essen heute</p>
       ${essen ? `<p class="idea">${esc(essen)}</p>` : idea ? `<p class="idea">${esc(idea.name)}</p><p class="small mute">${idea.minuten ? esc(idea.minuten) + ' Min · ' : ''}Vorschlag</p>` : '<p class="empty">Noch nichts geplant.</p>'}
@@ -1459,11 +1469,12 @@ document.addEventListener('click', e => {
   const a = el.dataset.act;
   if (a === 'home') { history.replaceState(null, '', location.pathname + '#heute'); location.reload(); }
   else if (a === 'nav') { state.gesamt = false; go(el.dataset.p); }
-  else if (a === 'add') openForm(el.dataset.t);
+  else if (a === 'add') { if (el.dataset.t === 'termine') kalForm(); else openForm(el.dataset.t); }
+  else if (a === 'geb-neu') openForm('termine', null, {art:'Geburtstag'});
   else if (a === 'edit') openForm(el.dataset.t, el.dataset.id);
   else if (a === 'close') closeForm();
   else if (a === 'kal-neu') kalForm();
-  else if (a === 'kal-laden') { state.kal = null; kalLaden(); }
+  else if (a === 'kal-laden') { state.kal = null; state.kalBald = null; kalLaden(); }
   else if (a === 'kal-m') { let mm = state.kalM + +el.dataset.dir, yy = state.kalY; if (mm < 0) { mm = 11; yy--; } if (mm > 11) { mm = 0; yy++; } state.kalY = yy; state.kalM = mm; state.kalSel = null; render(); }
   else if (a === 'kal-heute') { const t = today0(); state.kalY = t.getFullYear(); state.kalM = t.getMonth(); state.kalSel = null; render(); }
   else if (a === 'news-next') { state.newsI = (state.newsI || 0) + 1; render(); }
