@@ -1421,9 +1421,9 @@ function sbKette(P, M, n, stoff, SP, SC, SI, teile, farbe) {
   for (let j = 0; j <= 20; j++) { const w = Math.PI * j / 20; hinten.push([hw * Math.cos(w), yO + .005 * Math.sin(w), (j === 0 ? vorn[N][2] : j === 20 ? vorn[0][2] : zA) - tief * Math.sin(w)]); }
   sbRohr(SP, SC, SI, hinten, .0015, false, [0, 1, 0], glied);
   /* Anhänger */
-  const m = vorn[N / 2], R = .0098, cy = m[1] - R - .0045, cz = m[2] + .002, basis = SP.length / 3, RI = 12, SE = 60;
+  const m = vorn[N / 2], R = .0105, cy = m[1] - R - .0045, cz = m[2] + .002, basis = SP.length / 3, RI = 14, SE = 72;
   for (let seite = 0; seite < 2; seite++) for (let r = 0; r <= RI; r++) for (let k = 0; k < SE; k++) { const rho = r / RI, phi = 2 * Math.PI * k / SE; SP.push(R * rho * Math.cos(phi), cy + R * rho * Math.sin(phi), cz - seite * .003);
-    let h = 150; if (!seite) { const fl = (((phi - rho * 1.1) / (2 * Math.PI / 3)) % 1 + 1) % 1, stein = (r + k) % 2 ? 255 : 190; h = rho > .88 ? 245 : rho < .2 ? stein : rho < .84 && fl < .2 + .34 * rho ? 22 : stein; } SC.push(h, h, h); }
+    let h = 150; if (!seite) { const fl = (((phi - rho * 1.1) / (2 * Math.PI / 3)) % 1 + 1) % 1, stein = (r + k) % 2 ? 255 : 190; const saw = (((phi + .5) / (2 * Math.PI / 3)) % 1 + 1) % 1, rin = .5 + .32 * saw; h = rho > .9 ? 245 : rho > rin ? stein : rho < .17 ? stein : rho < .26 ? 22 : (fl > .42 && fl < .9 && rho < rin - .06) ? stein : 22; } SC.push(h, h, h); }
   const ix = (seite, r, k) => basis + seite * (RI + 1) * SE + r * SE + k % SE;
   for (let seite = 0; seite < 2; seite++) for (let r = 0; r < RI; r++) for (let k = 0; k < SE; k++) SI.push(ix(seite, r, k), ix(seite, r + 1, k), ix(seite, r, k + 1), ix(seite, r, k + 1), ix(seite, r + 1, k), ix(seite, r + 1, k + 1));
   for (let k = 0; k < SE; k++) SI.push(ix(0, RI, k), ix(1, RI, k), ix(0, RI, k + 1), ix(0, RI, k + 1), ix(1, RI, k), ix(1, RI, k + 1));
