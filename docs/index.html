@@ -68,7 +68,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .chk{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid var(--line);background:var(--card2);color:#fff;font-weight:800;font-size:16px;line-height:1;display:inline-grid;place-items:center;cursor:pointer;padding:0}.chk.an{background:var(--or);border-color:var(--or)}
 .fokus.fertig .idea{text-decoration:line-through;color:var(--mute)}
 .gw{display:flex;flex-direction:column;gap:8px}.gwb{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}.gwb .t{flex:1;min-width:0}.gwb.an{border-color:rgba(255,138,31,.5)}
-.woche{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 6px}.wt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-width:0;font:inherit}.wt .wd{font-size:12px;color:var(--mute)}.wt b{font-size:17px}.wt.heute{border-color:var(--or);box-shadow:0 0 14px rgba(255,138,31,.25)}.wt.alt{opacity:.55}.wt .pk{display:flex;gap:3px;height:7px}.p{display:inline-block;width:7px;height:7px;border-radius:50%}.p.bl{background:var(--bl)}.p.or{background:var(--or)}.p.gr{background:#ff4fd8}.wt .ess{font-size:11px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px}@media(max-width:640px){.wt .ess{display:none}}
+.woche{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 6px}.wt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-width:0;font:inherit}.wt .wd{font-size:12px;color:var(--mute)}.wt b{font-size:17px}.wt.heute{border-color:var(--or);box-shadow:0 0 14px rgba(255,138,31,.25)}.wt.alt{opacity:.55}.wt .pk{display:flex;gap:3px;height:7px}.p{display:inline-block;width:7px;height:7px;border-radius:50%}.p.bl{background:var(--bl)}.p.or{background:var(--or)}.p.gr{background:#ff4fd8}.wt .ess{font-size:11px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px}.wt .kt{color:var(--ink)}@media(max-width:640px){.wt .ess{display:none}.wt .ess.kt{display:block;font-size:10px;padding:0 1px}}
 .wleg{margin:0 0 14px;display:flex;gap:12px;flex-wrap:wrap}.wleg .p{margin-right:5px}
 a.wetter{text-decoration:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}a.wetter:active{transform:scale(.99)}.wetter .mehr{color:var(--or);font-weight:600;white-space:nowrap}
 /* Schrift der Begrüßung: Orbitron, frei nach SIL Open Font License 1.1 */
@@ -581,13 +581,15 @@ function kalLegende(tage, y, m) { const c = {};
     const seen = {}; L.forEach(e => { const n = String(e.titel || '').trim(); const id = n.toLowerCase(); if (!n || seen[id]) return; seen[id] = 1; (c[id] = c[id] || {n, f:e.farbe, z:0}).z++; }); });
   const L = Object.values(c).filter(x => x.z > 1 || /arbeit|urlaub|krank|frei|schicht|dienst|schule|uni/i.test(x.n)).sort((a, b) => b.z - a.z || a.n.localeCompare(b.n)).slice(0, 10);
   return L.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">${L.map(x => `<span class="badge" style="display:inline-flex;align-items:center;gap:6px;background:var(--card2);padding:5px 10px"><i style="width:7px;height:7px;border-radius:50%;background:${kalFarbe(x.f)}"></i>${esc(x.n)} <b>${x.z} ${x.z === 1 ? 'Tag' : 'Tage'}</b></span>`).join('')}</div>` : ''; }
+/* Einträge wie „Kalenderwoche 50“ oder „KW 50“ werden im Hub nicht gezeigt */
+const kalOhneKW = L => (L || []).filter(e => !/kalenderwoche|^\s*kw\s*\d+/i.test(e.titel || ''));
 function kalTile() {
   const t = today0(); if (state.kalY == null) { state.kalY = t.getFullYear(); state.kalM = t.getMonth(); }
   if ((!state.kal || state.kal.key !== kalKey()) && !state.kalBusy) kalLaden(true);
   const y = state.kalY, m = state.kalM, k = state.kal && state.kal.key === kalKey() ? state.kal : null;
   const nav = `<div class="mnav" style="margin:0"><button class="ib" data-act="kal-m" data-dir="-1" aria-label="Vormonat">${ico('links')}</button><b style="min-width:120px;text-align:center">${MON[m]} ${y}</b><button class="ib" data-act="kal-m" data-dir="1" aria-label="Nächster Monat">${ico('rechts')}</button></div>`;
   const btns = `<div class="btns" style="margin-top:12px"><button class="btn sm pri" data-act="kal-neu">${ico('plus')}Eintrag</button><button class="btn sm" data-act="kal-heute">Heute</button><button class="btn sm" data-act="kal-laden" ${state.kalBusy ? 'disabled' : ''}>${state.kalBusy ? 'Lade …' : 'Aktualisieren'}</button><a class="btn sm" style="text-decoration:none" href="https://calendar.google.com/calendar/r" target="_blank" rel="noopener">Google Kalender</a></div>`;
-  const tage = k && !k.fehler ? kalProTag((k.liste || []).filter(e => !/^\s*(kalenderwoche|kw)\s*\d+\s*$/i.test(e.titel || ''))) : {};
+  const tage = k && !k.fehler ? kalProTag(kalOhneKW(k.liste)) : {};
   const start = kalStart(y, m), last = new Date(y, m + 1, 0), wochen = Math.ceil((dayDiff(start, last) + 1) / 7);
   let cells = PLAN_TAGE.map(w => `<div class="wd">${w}</div>`).join('');
   for (let i = 0; i < wochen * 7; i++) { const d = addDays(start, i), key = iso(d), L = tage[key] || [], fremd = d.getMonth() !== m;
@@ -647,7 +649,7 @@ function newsTile() {
   const body = !n ? '<p class="empty">Lade gute Nachricht …</p>' : n.fehler ? `<p class="empty">Gerade keine Nachricht. Grund: ${esc(n.fehler)}</p><div class="btns"><button class="btn sm" data-act="news-neu">Nochmal versuchen</button></div>` : !x ? '<p class="empty">Heute wurde noch keine gute Nachricht gefunden.</p><div class="btns"><button class="btn sm" data-act="news-neu">Nochmal schauen</button></div>'
     : `<p class="idea" style="font-size:17px;line-height:1.35">${esc(x.titel)}</p>${x.text ? `<p class="small mute" style="margin-top:6px">${esc(x.text)}</p>` : ''}
       <div class="btns" style="margin-top:12px">${safeU(x.link) ? `<a class="btn sm pri" style="text-decoration:none" href="${safeU(x.link)}" target="_blank" rel="noopener noreferrer">Lesen</a>` : ''}${L.length > 1 ? '<button class="btn sm" data-act="news-next">Noch eine</button>' : ''}</div>`;
-  return `<section class="tile"><p class="lbl"><span class="dot"></span>Gute Nachricht für Deutschland ☀️</p>${body}${x ? `<p class="small mute" style="margin-top:10px">Quelle: ${esc(x.quelle || 'tagesschau.de')}${parseD(x.datum) ? ' · ' + rel(dayDiff(today0(), parseD(x.datum))) : ''}${L.length > 1 ? ` · ${i + 1} von ${L.length}` : ''}</p>` : ''}</section>`;
+  return `<section class="tile" style="align-self:start"><p class="lbl"><span class="dot"></span>Gute Nachricht für Deutschland ☀️</p>${body}${x ? `<p class="small mute" style="margin-top:10px">Quelle: ${esc(x.quelle || 'tagesschau.de')}${parseD(x.datum) ? ' · ' + rel(dayDiff(today0(), parseD(x.datum))) : ''}${L.length > 1 ? ` · ${i + 1} von ${L.length}` : ''}</p>` : ''}</section>`;
 }
 /* Wetter: kommt über deinen Google-Speicher (Ort steht nur dort, nicht hier im öffentlichen Code) */
 const WMO = c => c === 0 ? ['☀️', 'Sonnig'] : c <= 2 ? ['🌤️', 'Leicht bewölkt'] : c === 3 ? ['☁️', 'Bewölkt'] : c <= 48 ? ['🌫️', 'Nebel'] : c <= 57 ? ['🌦️', 'Nieselregen'] : c <= 67 ? ['🌧️', 'Regen'] : c <= 77 ? ['❄️', 'Schnee'] : c <= 82 ? ['🌦️', 'Schauer'] : c <= 86 ? ['🌨️', 'Schneeschauer'] : ['⛈️', 'Gewitter'];
@@ -690,11 +692,13 @@ function gewohnTile() {
 }
 function wochenblick() {
   const t = today0(), ti = iso(t), mo = addDays(t, -((t.getDay() + 6) % 7));
+  if (state.kal && !state.kal.fehler && state.kal.key === t.getFullYear() + '-' + t.getMonth()) state.kalJetzt = kalProTag(kalOhneKW(state.kal.liste));
+  const KT = state.kalJetzt || {};
   return `<div class="woche">${PLAN_TAGE.map((tg, i) => { const d = addDays(mo, i), di = iso(d);
     const n = DB.termine.filter(k => { const x = nextTermin(k), p = parseD(k.datum); return (x && iso(x) === di) || (k.art !== 'Geburtstag' && p && iso(p) === di); }).length;
     const todo = DB.todos.filter(x => !x.erledigt && parseD(x.faellig) && iso(parseD(x.faellig)) === di).length, g = planOf(tg);
-    return `<button class="wt${di === ti ? ' heute' : ''}${d < t ? ' alt' : ''}" data-act="nav" data-p="kalender" aria-label="${WDL[d.getDay()]}"><span class="wd">${tg}</span><b>${d.getDate()}</b><span class="pk">${n ? '<i class="p bl"></i>' : ''}${todo ? '<i class="p or"></i>' : ''}${g ? '<i class="p gr"></i>' : ''}</span><span class="ess">${g ? esc(g) : '&nbsp;'}</span></button>`; }).join('')}</div>
-  <p class="small mute wleg"><span><i class="p bl"></i>Termin</span><span><i class="p or"></i>To-Do</span><span><i class="p gr"></i>Essen geplant</span></p>`;
+    return `<button class="wt${di === ti ? ' heute' : ''}${d < t ? ' alt' : ''}" data-act="nav" data-p="kalender" aria-label="${WDL[d.getDay()]}"><span class="wd">${tg}</span><b>${d.getDate()}</b><span class="pk">${(KT[di] || []).slice(0, 3).map(e => `<i class="p" style="background:${kalFarbe(e.farbe)}"></i>`).join('')}${n ? '<i class="p bl"></i>' : ''}${todo ? '<i class="p or"></i>' : ''}${g ? '<i class="p gr"></i>' : ''}</span><span class="ess kt">${(KT[di] || []).length ? esc(KT[di][0].titel || '') + (KT[di].length > 1 ? ' +' + (KT[di].length - 1) : '') : '&nbsp;'}</span><span class="ess">${g ? esc(g) : '&nbsp;'}</span></button>`; }).join('')}</div>
+  <p class="small mute wleg"><span>Bunte Punkte: dein Kalender</span><span><i class="p bl"></i>Termin im Hub</span><span><i class="p or"></i>To-Do</span><span><i class="p gr"></i>Essen geplant</span></p>`;
 }
 document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault();
@@ -704,8 +708,8 @@ document.addEventListener('submit', e => {
   render();
 });
 /* Reihenfolge der Heute-Kacheln: selbst anordnen, wird als Einstellung gespeichert */
-const HEUTE_STD = ['fokus', 'woche', 'todos', 'duo', 'termine', 'essen', 'vorfreude', 'gewohn', 'bald', 'geld'];
-function heuteOrdnung() { const o = jget('heuteOrdnung', []), a = (Array.isArray(o) ? o : []).filter((k, i, L) => HEUTE_STD.includes(k) && L.indexOf(k) === i); return a.concat(HEUTE_STD.filter(k => !a.includes(k))); }
+const HEUTE_STD = ['fokus', 'woche', 'todos', 'kal', 'news', 'termine', 'essen', 'vorfreude', 'gewohn', 'bald', 'geld'];
+function heuteOrdnung() { const o = jget('heuteOrdnung', []), a = (Array.isArray(o) ? o : []).reduce((r, k) => r.concat(k === 'duo' ? ['kal', 'news'] : [k]), []).filter((k, i, L) => HEUTE_STD.includes(k) && L.indexOf(k) === i); return a.concat(HEUTE_STD.filter(k => !a.includes(k))); }
 function heuteRaster(K) {
   const ord = heuteOrdnung();
   if (!state.ordnen) return `<div class="grid">${ord.map(k => K[k][0]).join('')}</div><div class="btns" style="margin-top:16px;justify-content:center"><button class="btn sm" data-act="ord-an">Kacheln anordnen</button></div>`;
@@ -749,13 +753,14 @@ function pHeute() {
   ${wetterZeile()}
   ${frei}
   ${heuteRaster({
+    kal: [kalTile(), 'Kalender', 'span2'],
     fokus: [fokusTile(), 'Das Eine heute', 'voll'],
     woche: [`<div class="wbox">${wochenblick()}</div>`, 'Wochenblick', 'voll'],
     todos: [todos.length ? `<section class="tile b span2"><p class="lbl"><span class="dot"></span>Heute zu tun</p>
       ${todos.map(todoRow).join('')}
       <div class="btns" style="margin-top:10px">${addBtn('todos', 'To-Do')}<button class="btn sm" data-act="nav" data-p="todos">Alle To-Dos</button></div>
     </section>` : '', 'Heute zu tun', 'span2'],
-    duo: [`<div class="duo">${kalTile()}${newsTile()}</div>`, 'Kalender + Gute Nachricht', 'voll'],
+    news: [newsTile(), 'Gute Nachricht', ''],
     termine: [termine.length ? `<section class="tile b" ${tileNav('termine')}><p class="lbl"><span class="dot"></span>Nächste Termine</p>
       ${termine.slice(-5).map(terminRow).join('')}
     </section>` : '', 'Nächste Termine', ''],
