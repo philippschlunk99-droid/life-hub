@@ -87,6 +87,8 @@ a.wetter{text-decoration:none;color:inherit;cursor:pointer;-webkit-tap-highlight
 .mlogo{--or:#ff8a1f;--or2:#ffb066;--orr:255,138,31}
 main[data-fa] .tile.b:hover,main[data-fa] .tile.b:active{border-color:rgba(var(--orr),.6);box-shadow:0 0 0 1px rgba(var(--orr),.3),0 0 34px rgba(var(--orr),.28)}main[data-fa] .tile.b .lbl .dot{background:var(--or);box-shadow:0 0 8px var(--or)}
 .tile[data-fa],main[data-fa] .tile{border-color:rgba(var(--orr),.28)}.tile[data-fa] .lbl,main[data-fa] .tile .lbl{color:var(--or2)}
+/* Ziele = gruen (positiv): Menue-Knopf, Leiste unten und Reiter */
+.side button[data-p=ziele]:hover,.side button[data-p=ziele].on,.chips button[data-p=ziele]:hover,.chips button[data-p=ziele].on,.chips button[data-p=rauchfrei]:hover,.chips button[data-p=rauchfrei].on{background:rgba(52,199,89,.13);border-color:rgba(52,199,89,.5);color:#5fe07f;box-shadow:0 0 18px rgba(52,199,89,.3)}.bar button[data-p=ziele].on{color:var(--g)}
 .zeit{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);align-items:flex-start}.zeit:first-of-type{border-top:0}.zeit .zk{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:800;color:#06210d}.zeit.da .zk{background:var(--g);border-color:var(--g)}.zeit .zt{flex:1;min-width:0}.zeit .zw{flex:none;font-size:12px;color:var(--mute);text-align:right}
 .span2{grid-column:span 2} @media(max-width:640px){.span2{grid-column:auto}}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:18px;transition:box-shadow .25s,transform .25s,border-color .25s;position:relative}
@@ -763,7 +765,7 @@ document.addEventListener('submit', e => {
 });
 /* Reihenfolge der Heute-Kacheln: selbst anordnen, wird als Einstellung gespeichert */
 /* Farben: Seite -> Farbe, Heute-Kachel -> Farbe (passt zur Seite, zu der die Kachel fuehrt) */
-const SEITE_FA = {steckbrief:'braun', todos:'lila', termine:'rot', emails:'cyan', essen:'pink', sachen:'tuerkis', ziele:'gelb', rauchfrei:'gruen'};
+const SEITE_FA = {steckbrief:'braun', todos:'lila', termine:'rot', emails:'cyan', essen:'pink', sachen:'tuerkis', ziele:'gruen', rauchfrei:'gruen'};
 const HEUTE_FA = {kal:'rot', termine:'rot', woche:'cyan', todos:'lila', news:'gelb', essen:'pink', vorfreude:'tuerkis', gewohn:'indigo'};
 const HEUTE_STD = ['fokus', 'woche', 'todos', 'kal', 'news', 'termine', 'essen', 'vorfreude', 'gewohn', 'bald', 'geld'];
 const FIN_STD = ['konto', 'bargeld', 'ein', 'aus', 'gewinn', 'vorschau', 'chart', 'kat'];
