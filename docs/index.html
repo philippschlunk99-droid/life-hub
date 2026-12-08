@@ -751,8 +751,18 @@ let ordAkt = ORD_SEITE.heute;   // [Name der Einstellung, Standard-Reihenfolge] 
 /* Kacheln lückenlos stapeln: Das Raster hat 2 Pixel hohe Zeilen, jede Kachel belegt so viele, wie sie hoch ist (plus 14 Pixel Abstand).
    So ist jede Kachel nur so hoch wie ihr Inhalt und die nächste rückt nach oben auf. Ändert sich eine Höhe, wird neu gerechnet. */
 function mauerEins(c) { if (!c.parentNode || !c.parentNode.classList || !c.parentNode.classList.contains('grid')) return; const v = 'span ' + Math.max(1, Math.ceil((c.offsetHeight + 14) / 2)); if (c.style.gridRowEnd !== v) c.style.gridRowEnd = v; }
-const mauerRO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => mauerEins(e.target))) : null;
-function mauern() { if (mauerRO) mauerRO.disconnect(); document.querySelectorAll('.grid > *').forEach(c => { mauerEins(c); if (mauerRO) mauerRO.observe(c); }); }
+/* Nach dem Stapeln Lücken schließen: Liegt unter einer Kachel freier Platz bis zur nächsten (zum Beispiel weil eine breite Kachel auf zwei Spalten wartet), wird die obere bis dorthin verlängert. */
+function mauern() { if (mauerRO) mauerRO.disconnect();
+  document.querySelectorAll('.grid').forEach(g => { const K = [...g.children]; K.forEach(c => { c.style.minHeight = ''; }); K.forEach(mauerEins);
+    const R = K.map(c => c.getBoundingClientRect());
+    K.forEach((c, i) => { const o = R[i]; let naechst = Infinity; R.forEach((u, j) => { if (j !== i && u.left < o.right - 1 && o.left < u.right - 1 && u.top >= o.bottom - 1) naechst = Math.min(naechst, u.top); });
+      const luecke = naechst - o.bottom - 14; if (naechst < Infinity && luecke > 3) { c.style.minHeight = Math.floor(o.height + luecke) + 'px'; mauerEins(c); } });
+    K.forEach(c => { c._mh = c.offsetHeight; if (mauerRO) mauerRO.observe(c); }); }); }
+let mauerWartet = 0;
+const mauernBald = () => { if (!mauerWartet) mauerWartet = requestAnimationFrame(() => { mauerWartet = 0; if (!zieh) mauern(); }); };
+// Nur neu rechnen, wenn sich eine Höhe wirklich geändert hat (nicht durch das eigene Verlängern)
+const mauerRO = window.ResizeObserver ? new ResizeObserver(es => { if (es.some(e => e.target.offsetHeight !== e.target._mh)) mauernBald(); }) : null;
+addEventListener('resize', mauernBald);
 /* Fertiges Kachel-Raster einer Seite anordenbar machen: zerlegt den HTML-Text in seine Kacheln (Schlüssel k0, k1, ... in der Reihenfolge im Code). */
 function raster(id, html) { const d = document.createElement('div'); d.innerHTML = html; const K = {};
   [...d.children].forEach((c, i) => { const l = c.querySelector('.lbl, h3'); K['k' + i] = [c.outerHTML, ((l ? l.textContent.trim() : '') || 'Kachel ' + (i + 1)).slice(0, 30), ['span2', 'voll'].filter(x => c.classList.contains(x)).join(' ')]; });
