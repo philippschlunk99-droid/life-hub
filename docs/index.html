@@ -982,24 +982,24 @@ const rauchIdx = (T, y) => { const J = Object.keys(T).map(Number), a = Math.min(
 const rauchStkJahr = (p, y) => { const j = today0().getFullYear(), t = (a, b) => +a > 0 && +b > 0 ? a / b : 0;
   return (t(p.fp, p.fn) + t(p.pp, p.pn)) * rauchIdx(RAUCH_VPI, y) / rauchIdx(RAUCH_VPI, j) + t(p.tp, p.tg) * (+p.gz > 0 ? +p.gz : 0) * rauchIdx(RAUCH_TABAK, y) / rauchIdx(RAUCH_TABAK, j); };
 function rauchRueckTile(stk) {
-  const p = rauchP(), r = jget('rauchRueck', null), ab = r && parseD(r.ab), n = r && +r.n > 0 ? +r.n : 0, t = today0();
+  const p = rauchP(), r = jget('rauchRueck', null), ab0 = r && parseD(r.ab), ab = ab0 ? new Date(ab0.getFullYear(), 0, 1) : null, n = r && +r.n > 0 ? +r.n : 0, t = today0();
   const form = (jahre, proTag) => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:10px">
-      <label class="small mute" style="display:flex;flex-direction:column;gap:4px;justify-content:flex-end">Ich rauche seit etwa (Jahren)<input id="rr-j" class="inp" type="number" min="0" step="0.5" inputmode="decimal" placeholder="z. B. 6" value="${jahre}" style="min-height:38px"></label>
+      <label class="small mute" style="display:flex;flex-direction:column;gap:4px;justify-content:flex-end">Ich rauche seit etwa (Jahren)<input id="rr-j" class="inp" type="number" min="0" step="1" inputmode="numeric" placeholder="z. B. 6" value="${jahre}" style="min-height:38px"></label>
       <label class="small mute" style="display:flex;flex-direction:column;gap:4px;justify-content:flex-end">Im Schnitt am Tag (Stück)<input id="rr-n" class="inp" type="number" min="0" step="1" inputmode="decimal" placeholder="z. B. 10" value="${proTag}" style="min-height:38px"></label></div>
     <div class="btns" style="margin-top:10px"><button class="btn sm pri" data-act="rr-save">Ausrechnen</button>${ab && n ? '<button class="btn sm" data-act="rr-edit">Abbrechen</button>' : ''}</div>`;
-  if (!ab || !n) return `<section class="tile"><p class="lbl">Rückblick · Schätzung</p><p class="small">Trag ein, seit wann du ungefähr rauchst und wie viel am Tag. Dann siehst du, was bisher zusammengekommen ist. Frühere Jahre werden mit den damaligen Preisen gerechnet.</p>${form('', '')}</section>`;
+  if (!ab || !n) return `<section class="tile"><p class="lbl">Rückblick · Schätzung</p><p class="small">Trag ein, seit wann du ungefähr rauchst und wie viel am Tag. Dann siehst du, was bisher zusammengekommen ist. Gerechnet wird immer ab Jahresanfang und mit den damaligen Preisen.</p>${form('', '')}</section>`;
   const J = []; for (let y = ab.getFullYear(); y <= t.getFullYear(); y++) { const von = y === ab.getFullYear() ? ab : new Date(y, 0, 1), bis = y === t.getFullYear() ? t : new Date(y + 1, 0, 1), tage = Math.max(0, dayDiff(von, bis)), c = rauchStkJahr(p, y); if (tage) J.push({y, st:tage * n, c, geld:tage * n * c}); }
   const stueck = Math.round(J.reduce((a, x) => a + x.st, 0)), geld = J.reduce((a, x) => a + x.geld, 0), jahre = Math.max(0, dayDiff(ab, t)) / 365.25;
   const ganz = x => Math.round(x).toLocaleString('de-DE'), j1 = (Math.round(jahre * 10) / 10).toLocaleString('de-DE'), ct = x => (Math.round(x * 1000) / 10).toLocaleString('de-DE');
   return `<section class="tile"><p class="lbl">Rückblick · Schätzung</p>
-    <p class="num m neg">${EUR.format(Math.round(geld))}</p><p class="small mute">ungefähr ausgegeben in ${j1} Jahren</p>
+    <p class="num m neg">${EUR.format(Math.round(geld))}</p><p class="small mute">ungefähr ausgegeben seit Anfang ${ab.getFullYear()}</p>
     <div class="row" style="padding:8px 0 0"><span class="t small">Zigaretten insgesamt</span><span class="small"><b>${ganz(stueck)}</b></span></div>
     <div class="row" style="padding:2px 0 0"><span class="t small">Tabak insgesamt</span><span class="small">${(+p.gz > 0 ? Math.round(stueck * p.gz / 100) / 10 : 0).toLocaleString('de-DE')} kg</span></div>
     <div class="row" style="padding:2px 0 0"><span class="t small">Mit heutigen Preisen wären es</span><span class="small mute">${EUR.format(Math.round(stueck * stk))}</span></div>
     <p class="small mute" style="margin-top:10px">Jahr für Jahr · neueste oben</p>
     ${J.slice().reverse().map(x => `<div class="row" style="padding:2px 0 0"><span class="t small">${x.y}${x.y === ab.getFullYear() && (ab.getMonth() || ab.getDate() > 1) ? ` <span class="mute">(erst ab ${ab.getDate()}. ${MON[ab.getMonth()]})</span>` : x.y === t.getFullYear() ? ' <span class="mute">(bis heute)</span>' : ''} <span class="mute">· ${ct(x.c)} Cent je Stück</span></span><span class="small neg">${money(x.geld)}</span></div>`).join('')}
-    <p class="small mute" style="margin-top:8px">Gerechnet mit ${n} Stück am Tag seit ${MON[ab.getMonth()]} ${ab.getFullYear()}. Der Tabakpreis je Jahr folgt dem amtlichen Durchschnittspreis für Drehtabak (Statistisches Bundesamt), umgerechnet auf deinen heutigen Preis. Filter und Papes folgen der allgemeinen Teuerung. ${t.getFullYear()} ist noch geschätzt.</p>
-    ${state.rrEdit ? form(j1.replace(',', '.'), n) : '<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="rr-edit">Angaben ändern</button></div>'}</section>`;
+    <p class="small mute" style="margin-top:8px">Gerechnet mit ${n} Stück am Tag ab dem 1. Januar ${ab.getFullYear()}, also immer mit ganzen Jahren. Der Tabakpreis je Jahr folgt dem amtlichen Durchschnittspreis für Drehtabak (Statistisches Bundesamt), umgerechnet auf deinen heutigen Preis. Filter und Papes folgen der allgemeinen Teuerung. ${t.getFullYear()} ist noch geschätzt.</p>
+    ${state.rrEdit ? form(t.getFullYear() - ab.getFullYear(), n) : '<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="rr-edit">Angaben ändern</button></div>'}</section>`;
 }
 function pRauchen() {
   const p = rauchP(), L = rauchLog(), t = today0(), stk = rauchStk(p);
@@ -2038,7 +2038,7 @@ document.addEventListener('click', e => {
   else if (a === 'bez-toggle') { const an = el.dataset.an === '1'; setSetting(el.dataset.k, (an ? 'N' : 'J') + bezYM()); render(); toast(an ? 'Markierung entfernt' : 'Als bezahlt markiert'); }
   else if (a === 'rauch-plus' || a === 'rauch-minus') { const L = rauchLog(), h = iso(today0()), alt = iso(addDays(today0(), -90)); L[h] = Math.max(0, (+L[h] || 0) + (a === 'rauch-plus' ? 1 : -1)); Object.keys(L).forEach(d => { if (d < alt) delete L[d]; }); setSetting('rauchLog', JSON.stringify(L)); render(); }
   else if (a === 'rr-edit') { state.rrEdit = !state.rrEdit; render(); }
-  else if (a === 'rr-save') { const j = +String($('#rr-j').value).replace(',', '.'), n = +String($('#rr-n').value).replace(',', '.'); if (!(j > 0) || !(n > 0)) { toast('Bitte beide Felder mit einer Zahl füllen'); return; } setSetting('rauchRueck', JSON.stringify({ab:iso(addDays(today0(), -Math.round(j * 365.25))), n})); state.rrEdit = false; render(); }
+  else if (a === 'rr-save') { const j = +String($('#rr-j').value).replace(',', '.'), n = +String($('#rr-n').value).replace(',', '.'); if (!(j > 0) || !(n > 0)) { toast('Bitte beide Felder mit einer Zahl füllen'); return; } setSetting('rauchRueck', JSON.stringify({ab:iso(new Date(today0().getFullYear() - Math.round(j), 0, 1)), n})); state.rrEdit = false; render(); }
   else if (a === 'rauch-edit') { state.rauchEdit = !state.rauchEdit; render(); }
   else if (a === 'rauch-save') { const o = {}; for (const [k] of RAUCH_FELDER) { const v = +String($('#rau-' + k).value).replace(',', '.'); if (!(v > 0)) { toast('Bitte alle Felder mit einer Zahl füllen'); return; } o[k] = v; } setSetting('rauchen', JSON.stringify(o)); state.rauchEdit = false; render(); toast('Preise gespeichert'); }
   else if (a === 'bst-save') { const v = String($('#bst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('bargeld', r2(+v) + '|' + iso(today0()) + '|' + Date.now()); render(); toast('Bargeld gespeichert'); }
