@@ -44,6 +44,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
   .bar{display:none}
   .side{display:flex;flex-direction:column;gap:2px;width:236px;flex:none;position:sticky;top:0;height:100vh;padding:24px 14px;border-right:1px solid var(--line);background:#0e0e11}
   .side .logo{font-weight:700;font-size:19px;padding:4px 12px 20px;display:flex;align-items:center;gap:10px}
+  .side .logo .lg{width:30px;height:30px;border-radius:8px;box-shadow:0 0 16px rgba(47,140,255,.55)}
   .side .logo b{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--r),var(--or) 55%,var(--bl));box-shadow:0 0 18px rgba(var(--orr),.55)}
   .side .grp{font-size:12px;color:var(--mute);padding:14px 12px 4px;opacity:.8}
   .side button{display:flex;align-items:center;gap:12px;background:none;border:0;padding:11px 12px;border-radius:12px;color:var(--mute);cursor:pointer;text-align:left;font-size:15px}
@@ -193,6 +194,7 @@ body:not(.offen) input.gf:not(:focus){-webkit-text-security:disc}
 .plan .row select{max-width:62%}
 .empty{color:var(--mute);font-size:14px;padding:8px 0}
 .mlogo{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0 0 14px;font-weight:700;font-size:16px;cursor:pointer;color:var(--ink)}
+.mlogo .lg{width:24px;height:24px;border-radius:6px;box-shadow:0 0 12px rgba(47,140,255,.5)}
 .mlogo b{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,var(--r),var(--or) 55%,var(--bl));box-shadow:0 0 14px rgba(var(--orr),.5)}
 @media(min-width:900px){.mlogo{display:none}}
 .loading{display:grid;place-items:center;height:60vh;color:var(--mute)}
@@ -547,7 +549,7 @@ const amt = b => `<span class="a ${b < 0 ? 'neg' : 'pos'}">${plus(b)}</span>`;
 const dateBox = d => `<div class="date">${WD[d.getDay()]}<b>${d.getDate()}</b></div>`;
 const occRow = o => `<div class="row" data-act="edit" data-t="${o.t}" data-id="${esc(o.id)}">${dateBox(o.d)}<span class="t">${esc(o.name)}${o.zweck ? `<br><span class="small mute" style="opacity:.8">${esc(o.zweck)}</span>` : ''}${o.kat ? `<br><span class="small ${o.kat === 'Offen' ? 'acc' : 'mute'}">${esc(o.kat === 'Offen' ? 'Kategorie fehlt' : o.kat)}</span>` : o.art ? `<br><span class="small ${o.faellig ? 'acc' : 'mute'}">${esc(o.art === 'Rate' ? 'Schulden-Rate' : o.art)} · ${o.echt ? (o.betrag > 0 ? 'eingegangen' : 'abgebucht') : o.faellig ? (o.betrag > 0 ? 'noch nicht da' : 'noch nicht abgebucht') : 'kommt automatisch'}</span>` : ''}</span>${amt(o.betrag)}</div>`;
 const chips = () => GROUP(state.page) ? `<div class="chips">${GROUP(state.page).map(p => `<button data-act="nav" data-p="${p}"${SEITE_FA[p] ? ` data-fa="${SEITE_FA[p]}"` : ''} class="${state.page === p ? 'on' : ''}">${TITLE[p]}</button>`).join('')}</div>` : '';
-const head = (title, sub, right = '') => `<button class="mlogo" data-act="home" aria-label="Neu laden und zu Heute"><b></b>Life Hub</button>${chips()}<header class="hd"><div>${sub ? `<p class="mute">${sub}</p>` : ''}<h1>${title}</h1></div>${right}</header>`;
+const head = (title, sub, right = '') => `<button class="mlogo" data-act="home" aria-label="Neu laden und zu Heute"><img class="lg" src="logo-klein.png" alt="">Life Hub</button>${chips()}<header class="hd"><div>${sub ? `<p class="mute">${sub}</p>` : ''}<h1>${title}</h1></div>${right}</header>`;
 const addBtn = (t, label) => `<button class="btn pri" data-act="add" data-t="${t}">${ico('plus')}${label}</button>`;
 
 /* Alltag-Helfer */
@@ -1939,7 +1941,7 @@ const RENDER = {ziele:pZiele, rauchfrei:pRauchfrei, steckbrief:pSteckbrief, heut
 const MEHR = ['dokumente','backup','einstellungen'];
 const BEREICHE = [['heute','Heute','heute',['heute']],['ich','Ich','ich',ALLTAG],['finanzen','Finanzen','finanzen',GELD],['ziele','Ziele','ziel',ZIELE],['verwaltung','Verwaltung','mehr',MEHR]];
 function navHTML() {
-  $('#side').innerHTML = `<div class="logo" data-act="home" role="button" tabindex="0" title="Neu laden und zu Heute" style="cursor:pointer"><b></b>Life Hub</div>` + BEREICHE.map(([g, l, i, subs]) => `<button data-act="nav" data-p="${subs[0]}" class="${subs.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
+  $('#side').innerHTML = `<div class="logo" data-act="home" role="button" tabindex="0" title="Neu laden und zu Heute" style="cursor:pointer"><img class="lg" src="logo-klein.png" alt="">Life Hub</div>` + BEREICHE.map(([g, l, i, subs]) => `<button data-act="nav" data-p="${subs[0]}" class="${subs.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
   $('#bar').innerHTML = BEREICHE.map(([g, l, i, subs]) => `<button data-act="nav" data-p="${subs[0]}" class="${subs.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
 }
 function render() {
