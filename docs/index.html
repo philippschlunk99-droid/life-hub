@@ -99,6 +99,9 @@ a.wetter{text-decoration:none;color:inherit;cursor:pointer;-webkit-tap-highlight
 .lbl{font-size:13px;color:var(--mute);margin-bottom:6px}
 .num{font-size:clamp(34px,7vw,54px);font-weight:700;letter-spacing:-.03em;line-height:1.05;white-space:nowrap;font-variant-numeric:tabular-nums}
 .num.m{font-size:28px}
+.gh{white-space:nowrap} .ghs{display:inline-block;transform:translateY(.16em);letter-spacing:.06em} .ghv{display:none} body.offen .ghv{display:inline} body.offen .ghs{display:none}
+.auge{background:none;border:0;color:inherit;opacity:.75;cursor:pointer;padding:4px 2px 4px 6px;margin:-4px 0;vertical-align:middle;line-height:0;font:inherit}
+.auge .ico{width:max(16px,.72em);height:max(16px,.72em)} .auge .zu{display:none} body.offen .auge .zu{display:inline}
 .split{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px;color:var(--mute)}
 .split i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 .split i.g{background:var(--g)} .split i.r{background:var(--r)}
@@ -522,7 +525,10 @@ function pickIdea(exclude) {
 
 /* ============ Seiten ============ */
 const tileNav = p => `data-act="nav" data-p="${p}"`;
-const amt = b => `<span class="a ${b < 0 ? 'neg' : 'pos'}">${b < 0 ? '−' : '+'}${money(Math.abs(b))}</span>`;
+// Einnahmen und Kontostände: erst **** zeigen, das Auge deckt alle auf (body.offen)
+const geheim = t => `<span class="gh"><span class="ghs">****</span><span class="ghv">${t}</span><button type="button" class="auge" data-act="auge" aria-label="Betrag zeigen oder verbergen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/><path class="zu" d="M4 4l16 16"/></svg></button></span>`;
+const plus = n => n >= 0 ? geheim('+' + money(n)) : '−' + money(-n);
+const amt = b => `<span class="a ${b < 0 ? 'neg' : 'pos'}">${plus(b)}</span>`;
 const dateBox = d => `<div class="date">${WD[d.getDay()]}<b>${d.getDate()}</b></div>`;
 const occRow = o => `<div class="row" data-act="edit" data-t="${o.t}" data-id="${esc(o.id)}">${dateBox(o.d)}<span class="t">${esc(o.name)}${o.zweck ? `<br><span class="small mute" style="opacity:.8">${esc(o.zweck)}</span>` : ''}${o.kat ? `<br><span class="small ${o.kat === 'Offen' ? 'acc' : 'mute'}">${esc(o.kat === 'Offen' ? 'Kategorie fehlt' : o.kat)}</span>` : o.art ? `<br><span class="small ${o.faellig ? 'acc' : 'mute'}">${esc(o.art === 'Rate' ? 'Schulden-Rate' : o.art)} · ${o.echt ? (o.betrag > 0 ? 'eingegangen' : 'abgebucht') : o.faellig ? (o.betrag > 0 ? 'noch nicht da' : 'noch nicht abgebucht') : 'kommt automatisch'}</span>` : ''}</span>${amt(o.betrag)}</div>`;
 const chips = () => GROUP(state.page) ? `<div class="chips">${GROUP(state.page).map(p => `<button data-act="nav" data-p="${p}" class="${state.page === p ? 'on' : ''}">${TITLE[p]}</button>`).join('')}</div>` : '';
@@ -853,8 +859,8 @@ function pHeute() {
       ${bald.slice(-5).map(x => `<div class="row" data-act="nav" data-p="${x.pg}"><span class="t">${esc(x.txt)}<br><span class="small mute">${x.sub}</span></span><span class="badge ${dayDiff(t, x.d) <= 14 ? 'red' : 'or'}">${rel(dayDiff(t, x.d))}</span></div>`).join('')}
     </section>` : '', 'Bald dran', ''],
     geld: [`<section class="tile" ${tileNav('finanzen')}><p class="lbl"><span class="dot"></span>Geld im ${MON[t.getMonth()]}</p>
-      ${(() => { const ks = kontostand(); return ks ? `<p class="num m ${ks.b >= 0 ? 'blu' : 'neg'}">${money(ks.b)}</p><p class="small mute">Kontostand</p>` : ''; })()}
-      <p class="small" style="margin-top:6px">${f.restBis >= 0 ? 'Gewinn' : 'Verlust'} live: <b class="${f.restBis >= 0 ? 'pos' : 'neg'}">${f.restBis >= 0 ? '+' : '−'}${money(Math.abs(f.restBis))}</b> · Ende ${MON[t.getMonth()]}: <span class="${f.rest >= 0 ? 'pos' : 'neg'}">${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</span></p>
+      ${(() => { const ks = kontostand(); return ks ? `<p class="num m ${ks.b >= 0 ? 'blu' : 'neg'}">${geheim(money(ks.b))}</p><p class="small mute">Kontostand</p>` : ''; })()}
+      <p class="small" style="margin-top:6px">${f.restBis >= 0 ? 'Gewinn' : 'Verlust'} live: <b class="${f.restBis >= 0 ? 'pos' : 'neg'}">${plus(f.restBis)}</b> · Ende ${MON[t.getMonth()]}: <span class="${f.rest >= 0 ? 'pos' : 'neg'}">${plus(f.rest)}</span></p>
       ${next ? `<p class="small" style="margin-top:10px">Nächste Abbuchung: <b>${esc(next.name)}</b> <span class="neg">${money(-next.betrag)}</span> ${rel(dayDiff(t, next.d))}</p>` : ''}
       ${weekSum > ws ? `<div class="warn">In 7 Tagen gehen ${money(weekSum)} raus.</div>` : ''}
       ${t.getDay() === 1 && (() => { const lb = lastBuchung(); return !lb || (t - lb) / 864e5 >= 5; })() ? '<div class="warn">Montag: Kontoauszug holen und importieren.</div>' : ''}
@@ -910,7 +916,7 @@ function pKalender() {
     const L = byDay[d] || [], out = L.filter(o => o.betrag < 0).reduce((a, o) => a - o.betrag, 0), inn = L.filter(o => o.betrag > 0).reduce((a, o) => a + o.betrag, 0);
     const isT = y === t.getFullYear() && m === t.getMonth() && d === t.getDate();
     cells += `<div class="d ${isT ? 'today' : ''} ${state.calSel === d ? 'sel' : ''} ${out > ws ? 'heavy' : ''}" data-act="cal-day" data-d="${d}"><span class="n">${d}</span>
-      ${out ? `<span class="s neg">−${Math.round(out)} €</span>` : ''}${inn ? `<span class="s pos">+${Math.round(inn)} €</span>` : ''}
+      ${out ? `<span class="s neg">−${Math.round(out)} €</span>` : ''}${inn ? `<span class="s pos"><span class="ghs">****</span><span class="ghv">+${Math.round(inn)} €</span></span>` : ''}
       ${L.slice(0, 2).map(o => `<span class="nm">${esc(o.name)}</span>`).join('')}</div>`;
   }
   const list = (state.calSel ? occ.filter(o => o.d.getDate() === state.calSel) : occ).slice().sort((a, b) => b.d - a.d);
@@ -934,7 +940,7 @@ const dayLbl = d => { const n = dayDiff(today0(), d); return n === 0 ? 'Heute' :
 function dayGroups(L, desc) {
   const g = {}; L.forEach(o => { const k = iso(o.d); (g[k] = g[k] || []).push(o); });
   return Object.keys(g).sort((a, b) => desc ? (a < b ? 1 : -1) : (a < b ? -1 : 1)).map(k => { const R = g[k], sum = R.reduce((a, o) => a + o.betrag, 0);
-    return `<div style="display:flex;justify-content:space-between;align-items:baseline;margin:16px 4px 6px"><p class="lbl" style="margin:0">${dayLbl(parseD(k))}</p><span class="small ${sum < 0 ? 'neg' : 'pos'}">${sum < 0 ? '−' : '+'}${money(Math.abs(sum))}</span></div>
+    return `<div style="display:flex;justify-content:space-between;align-items:baseline;margin:16px 4px 6px"><p class="lbl" style="margin:0">${dayLbl(parseD(k))}</p><span class="small ${sum < 0 ? 'neg' : 'pos'}">${plus(sum)}</span></div>
     <div class="tile" style="padding:6px 18px">${R.map(occRow).join('')}</div>`; }).join('');
 }
 // Zeitpunkt: ein Stand gilt ab dem Speichern. Buchungen am Stichtag zählen nur, wenn sie nach dem Speichern angelegt wurden (Zeitstempel steckt am Anfang der ID).
@@ -957,7 +963,7 @@ function umschlagBlock(us) { const days = Math.round((today0() - us.d) / 8640000
     return `<div style="min-width:0;text-align:center;border:1px solid ${!leer && k === cur ? 'var(--g)' : 'var(--line)'};border-radius:10px;padding:6px 4px"><div class="small mute" style="white-space:nowrap">Woche ${k}</div><b class="${rest >= 0 ? 'pos' : 'neg'}" style="font-size:15px;white-space:nowrap">${geldKurz(rest)}</b></div>`; }).join('');
   return `<p class="small mute" style="margin-top:12px">Umschläge${leer ? ' · leer, bitte neu füllen' : ''}</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px;margin-top:4px">${boxen}</div>`; }
 const bargeldTile = () => { const bs = bargeldStand(), us = umschlagStand(); return `<section class="tile g"><p class="lbl"><span class="dot"></span>Bargeld zu Hause</p>${bs ? `<p class="num m ${bs.b >= 0 ? 'pos' : 'neg'}">${money(bs.b)}</p><p class="small mute">Stand ${fmtD(bs.d)}${bs.b !== bs.basis ? ' + neue Buchungen' : ''}</p>` : '<p class="empty">Noch kein Stand. Unten eintragen.</p>'}${us ? umschlagBlock(us) : ''}<p class="small mute" style="margin-top:12px">Bargeld heute (€)</p><div class="zeile" style="margin-top:4px"><input id="bst" class="inp" type="number" step="0.01" inputmode="decimal" placeholder="z. B. 120" value="${bs ? esc(bs.basis) : ''}" style="min-height:38px"><button class="btn sm" data-act="bst-save">Speichern</button></div><p class="small mute" style="margin-top:10px">5 Umschläge, je Umschlag (€)</p><div class="zeile" style="margin-top:4px"><input id="ums" class="inp" type="number" step="1" inputmode="decimal" placeholder="z. B. 100" value="${us ? esc(us.per) : ''}" style="min-height:38px"><button class="btn sm" data-act="ums-fill" style="white-space:nowrap">Umschläge füllen</button></div></section>`; };
-const kontoTile = () => { const ks = kontostand(), bs = bargeldStand(); return `<section class="tile b"><p class="lbl"><span class="dot"></span>Kontostand</p>${ks ? `<p class="num m ${ks.b >= 0 ? 'blu' : 'neg'}">${money(ks.b)}</p><p class="small mute">Stand ${fmtD(ks.d)}${ks.b !== ks.basis ? ' + neue Buchungen' : ''}</p>${bs ? `<p class="small mute" style="margin-top:8px">Bargeld: <b>${money(bs.b)}</b></p><p class="small mute" style="margin-top:2px;opacity:.75">zusammen: ${money(ks.b + bs.b)}</p>` : ''}` : '<p class="empty">Unten bei „Vorschau“ eintragen.</p>'}</section>`; };
+const kontoTile = () => { const ks = kontostand(), bs = bargeldStand(); return `<section class="tile b"><p class="lbl"><span class="dot"></span>Kontostand</p>${ks ? `<p class="num m ${ks.b >= 0 ? 'blu' : 'neg'}">${geheim(money(ks.b))}</p><p class="small mute">Stand ${fmtD(ks.d)}${ks.b !== ks.basis ? ' + neue Buchungen' : ''}</p>${bs ? `<p class="small mute" style="margin-top:8px">Bargeld: <b>${money(bs.b)}</b></p><p class="small mute" style="margin-top:2px;opacity:.75">zusammen: ${geheim(money(ks.b + bs.b))}</p>` : ''}` : '<p class="empty">Unten bei „Vorschau“ eintragen.</p>'}</section>`; };
 /* Rauchen: Preise fürs Selbstdrehen und ein Zähler pro Tag (Einstellungen „rauchen“ und „rauchLog“, nur im privaten Speicher) */
 const rauchP = () => { const d = jget('rauchen', null); return d && typeof d === 'object' ? d : null; };
 const rauchLog = () => { const d = jget('rauchLog', {}); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; };
@@ -1046,16 +1052,16 @@ function pGesamt() {
   if (!U.length) return `${head('Gesamtübersicht', 'Alles seit dem ersten Import', back)}<p class="empty">Noch keine Umsätze. Importiere deine Norisbank-CSV.</p>`;
   return `${head('Gesamtübersicht', `Alle echten Buchungen vom ${fmtD(first)} bis ${fmtD(last)} · ohne eigene Umbuchungen`, back)}
   ${raster('gesamt', `
-    <section class="tile"><p class="lbl">Gesamt eingenommen</p><p class="num m pos">${money(ein)}</p></section>
+    <section class="tile"><p class="lbl">Gesamt eingenommen</p><p class="num m pos">${geheim(money(ein))}</p></section>
     <section class="tile rd"><p class="lbl"><span class="dot"></span>Gesamt ausgegeben</p><p class="num m neg">${money(aus)}</p></section>
-    <section class="tile"><p class="lbl">Unterm Strich</p><p class="num m ${ein - aus >= 0 ? 'pos' : 'neg'}">${ein - aus >= 0 ? '+' : '−'}${money(Math.abs(ein - aus))}</p><p class="small mute">${U.length} Buchungen</p></section>
+    <section class="tile"><p class="lbl">Unterm Strich</p><p class="num m ${ein - aus >= 0 ? 'pos' : 'neg'}">${plus(ein - aus)}</p><p class="small mute">${U.length} Buchungen</p></section>
   `)}
-  <h2>Nach Jahren</h2><div class="tile">${Object.keys(byY).sort().reverse().map(k => `<div class="row"><span class="t"><b>${k}</b></span><span class="small"><span class="pos">+${money(byY[k].e)}</span> · <span class="neg">−${money(byY[k].a)}</span></span></div>`).join('')}</div>
+  <h2>Nach Jahren</h2><div class="tile">${Object.keys(byY).sort().reverse().map(k => `<div class="row"><span class="t"><b>${k}</b></span><span class="small"><span class="pos">${geheim('+' + money(byY[k].e))}</span> · <span class="neg">−${money(byY[k].a)}</span></span></div>`).join('')}</div>
   <h2>Wohin das meiste Geld geht</h2><div class="tile">${top.map(([k, v]) => `<div style="padding:7px 0"><div class="row" style="padding:0"><span class="t">${esc(k)}</span><span class="a neg">${money(v)}</span></div><div class="prog" style="margin:6px 0 0"><i style="width:${v / top[0][1] * 100}%;background:linear-gradient(90deg,var(--r),var(--or))"></i></div></div>`).join('')}</div>
   <h2>Jeder Monat</h2><div class="tile">${MS.map(k => { const x = byM[k], sal = x.e - x.a; return `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
-    <div class="row" style="padding:0;border:0"><span class="t"><b>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</b></span><span class="a ${sal >= 0 ? 'pos' : 'neg'}">${sal >= 0 ? '+' : '−'}${money(Math.abs(sal))}</span></div>
+    <div class="row" style="padding:0;border:0"><span class="t"><b>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</b></span><span class="a ${sal >= 0 ? 'pos' : 'neg'}">${plus(sal)}</span></div>
     <div style="display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;margin-top:6px" class="small">
-      <span class="mute">rein</span><div class="prog" style="margin:0;height:6px"><i style="width:${x.e / mx * 100}%;background:var(--g)"></i></div><span class="pos">${money(x.e)}</span>
+      <span class="mute">rein</span><div class="prog" style="margin:0;height:6px"><i style="width:${x.e / mx * 100}%;background:var(--g)"></i></div><span class="pos">${geheim(money(x.e))}</span>
       <span class="mute">raus</span><div class="prog" style="margin:0;height:6px"><i style="width:${x.a / mx * 100}%;background:var(--r)"></i></div><span class="neg">${money(x.a)}</span></div></div>`; }).join('')}</div>`;
 }
 
@@ -1068,14 +1074,14 @@ function pJahr() {
   return `${head('Finanzen', 'Jahresübersicht', nav)}
   ${raster('jahr', `
     ${kontoTile()}
-    <section class="tile"><p class="lbl">Einnahmen ${y}</p><p class="num m pos">${money(ein)}</p></section>
+    <section class="tile"><p class="lbl">Einnahmen ${y}</p><p class="num m pos">${geheim(money(ein))}</p></section>
     <section class="tile"><p class="lbl">Ausgaben ${y}</p><p class="num m neg">${money(aus)}</p></section>
-    <section class="tile ${gv >= 0 ? '' : 'rd'}"><p class="lbl">${gv >= 0 ? 'Gewinn' : 'Verlust'} ${y}</p><p class="num m ${gv >= 0 ? 'pos' : 'neg'}">${gv >= 0 ? '+' : '−'}${money(Math.abs(gv))}</p></section>
+    <section class="tile ${gv >= 0 ? '' : 'rd'}"><p class="lbl">${gv >= 0 ? 'Gewinn' : 'Verlust'} ${y}</p><p class="num m ${gv >= 0 ? 'pos' : 'neg'}">${plus(gv)}</p></section>
     <section class="tile span2"><p class="lbl">${y} · <span class="pos">Einnahmen</span> und <span class="neg">Ausgaben</span> · Monat antippen</p>
-      <div class="chart">${M.map(x => `<div class="c ${y === t.getFullYear() && x.m === t.getMonth() ? 'on' : ''}" data-act="fin-goto" data-m="${x.m}" style="cursor:pointer" title="${MON[x.m]}: +${money(x.f.ein)} / −${money(x.f.aus)}"><div class="bars"><i class="g" style="height:${x.f.ein / max * 100}%"></i><i class="r" style="height:${x.f.aus / max * 100}%"></i></div><span>${MON[x.m].slice(0, 3)}</span></div>`).join('')}</div></section>
+      <div class="chart">${M.map(x => `<div class="c ${y === t.getFullYear() && x.m === t.getMonth() ? 'on' : ''}" data-act="fin-goto" data-m="${x.m}" style="cursor:pointer" title="${MON[x.m]}: −${money(x.f.aus)}"><div class="bars"><i class="g" style="height:${x.f.ein / max * 100}%"></i><i class="r" style="height:${x.f.aus / max * 100}%"></i></div><span>${MON[x.m].slice(0, 3)}</span></div>`).join('')}</div></section>
     <section class="tile"><p class="lbl">Ausgaben nach Kategorie</p>${Object.entries(byKat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row"><span class="t">${esc(k)}</span><span class="a neg">${money(v)}</span></div>`).join('') || '<p class="empty">Noch keine.</p>'}</section>
   `)}
-  <h2>Monate</h2><div class="tile">${M.slice().reverse().filter(x => x.f.ein || x.f.aus).map(x => { const g = x.f.ein - x.f.aus; return `<div class="row" data-act="fin-goto" data-m="${x.m}" style="cursor:pointer"><span class="t"><b>${MON[x.m]}</b><br><span class="small mute">+${money(x.f.ein)} · −${money(x.f.aus)}</span></span><span class="a ${g >= 0 ? 'pos' : 'neg'}">${g >= 0 ? 'Gewinn +' : 'Verlust −'}${money(Math.abs(g))}</span></div>`; }).join('') || '<p class="empty">Keine Daten in diesem Jahr.</p>'}</div>`;
+  <h2>Monate</h2><div class="tile">${M.slice().reverse().filter(x => x.f.ein || x.f.aus).map(x => { const g = x.f.ein - x.f.aus; return `<div class="row" data-act="fin-goto" data-m="${x.m}" style="cursor:pointer"><span class="t"><b>${MON[x.m]}</b><br><span class="small mute">${geheim('+' + money(x.f.ein))} · −${money(x.f.aus)}</span></span><span class="a ${g >= 0 ? 'pos' : 'neg'}">${g >= 0 ? 'Gewinn ' : 'Verlust '}${plus(g)}</span></div>`; }).join('') || '<p class="empty">Keine Daten in diesem Jahr.</p>'}</div>`;
 }
 
 function pFinanzen() {
@@ -1094,25 +1100,25 @@ function pFinanzen() {
   const prog = [0, 1, 2].map(k => { const end = new Date(t.getFullYear(), t.getMonth() + k + 1, 0); const L = kommt.filter(o => o.d <= end);
     return {end, ein:L.filter(o => o.betrag > 0).reduce((a, o) => a + o.betrag, 0), aus:L.filter(o => o.betrag < 0).reduce((a, o) => a - o.betrag, 0)}; });
   const vorschau = isCur ? `<section class="tile span2 b"><p class="lbl"><span class="dot"></span>Vorschau · wenn alles so bleibt</p>
-      ${prog.slice().reverse().map(x => `<div class="row"><span class="t">Bis Ende ${MON[x.end.getMonth()]}<br><span class="small mute">+${money(x.ein)} rein · −${money(x.aus)} fest raus</span></span>${ks ? `<span class="a ${ks.b + x.ein - x.aus >= 0 ? 'blu' : 'neg'}" style="font-weight:700">${money(ks.b + x.ein - x.aus)}</span>` : amt(x.ein - x.aus)}</div>`).join('')}
+      ${prog.slice().reverse().map(x => `<div class="row"><span class="t">Bis Ende ${MON[x.end.getMonth()]}<br><span class="small mute">${geheim('+' + money(x.ein))} rein · −${money(x.aus)} fest raus</span></span>${ks ? `<span class="a ${ks.b + x.ein - x.aus >= 0 ? 'blu' : 'neg'}" style="font-weight:700">${geheim(money(ks.b + x.ein - x.aus))}</span>` : amt(x.ein - x.aus)}</div>`).join('')}
       <div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap"><span class="small mute">Kontostand heute</span><input id="kst" class="inp" type="number" step="0.01" inputmode="decimal" placeholder="z. B. 850" value="${ks ? esc(ks.b) : ''}" style="width:140px;min-height:38px"><button class="btn sm" data-act="kst-save">Speichern</button>${ks && ks.d ? `<span class="small mute">Stand ${fmtD(ks.d)}</span>` : ''}</div>
       <p class="small mute" style="margin-top:6px">Mit Kontostand siehst du, wie viel du am Monatsende ungefähr hast. Variable Ausgaben (Einkaufen usw.) sind nicht drin.</p></section>` : '';
   return `${head('Finanzen', 'Monatsübersicht', `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" data-act="fin-view" data-v="jahr">Jahr</button><button class="btn" data-act="fin-gesamt" data-v="1">Gesamtübersicht</button>${nav}</div>`)}
   ${heuteRaster({
     konto: [kontoTile(), 'Kontostand', ''],
     bargeld: [bargeldTile(), 'Bargeld zu Hause', ''],
-    ein: [isCur ? `<section class="tile g"><p class="lbl"><span class="dot" style="background:var(--g)"></span>Einnahmen · live</p><p class="num m pos">${money(f.einBis)}</p>
-      <p class="small mute">schon eingegangen</p><div class="row" style="padding:6px 0 0"><span class="t small">kommt noch</span><span class="small pos">+${money(f.einKommt)}</span></div><div class="row" style="padding:2px 0 0"><span class="t small">ganzer Monat</span><span class="small"><b>${money(f.ein)}</b></span></div></section>`
-      : `<section class="tile g"><p class="lbl">Einnahmen</p><p class="num m pos">${money(f.ein)}</p></section>`, 'Einnahmen', ''],
+    ein: [isCur ? `<section class="tile g"><p class="lbl"><span class="dot" style="background:var(--g)"></span>Einnahmen · live</p><p class="num m pos">${geheim(money(f.einBis))}</p>
+      <p class="small mute">schon eingegangen</p><div class="row" style="padding:6px 0 0"><span class="t small">kommt noch</span><span class="small pos">${geheim('+' + money(f.einKommt))}</span></div><div class="row" style="padding:2px 0 0"><span class="t small">ganzer Monat</span><span class="small"><b>${geheim(money(f.ein))}</b></span></div></section>`
+      : `<section class="tile g"><p class="lbl">Einnahmen</p><p class="num m pos">${geheim(money(f.ein))}</p></section>`, 'Einnahmen', ''],
     aus: [isCur ? `<section class="tile rd"><p class="lbl"><span class="dot"></span>Ausgaben · live</p><p class="num m neg">${money(f.ausBis)}</p>
       <p class="small mute">schon ausgegeben</p><div class="row" style="padding:6px 0 0"><span class="t small">kommt noch</span><span class="small neg">−${money(f.ausKommt)}</span></div><div class="row" style="padding:2px 0 0"><span class="t small">ganzer Monat</span><span class="small"><b>${money(f.aus)}</b></span></div></section>`
       : `<section class="tile"><p class="lbl">Ausgaben</p><p class="num m neg">${money(f.aus)}</p><p class="small mute">Fix ${money(f.fix)} · Raten ${money(f.raten)} · Variabel ${money(f.vari)}</p></section>`, 'Ausgaben', ''],
-    gewinn: [isCur ? `<section class="tile ${f.restBis >= 0 ? '' : 'rd'}"><p class="lbl">${f.restBis >= 0 ? 'Gewinn' : 'Verlust'} · live</p><p class="num m ${f.restBis >= 0 ? 'pos' : 'neg'}">${f.restBis >= 0 ? '+' : '−'}${money(Math.abs(f.restBis))}</p>
-      <p class="small mute">Stand jetzt im ${MON[m]}</p><div class="row" style="padding:6px 0 0"><span class="t small">Ende ${MON[m]} erwartet</span><span class="small ${f.rest >= 0 ? 'pos' : 'neg'}"><b>${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</b></span></div></section>`
-      : `<section class="tile ${f.rest >= 0 ? '' : 'rd'}"><p class="lbl">${f.rest >= 0 ? 'Gewinn' : 'Verlust'} im ${MON[m]}</p><p class="num m ${f.rest >= 0 ? 'pos' : 'neg'}">${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</p><p class="small mute">${f.rest >= 0 ? 'Du hast Plus gemacht' : 'Du bist ins Minus gegangen'}</p></section>`, 'Gewinn oder Verlust', ''],
+    gewinn: [isCur ? `<section class="tile ${f.restBis >= 0 ? '' : 'rd'}"><p class="lbl">${f.restBis >= 0 ? 'Gewinn' : 'Verlust'} · live</p><p class="num m ${f.restBis >= 0 ? 'pos' : 'neg'}">${plus(f.restBis)}</p>
+      <p class="small mute">Stand jetzt im ${MON[m]}</p><div class="row" style="padding:6px 0 0"><span class="t small">Ende ${MON[m]} erwartet</span><span class="small ${f.rest >= 0 ? 'pos' : 'neg'}"><b>${plus(f.rest)}</b></span></div></section>`
+      : `<section class="tile ${f.rest >= 0 ? '' : 'rd'}"><p class="lbl">${f.rest >= 0 ? 'Gewinn' : 'Verlust'} im ${MON[m]}</p><p class="num m ${f.rest >= 0 ? 'pos' : 'neg'}">${plus(f.rest)}</p><p class="small mute">${f.rest >= 0 ? 'Du hast Plus gemacht' : 'Du bist ins Minus gegangen'}</p></section>`, 'Gewinn oder Verlust', ''],
     vorschau: [vorschau, 'Vorschau', 'span2'],
     chart: [`<section class="tile span2"><p class="lbl">Letzte 6 Monate · <span class="pos">Einnahmen</span> und <span class="neg">Ausgaben</span></p>
-      <div class="chart">${months.map(x => `<div class="c ${x.d.getMonth() === m ? 'on' : ''}" title="${MON[x.d.getMonth()]}: +${money(x.f.ein)} / −${money(x.f.aus)}"><div class="bars"><i class="g" style="height:${x.f.ein / max * 100}%"></i><i class="r" style="height:${x.f.aus / max * 100}%"></i></div><span>${MON[x.d.getMonth()].slice(0, 3)}</span></div>`).join('')}</div>
+      <div class="chart">${months.map(x => `<div class="c ${x.d.getMonth() === m ? 'on' : ''}" title="${MON[x.d.getMonth()]}: −${money(x.f.aus)}"><div class="bars"><i class="g" style="height:${x.f.ein / max * 100}%"></i><i class="r" style="height:${x.f.aus / max * 100}%"></i></div><span>${MON[x.d.getMonth()].slice(0, 3)}</span></div>`).join('')}</div>
     </section>`, 'Letzte 6 Monate', 'span2'],
     kat: [`<section class="tile"><p class="lbl">Ausgaben nach Kategorie</p>${byKat['Offen'] ? `<p class="small acc" style="margin-bottom:6px">${vari.filter(v => v.k === 'Offen').length} Buchungen noch ohne Kategorie. Antippen und zuordnen.</p>` : ''}
       ${Object.entries(byKat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row" data-act="kat-go" data-k="${esc(k)}" style="cursor:pointer"><span class="t">${esc(k)}</span><span class="a neg">${money(v)}</span></div>`).join('') || '<p class="empty">Noch keine.</p>'}
@@ -1203,11 +1209,11 @@ function pKategorien() {
   if (state.katSel) {
     const L = U.filter(u => (u.kategorie || 'Offen') === state.katSel).sort(byDate), x = sum[state.katSel] || {aus:0, ein:0, n:0};
     body = `<section class="tile ${x.aus > x.ein ? 'rd' : ''}" style="margin-bottom:14px"><p class="lbl">${esc(state.katSel)} · ${alle ? 'alles' : MON[m] + ' ' + y}</p>
-      <p class="num m ${!x.n ? 'mute' : x.aus > x.ein ? 'neg' : 'pos'}">${!x.n ? money(0) : x.aus > x.ein ? '−' + money(x.aus - x.ein) : '+' + money(x.ein - x.aus)}</p><p class="small mute">${x.n} Buchungen</p></section>
+      <p class="num m ${!x.n ? 'mute' : x.aus > x.ein ? 'neg' : 'pos'}">${!x.n ? money(0) : x.aus > x.ein ? '−' + money(x.aus - x.ein) : geheim('+' + money(x.ein - x.aus))}</p><p class="small mute">${x.n} Buchungen</p></section>
       <h2>Buchungen · neueste oben</h2><div class="tile">${L.map(katRow).join('') || '<p class="empty">Keine Buchungen.</p>'}</div>`;
   } else {
     body = `${offenAlle.length ? `<div class="warn" style="margin:0 0 14px">${offenAlle.length} Buchungen haben noch keine Kategorie. Unten direkt zuordnen.</div>` : ''}
-      <div class="tile">${K.map(([k, x]) => `<div data-act="kat-sel" data-k="${esc(k)}" style="cursor:pointer;padding:8px 0"><div class="row" style="padding:0"><span class="t">${esc(k === 'Offen' ? 'Ohne Kategorie' : k)} <span class="small mute">${x.n}×</span></span><span class="small">${x.ein ? `<span class="pos">+${money(x.ein)}</span> ` : ''}${x.aus ? `<span class="neg">−${money(x.aus)}</span>` : ''}</span></div>
+      <div class="tile">${K.map(([k, x]) => `<div data-act="kat-sel" data-k="${esc(k)}" style="cursor:pointer;padding:8px 0"><div class="row" style="padding:0"><span class="t">${esc(k === 'Offen' ? 'Ohne Kategorie' : k)} <span class="small mute">${x.n}×</span></span><span class="small">${x.ein ? `<span class="pos">${geheim('+' + money(x.ein))}</span> ` : ''}${x.aus ? `<span class="neg">−${money(x.aus)}</span>` : ''}</span></div>
         <div class="prog" style="margin:6px 0 0"><i style="width:${(x.aus + x.ein) / mx * 100}%;background:${x.aus >= x.ein ? 'var(--r)' : 'var(--g)'}"></i></div></div>`).join('') || '<p class="empty">Keine Buchungen in diesem Zeitraum.</p>'}</div>
       ${offenAlle.length ? `<h2>Ohne Kategorie · zuordnen</h2><div class="tile">${offenAlle.slice(0, state.katMehr ? 1e9 : 30).map(katRow).join('')}</div>
         ${offenAlle.length > 30 && !state.katMehr ? `<div class="btns" style="margin-top:10px"><button class="btn sm" data-act="kat-mehr">Alle ${offenAlle.length} zeigen</button></div>` : ''}` : ''}`;
@@ -1284,7 +1290,7 @@ function pFixkosten() {
     <section class="tile"><p class="lbl">Jeden Monat fest weg</p><p class="num neg">${money(sum)}</p><p class="small mute">${money(sum * 12)} im Jahr · ${L.length} Posten</p>
       <p class="small" style="margin-top:8px">Diesen Monat bezahlt: <b class="pos">${L.filter(x => bezAn(x)).length}</b> von ${L.length} · noch offen <b class="neg">${money(L.filter(x => !bezAn(x)).reduce((a, x) => a + x.mon, 0))}</b></p>
       <p class="small mute" style="margin-top:6px">Monatliche Posten werden von selbst abgehakt, sobald der Abbuchungstag da ist. Die Markierung kannst du jederzeit entfernen.</p>
-      ${ein ? `<p class="small" style="margin-top:8px">Nach Fixkosten bleiben <b class="${ein - sum >= 0 ? 'pos' : 'neg'}">${money(ein - sum)}</b> von ${money(ein)} Einnahmen</p>` : ''}</section>
+      ${ein ? `<p class="small" style="margin-top:8px">Nach Fixkosten bleiben <b class="${ein - sum >= 0 ? 'pos' : 'neg'}">${ein - sum >= 0 ? geheim(money(ein - sum)) : money(ein - sum)}</b> von ${geheim(money(ein))} Einnahmen</p>` : ''}</section>
     <section class="tile"><p class="lbl">Aufgeteilt</p>
       ${arten.map(([k, v]) => `<div class="row"><span class="t">${nameArt[k]}</span><span class="a neg">${money(v)}</span></div>`).join('') || '<p class="empty">Noch nichts eingetragen.</p>'}</section>
   `)}
@@ -2005,6 +2011,7 @@ let tt; function toast(msg) { const el = $('#toast'); el.textContent = msg; el.c
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) { if (e.target.id === 'ov') closeForm(); return; }
   const a = el.dataset.act;
+  if (a === 'auge') { e.preventDefault(); document.body.classList.toggle('offen'); return; }
   if (a === 'home') { history.replaceState(null, '', location.pathname + '#heute'); location.reload(); }
   else if (a === 'nav') { state.gesamt = false; state.ordnen = false; go(el.dataset.p); }
   else if (a === 'add') { if (el.dataset.t === 'termine') kalForm(); else openForm(el.dataset.t); }
