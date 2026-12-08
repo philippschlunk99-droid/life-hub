@@ -971,11 +971,30 @@ const sparLinks = name => { const s = SPAR.find(x => x[0].test(String(name || ''
 function rauchLeiste() { const p = rauchP(); if (!p || state.ordnen) return ''; const n = +rauchLog()[iso(today0())] || 0;
   return `<div class="frei" style="margin:0 0 14px;border-style:solid;border-color:rgba(255,69,58,.45);flex-wrap:nowrap"><span data-act="nav" data-p="rauchen" role="button" tabindex="0" style="cursor:pointer;min-width:0" title="Zur Rauchen-Seite">Rauchen heute: <b style="font-size:18px">${n}</b> <span class="mute" style="white-space:nowrap">· ${money(n * rauchStk(p))}</span></span>
     <div class="btns" style="flex-wrap:nowrap"><button class="btn sm" data-act="rauch-minus" aria-label="Eine weniger"${n ? '' : ' disabled'}>−1</button><button class="btn pri" data-act="rauch-plus" aria-label="Eine mehr" style="min-width:72px;justify-content:center">+1</button></div></div>`; }
+/* Rückblick: grobe Schätzung, was seit dem Anfang zusammengekommen ist (Einstellung „rauchRueck“: Starttag und Stück am Tag) */
+function rauchRueckTile(stk) {
+  const r = jget('rauchRueck', null), ab = r && parseD(r.ab), n = r && +r.n > 0 ? +r.n : 0, t = today0();
+  const form = (jahre, proTag) => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:10px">
+      <label class="small mute" style="display:flex;flex-direction:column;gap:4px;justify-content:flex-end">Ich rauche seit etwa (Jahren)<input id="rr-j" class="inp" type="number" min="0" step="0.5" inputmode="decimal" placeholder="z. B. 6" value="${jahre}" style="min-height:38px"></label>
+      <label class="small mute" style="display:flex;flex-direction:column;gap:4px;justify-content:flex-end">Im Schnitt am Tag (Stück)<input id="rr-n" class="inp" type="number" min="0" step="1" inputmode="decimal" placeholder="z. B. 10" value="${proTag}" style="min-height:38px"></label></div>
+    <div class="btns" style="margin-top:10px"><button class="btn sm pri" data-act="rr-save">Ausrechnen</button>${ab && n ? '<button class="btn sm" data-act="rr-edit">Abbrechen</button>' : ''}</div>`;
+  if (!ab || !n) return `<section class="tile"><p class="lbl">Rückblick · Schätzung</p><p class="small">Trag ein, seit wann du ungefähr rauchst und wie viel am Tag. Dann siehst du, was bisher zusammengekommen ist.</p>${form('', '')}</section>`;
+  const tage = Math.max(0, dayDiff(ab, t)), jahre = tage / 365.25, stueck = Math.round(tage * n), geld = stueck * stk;
+  const ganz = x => Math.round(x).toLocaleString('de-DE'), j1 = (Math.round(jahre * 10) / 10).toLocaleString('de-DE');
+  return `<section class="tile"><p class="lbl">Rückblick · Schätzung</p>
+    <p class="num m neg">${EUR.format(Math.round(geld))}</p><p class="small mute">ungefähr ausgegeben in ${j1} Jahren</p>
+    <div class="row" style="padding:8px 0 0"><span class="t small">Zigaretten insgesamt</span><span class="small"><b>${ganz(stueck)}</b></span></div>
+    <div class="row" style="padding:2px 0 0"><span class="t small">Das sind im Jahr</span><span class="small neg">${money(n * 365.25 * stk)}</span></div>
+    <div class="row" style="padding:2px 0 0"><span class="t small">Tabak insgesamt</span><span class="small">${(+rauchP().gz > 0 ? Math.round(stueck * rauchP().gz / 100) / 10 : 0).toLocaleString('de-DE')} kg</span></div>
+    <p class="small mute" style="margin-top:8px">Gerechnet mit ${n} Stück am Tag seit ${MON[ab.getMonth()]} ${ab.getFullYear()} und deinen heutigen Preisen. Früher war Tabak billiger, der echte Betrag liegt also eher etwas darunter.</p>
+    ${state.rrEdit ? form(j1.replace(',', '.'), n) : '<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="rr-edit">Angaben ändern</button></div>'}</section>`;
+}
 function pRauchen() {
   const p = rauchP(), L = rauchLog(), t = today0(), stk = rauchStk(p);
   const tage = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(i => { const d = addDays(t, -i); return {d, n:+L[iso(d)] || 0}; }), max = Math.max(1, ...tage.map(x => x.n));
   return `${head('Rauchen', 'Was das Selbstdrehen kostet')}
   <div class="grid">${rauchTile()}
+    ${p ? rauchRueckTile(stk) : ''}
     ${p ? `<section class="tile"><p class="lbl">Letzte 14 Tage · neueste oben</p>${tage.map(x => `<div style="padding:5px 0"><div class="row" style="padding:0"><span class="t small">${x.d.getTime() === t.getTime() ? 'Heute' : fmtD(x.d)} · ${x.n} Stück</span><span class="small ${x.n ? 'neg' : 'mute'}">${money(x.n * stk)}</span></div><div class="prog" style="margin:4px 0 0"><i style="width:${x.n / max * 100}%"></i></div></div>`).join('')}</section>` : ''}
   </div>`;
 }
@@ -2006,6 +2025,8 @@ document.addEventListener('click', e => {
   else if (a === 'fin-gesamt') { state.gesamt = el.dataset.v === '1'; render(); scrollTo(0, 0); }
   else if (a === 'bez-toggle') { const an = el.dataset.an === '1'; setSetting(el.dataset.k, (an ? 'N' : 'J') + bezYM()); render(); toast(an ? 'Markierung entfernt' : 'Als bezahlt markiert'); }
   else if (a === 'rauch-plus' || a === 'rauch-minus') { const L = rauchLog(), h = iso(today0()), alt = iso(addDays(today0(), -90)); L[h] = Math.max(0, (+L[h] || 0) + (a === 'rauch-plus' ? 1 : -1)); Object.keys(L).forEach(d => { if (d < alt) delete L[d]; }); setSetting('rauchLog', JSON.stringify(L)); render(); }
+  else if (a === 'rr-edit') { state.rrEdit = !state.rrEdit; render(); }
+  else if (a === 'rr-save') { const j = +String($('#rr-j').value).replace(',', '.'), n = +String($('#rr-n').value).replace(',', '.'); if (!(j > 0) || !(n > 0)) { toast('Bitte beide Felder mit einer Zahl füllen'); return; } setSetting('rauchRueck', JSON.stringify({ab:iso(addDays(today0(), -Math.round(j * 365.25))), n})); state.rrEdit = false; render(); }
   else if (a === 'rauch-edit') { state.rauchEdit = !state.rauchEdit; render(); }
   else if (a === 'rauch-save') { const o = {}; for (const [k] of RAUCH_FELDER) { const v = +String($('#rau-' + k).value).replace(',', '.'); if (!(v > 0)) { toast('Bitte alle Felder mit einer Zahl füllen'); return; } o[k] = v; } setSetting('rauchen', JSON.stringify(o)); state.rauchEdit = false; render(); toast('Preise gespeichert'); }
   else if (a === 'bst-save') { const v = String($('#bst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('bargeld', r2(+v) + '|' + iso(today0()) + '|' + Date.now()); render(); toast('Bargeld gespeichert'); }
