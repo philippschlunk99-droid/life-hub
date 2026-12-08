@@ -971,22 +971,34 @@ const sparLinks = name => { const s = SPAR.find(x => x[0].test(String(name || ''
 function rauchLeiste() { const p = rauchP(); if (!p || state.ordnen) return ''; const n = +rauchLog()[iso(today0())] || 0;
   return `<div class="frei" style="margin:0 0 14px;border-style:solid;border-color:rgba(255,69,58,.45);flex-wrap:nowrap"><span data-act="nav" data-p="rauchen" role="button" tabindex="0" style="cursor:pointer;min-width:0" title="Zur Rauchen-Seite">Rauchen heute: <b style="font-size:18px">${n}</b> <span class="mute" style="white-space:nowrap">· ${money(n * rauchStk(p))}</span></span>
     <div class="btns" style="flex-wrap:nowrap"><button class="btn sm" data-act="rauch-minus" aria-label="Eine weniger"${n ? '' : ' disabled'}>−1</button><button class="btn pri" data-act="rauch-plus" aria-label="Eine mehr" style="min-width:72px;justify-content:center">+1</button></div></div>`; }
-/* Rückblick: grobe Schätzung, was seit dem Anfang zusammengekommen ist (Einstellung „rauchRueck“: Starttag und Stück am Tag) */
+/* Rückblick: Schätzung, was seit dem Anfang zusammengekommen ist (Einstellung „rauchRueck“: Starttag und Stück am Tag).
+   Frühere Jahre werden mit den damaligen Preisen gerechnet:
+   RAUCH_TABAK = amtlicher Durchschnittspreis für Feinschnitt in Euro je Kilo (Statistisches Bundesamt, Tabaksteuerstatistik; 2025 vorläufig, 2026 Rechenwert aus dem Gesetzentwurf zur Tabaksteuer).
+   RAUCH_VPI = allgemeiner Verbraucherpreisindex (2020 = 100; 2026 geschätzt), für Filter und Papes. Neues Jahr: beide Listen ergänzen. */
+const RAUCH_TABAK = {2020:159.5, 2021:165.0, 2022:177.0, 2023:191.6, 2024:196.3, 2025:210.6, 2026:220.0};
+const RAUCH_VPI = {2020:100, 2021:103.1, 2022:110.2, 2023:116.7, 2024:119.3, 2025:121.9, 2026:124.4};
+// Wert einer Liste für ein Jahr; vor dem ersten Jahr geht es je Jahr 2,5 % zurück, nach dem letzten bleibt der letzte Wert
+const rauchIdx = (T, y) => { const J = Object.keys(T).map(Number), a = Math.min(...J), e = Math.max(...J); return y < a ? T[a] * Math.pow(0.975, a - y) : T[Math.min(y, e)]; };
+const rauchStkJahr = (p, y) => { const j = today0().getFullYear(), t = (a, b) => +a > 0 && +b > 0 ? a / b : 0;
+  return (t(p.fp, p.fn) + t(p.pp, p.pn)) * rauchIdx(RAUCH_VPI, y) / rauchIdx(RAUCH_VPI, j) + t(p.tp, p.tg) * (+p.gz > 0 ? +p.gz : 0) * rauchIdx(RAUCH_TABAK, y) / rauchIdx(RAUCH_TABAK, j); };
 function rauchRueckTile(stk) {
-  const r = jget('rauchRueck', null), ab = r && parseD(r.ab), n = r && +r.n > 0 ? +r.n : 0, t = today0();
+  const p = rauchP(), r = jget('rauchRueck', null), ab = r && parseD(r.ab), n = r && +r.n > 0 ? +r.n : 0, t = today0();
   const form = (jahre, proTag) => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:10px">
       <label class="small mute" style="display:flex;flex-direction:column;gap:4px;justify-content:flex-end">Ich rauche seit etwa (Jahren)<input id="rr-j" class="inp" type="number" min="0" step="0.5" inputmode="decimal" placeholder="z. B. 6" value="${jahre}" style="min-height:38px"></label>
       <label class="small mute" style="display:flex;flex-direction:column;gap:4px;justify-content:flex-end">Im Schnitt am Tag (Stück)<input id="rr-n" class="inp" type="number" min="0" step="1" inputmode="decimal" placeholder="z. B. 10" value="${proTag}" style="min-height:38px"></label></div>
     <div class="btns" style="margin-top:10px"><button class="btn sm pri" data-act="rr-save">Ausrechnen</button>${ab && n ? '<button class="btn sm" data-act="rr-edit">Abbrechen</button>' : ''}</div>`;
-  if (!ab || !n) return `<section class="tile"><p class="lbl">Rückblick · Schätzung</p><p class="small">Trag ein, seit wann du ungefähr rauchst und wie viel am Tag. Dann siehst du, was bisher zusammengekommen ist.</p>${form('', '')}</section>`;
-  const tage = Math.max(0, dayDiff(ab, t)), jahre = tage / 365.25, stueck = Math.round(tage * n), geld = stueck * stk;
-  const ganz = x => Math.round(x).toLocaleString('de-DE'), j1 = (Math.round(jahre * 10) / 10).toLocaleString('de-DE');
+  if (!ab || !n) return `<section class="tile"><p class="lbl">Rückblick · Schätzung</p><p class="small">Trag ein, seit wann du ungefähr rauchst und wie viel am Tag. Dann siehst du, was bisher zusammengekommen ist. Frühere Jahre werden mit den damaligen Preisen gerechnet.</p>${form('', '')}</section>`;
+  const J = []; for (let y = ab.getFullYear(); y <= t.getFullYear(); y++) { const von = y === ab.getFullYear() ? ab : new Date(y, 0, 1), bis = y === t.getFullYear() ? t : new Date(y + 1, 0, 1), tage = Math.max(0, dayDiff(von, bis)), c = rauchStkJahr(p, y); if (tage) J.push({y, st:tage * n, c, geld:tage * n * c}); }
+  const stueck = Math.round(J.reduce((a, x) => a + x.st, 0)), geld = J.reduce((a, x) => a + x.geld, 0), jahre = Math.max(0, dayDiff(ab, t)) / 365.25;
+  const ganz = x => Math.round(x).toLocaleString('de-DE'), j1 = (Math.round(jahre * 10) / 10).toLocaleString('de-DE'), ct = x => (Math.round(x * 1000) / 10).toLocaleString('de-DE');
   return `<section class="tile"><p class="lbl">Rückblick · Schätzung</p>
     <p class="num m neg">${EUR.format(Math.round(geld))}</p><p class="small mute">ungefähr ausgegeben in ${j1} Jahren</p>
     <div class="row" style="padding:8px 0 0"><span class="t small">Zigaretten insgesamt</span><span class="small"><b>${ganz(stueck)}</b></span></div>
-    <div class="row" style="padding:2px 0 0"><span class="t small">Das sind im Jahr</span><span class="small neg">${money(n * 365.25 * stk)}</span></div>
-    <div class="row" style="padding:2px 0 0"><span class="t small">Tabak insgesamt</span><span class="small">${(+rauchP().gz > 0 ? Math.round(stueck * rauchP().gz / 100) / 10 : 0).toLocaleString('de-DE')} kg</span></div>
-    <p class="small mute" style="margin-top:8px">Gerechnet mit ${n} Stück am Tag seit ${MON[ab.getMonth()]} ${ab.getFullYear()} und deinen heutigen Preisen. Früher war Tabak billiger, der echte Betrag liegt also eher etwas darunter.</p>
+    <div class="row" style="padding:2px 0 0"><span class="t small">Tabak insgesamt</span><span class="small">${(+p.gz > 0 ? Math.round(stueck * p.gz / 100) / 10 : 0).toLocaleString('de-DE')} kg</span></div>
+    <div class="row" style="padding:2px 0 0"><span class="t small">Mit heutigen Preisen wären es</span><span class="small mute">${EUR.format(Math.round(stueck * stk))}</span></div>
+    <p class="small mute" style="margin-top:10px">Jahr für Jahr · neueste oben</p>
+    ${J.slice().reverse().map(x => `<div class="row" style="padding:2px 0 0"><span class="t small">${x.y} <span class="mute">· ${ct(x.c)} Cent je Stück</span></span><span class="small neg">${money(x.geld)}</span></div>`).join('')}
+    <p class="small mute" style="margin-top:8px">Gerechnet mit ${n} Stück am Tag seit ${MON[ab.getMonth()]} ${ab.getFullYear()}. Der Tabakpreis je Jahr folgt dem amtlichen Durchschnittspreis für Drehtabak (Statistisches Bundesamt), umgerechnet auf deinen heutigen Preis. Filter und Papes folgen der allgemeinen Teuerung. ${t.getFullYear()} ist noch geschätzt.</p>
     ${state.rrEdit ? form(j1.replace(',', '.'), n) : '<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="rr-edit">Angaben ändern</button></div>'}</section>`;
 }
 function pRauchen() {
