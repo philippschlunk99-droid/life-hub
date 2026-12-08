@@ -83,10 +83,11 @@ a.wetter{text-decoration:none;color:inherit;cursor:pointer;-webkit-tap-highlight
 @media(prefers-reduced-motion:reduce){.gruss,.blitz{animation:none}.gruss{background-position:0 0}}
 .kfarbe{width:32px;height:32px;border-radius:50%;border:2px solid transparent;cursor:pointer;font-size:10px;color:var(--mute)}.kfarbe.on{border-color:#fff;box-shadow:0 0 0 2px var(--or),0 0 12px rgba(var(--orr),.5)}
 /* Eigene Farbe je Seite und Kachel: data-fa setzt die Akzentfarbe (Standard orange). Gruen und Rot bei Finanzen bleiben fest. */
-[data-fa=rot]{--or:#ff453a;--or2:#ff8a80;--orr:255,69,58}[data-fa=braun]{--or:#c08a55;--or2:#e0b98c;--orr:192,138,85}[data-fa=lila]{--or:#a66bff;--or2:#c9a6ff;--orr:166,107,255}[data-fa=pink]{--or:#ff5fa2;--or2:#ff9cc6;--orr:255,95,162}[data-fa=tuerkis]{--or:#22c7b8;--or2:#7fe3d9;--orr:34,199,184}[data-fa=gelb]{--or:#ffd23f;--or2:#ffe58a;--orr:255,210,63}[data-fa=cyan]{--or:#38bdf8;--or2:#93dcff;--orr:56,189,248}[data-fa=indigo]{--or:#7c7cff;--or2:#b3b3ff;--orr:124,124,255}
+[data-fa=rot]{--or:#ff453a;--or2:#ff8a80;--orr:255,69,58}[data-fa=braun]{--or:#c08a55;--or2:#e0b98c;--orr:192,138,85}[data-fa=lila]{--or:#a66bff;--or2:#c9a6ff;--orr:166,107,255}[data-fa=pink]{--or:#ff5fa2;--or2:#ff9cc6;--orr:255,95,162}[data-fa=tuerkis]{--or:#22c7b8;--or2:#7fe3d9;--orr:34,199,184}[data-fa=gelb]{--or:#ffd23f;--or2:#ffe58a;--orr:255,210,63}[data-fa=cyan]{--or:#38bdf8;--or2:#93dcff;--orr:56,189,248}[data-fa=gruen]{--or:#34c759;--or2:#7be495;--orr:52,199,89}[data-fa=indigo]{--or:#7c7cff;--or2:#b3b3ff;--orr:124,124,255}
 .mlogo{--or:#ff8a1f;--or2:#ffb066;--orr:255,138,31}
 main[data-fa] .tile.b:hover,main[data-fa] .tile.b:active{border-color:rgba(var(--orr),.6);box-shadow:0 0 0 1px rgba(var(--orr),.3),0 0 34px rgba(var(--orr),.28)}main[data-fa] .tile.b .lbl .dot{background:var(--or);box-shadow:0 0 8px var(--or)}
 .tile[data-fa],main[data-fa] .tile{border-color:rgba(var(--orr),.28)}.tile[data-fa] .lbl,main[data-fa] .tile .lbl{color:var(--or2)}
+.zeit{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);align-items:flex-start}.zeit:first-of-type{border-top:0}.zeit .zk{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:800;color:#06210d}.zeit.da .zk{background:var(--g);border-color:var(--g)}.zeit .zt{flex:1;min-width:0}.zeit .zw{flex:none;font-size:12px;color:var(--mute);text-align:right}
 .span2{grid-column:span 2} @media(max-width:640px){.span2{grid-column:auto}}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:18px;transition:box-shadow .25s,transform .25s,border-color .25s;position:relative}
 .tile[data-act]{cursor:pointer}
@@ -265,6 +266,7 @@ const IC = {
   sachen:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
   alltag:'<path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
   stift:'<path d="M4 20h4L19 9l-4-4L4 16z"/>', ich:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  ziel:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', links:'<path d="M15 18l-6-6 6-6"/>', rechts:'<path d="M9 18l6-6-6-6"/>',
   upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', backup:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>', wuerfel:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/>'
 };
@@ -273,10 +275,12 @@ const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[k
 const PAGES = [
   ['heute','Heute'],['steckbrief','Steckbrief'],['todos','To-Dos'],['termine','Termine'],['emails','E-Mails'],['essen','Essen'],['sachen','Meine Sachen'],
   ['finanzen','Übersicht'],['kategorien','Kategorien'],['fixkosten','Fixkosten'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],['rauchen','Rauchen'],
+  ['ziele','Meine Ziele'],['rauchfrei','Rauchfrei'],
   ['dokumente','Dokumente'],['backup','Backup'],['einstellungen','Einstellungen']];
 const ALLTAG = ['steckbrief','todos','termine','emails','essen','sachen'];
+const ZIELE = ['ziele','rauchfrei'];
 const GELD = ['finanzen','kategorien','fixkosten','kalender','abos','schulden','steuer','rauchen'];
-const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : ['dokumente','backup','einstellungen'].includes(p) ? ['dokumente','backup','einstellungen'] : null;
+const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : ZIELE.includes(p) ? ZIELE : ['dokumente','backup','einstellungen'].includes(p) ? ['dokumente','backup','einstellungen'] : null;
 const TITLE = Object.fromEntries(PAGES);
 
 /* Formulare: welche Felder hat welche Tabelle */
@@ -759,7 +763,7 @@ document.addEventListener('submit', e => {
 });
 /* Reihenfolge der Heute-Kacheln: selbst anordnen, wird als Einstellung gespeichert */
 /* Farben: Seite -> Farbe, Heute-Kachel -> Farbe (passt zur Seite, zu der die Kachel fuehrt) */
-const SEITE_FA = {steckbrief:'braun', todos:'lila', termine:'rot', emails:'cyan', essen:'pink', sachen:'tuerkis'};
+const SEITE_FA = {steckbrief:'braun', todos:'lila', termine:'rot', emails:'cyan', essen:'pink', sachen:'tuerkis', ziele:'gelb', rauchfrei:'gruen'};
 const HEUTE_FA = {kal:'rot', termine:'rot', woche:'cyan', todos:'lila', news:'gelb', essen:'pink', vorfreude:'tuerkis', gewohn:'indigo'};
 const HEUTE_STD = ['fokus', 'woche', 'todos', 'kal', 'news', 'termine', 'essen', 'vorfreude', 'gewohn', 'bald', 'geld'];
 const FIN_STD = ['konto', 'bargeld', 'ein', 'aus', 'gewinn', 'vorschau', 'chart', 'kat'];
@@ -1072,6 +1076,54 @@ function pRauchen() {
     ${p ? rauchRueckTile(stk) : ''}
     ${p ? `<section class="tile"><p class="lbl">Letzte 14 Tage · neueste oben</p>${tage.map(x => `<div style="padding:5px 0"><div class="row" style="padding:0"><span class="t small">${x.d.getTime() === t.getTime() ? 'Heute' : fmtD(x.d)} · ${x.n} Stück</span><span class="small ${x.n ? 'neg' : 'mute'}">${money(x.n * stk)}</span></div><div class="prog" style="margin:4px 0 0"><i style="width:${x.n / max * 100}%"></i></div></div>`).join('')}</section>` : ''}
   `)}`;
+}
+/* Ziele: erstes Ziel "Rauchfrei". Starttag liegt nur im privaten Speicher (Einstellung rauchfrei = {t: Zeitpunkt}). Gesundheits-Richtwerte: WHO und NHS. */
+const RF_STUFEN = [[20 / 1440, '20 Minuten', 'Puls und Blutdruck gehen runter.'], [0.5, '12 Stunden', 'Das Kohlenmonoxid im Blut ist wieder auf normalem Wert. Dein Blut trägt mehr Sauerstoff.'], [2, '2 Tage', 'Riechen und Schmecken werden besser.'], [14, '2 Wochen', 'Der Kreislauf wird besser, die Lunge arbeitet leichter (bis etwa 12 Wochen).'], [30, '1 Monat', 'Husten und Kurzatmigkeit lassen nach (bis etwa 9 Monate).'], [365, '1 Jahr', 'Das Risiko für eine Herzkrankheit ist nur noch etwa halb so hoch wie bei Rauchern.'], [1825, '5 Jahre', 'Das Risiko für einen Schlaganfall sinkt deutlich (nach 5 bis 15 Jahren wie bei Nichtrauchern).'], [3650, '10 Jahre', 'Das Risiko für Lungenkrebs ist etwa halb so hoch wie bei Rauchern.'], [5475, '15 Jahre', 'Das Herz-Risiko ist wie bei jemandem, der nie geraucht hat.']];
+const RF_PLUS = ['Mehr Luft beim Sport und auf der Treppe', 'Kleidung, Haare und Wohnung riechen nicht mehr nach Rauch', 'Zähne und Finger verfärben sich nicht weiter', 'Die Haut wird besser durchblutet', 'Weniger Infekte, weniger Husten am Morgen', 'Kein Planen mehr um die nächste Zigarette herum'];
+function rfDaten() {
+  const p = rauchP(), stk = rauchStk(p), L = rauchLog(), t = today0(), h = iso(t), ab30 = iso(addDays(t, -29));
+  const tage = Object.keys(L).filter(d => d >= ab30 && d <= h).sort(), erster = tage.length ? parseD(tage[0]) : null, spanne = erster ? dayDiff(erster, t) + 1 : 0;
+  const sum = tage.reduce((a, d) => a + (+L[d] || 0), 0), r = jget('rauchRueck', null);
+  const schnitt = spanne && sum ? sum / spanne : (r && +r.n > 0 ? +r.n : 0);
+  const z = jget('rauchfrei', null), start = z && +z.t > 0 ? +z.t : 0, tageFrei = start ? Math.max(0, (Date.now() - start) / 864e5) : 0;
+  return {p, stk, schnitt, start, tageFrei, tag: schnitt * stk};
+}
+const rfZahl = x => (Math.round(x * 10) / 10).toLocaleString('de-DE');
+const rfSeit = d => { const e = (n, x, y) => n + ' ' + (n === 1 ? x : y); return d < 1 / 24 ? e(Math.max(1, Math.round(d * 1440)), 'Minute', 'Minuten') : d < 1 ? e(Math.round(d * 24), 'Stunde', 'Stunden') : e(Math.floor(d), 'Tag', 'Tagen'); };
+function pZiele() {
+  const D = rfDaten();
+  return `${head('Meine Ziele', 'Was du dir vorgenommen hast')}
+  <div class="grid"><section class="tile" data-fa="gruen" ${tileNav('rauchfrei')}><p class="lbl"><span class="dot"></span>Ziel 1</p>
+    <p class="idea">Mit dem Rauchen aufhören</p>
+    <p class="small">${D.start ? `Rauchfrei seit <b class="pos">${rfSeit(D.tageFrei)}</b>` : '<span class="mute">Noch nicht gestartet</span>'}</p>
+    ${D.tag ? `<p class="small" style="margin-top:6px">Das bringt dir etwa <b class="pos">${money(D.tag * 365)}</b> im Jahr.</p>` : ''}
+    <div class="btns" style="margin-top:12px"><button class="btn sm pri" data-act="nav" data-p="rauchfrei">Ansehen</button></div></section></div>
+  <p class="small mute" style="margin-top:14px">Weitere Ziele kommen hier dazu.</p>`;
+}
+function pRauchfrei() {
+  const D = rfDaten(), t = today0();
+  const nicht = D.tageFrei * D.schnitt, minuten = D.schnitt * 5;
+  const ziel = D.start ? `<section class="tile"><p class="lbl"><span class="dot"></span>Rauchfrei seit</p><p class="num m pos">${rfSeit(D.tageFrei).replace('Tagen', 'Tage')}</p>
+      <p class="small mute">seit ${fmtD(new Date(D.start))}</p>
+      ${D.schnitt ? `<div class="row" style="padding:10px 0 0"><span class="t small">Nicht geraucht</span><span class="small"><b>${Math.floor(nicht).toLocaleString('de-DE')}</b> Zigaretten</span></div>` : ''}
+      ${D.tag ? `<div class="row" style="padding:2px 0 0"><span class="t small">Schon gespart</span><span class="small pos"><b>${money(D.tageFrei * D.tag)}</b></span></div>` : ''}
+      <div class="btns" style="margin-top:12px"><button class="btn sm" data-act="rf-reset">Neu anfangen</button></div></section>`
+    : `<section class="tile"><p class="lbl"><span class="dot"></span>Dein Start</p><p class="idea">Noch nicht gestartet</p>
+      <p class="small mute">Wenn du so weit bist, tipp auf den Knopf. Ab dann zählt die Seite mit.</p>
+      <div class="btns" style="margin-top:12px"><button class="btn pri" data-act="rf-start">Ab jetzt rauchfrei</button></div>
+      <div class="zeile" style="margin-top:12px;align-items:flex-end"><label class="small mute" style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0">Oder: Ich habe schon aufgehört am<input id="rf-d" class="inp" type="date" max="${iso(t)}" style="min-height:38px"></label><button class="btn sm" data-act="rf-datum">Übernehmen</button></div></section>`;
+  const zeile = (l, n) => `<div class="row" style="padding:6px 0"><span class="t small">${l}</span><span class="small pos" style="white-space:nowrap"><b>${money(n)}</b></span></div>`;
+  const sparen = D.tag ? `<section class="tile"><p class="lbl"><span class="dot"></span>Das sparst du</p><p class="num m pos">${money(D.tag * 365)}</p><p class="small mute">im Jahr, bei ${rfZahl(D.schnitt)} Zigaretten am Tag</p>
+      <div style="margin-top:8px">${zeile('In der Woche', D.tag * 7)}${zeile('Im Monat', D.tag * 30.4)}${zeile('In 5 Jahren', D.tag * 365 * 5)}${zeile('In 10 Jahren', D.tag * 365 * 10)}</div>
+      <p class="small mute" style="margin-top:8px">Gerechnet mit deinen Preisen und deinem Zähler von „Rauchen“ (heutige Preise, Tabak wird eher teurer).</p></section>`
+    : `<section class="tile"><p class="lbl"><span class="dot"></span>Das sparst du</p><p class="small">Dafür brauche ich deine Preise und wie viel du am Tag rauchst.</p><div class="btns" style="margin-top:10px"><button class="btn sm pri" data-act="nav" data-p="rauchen">Bei „Rauchen“ eintragen</button></div></section>`;
+  const koerper = `<section class="tile span2"><p class="lbl"><span class="dot"></span>Was dein Körper davon hat</p>
+      ${RF_STUFEN.map(([d, wann, was]) => { const da = D.start && D.tageFrei >= d, rest = d - D.tageFrei; return `<div class="zeit${da ? ' da' : ''}"><span class="zk">${da ? '✓' : ''}</span><span class="zt"><b>Nach ${wann}</b><br><span class="small mute">${was}</span></span>${D.start && !da ? `<span class="zw">noch ${rest < 1 ? Math.ceil(rest * 24) + ' Std.' : Math.ceil(rest) + ' Tage'}</span>` : ''}</div>`; }).join('')}
+      <p class="small mute" style="margin-top:10px">Richtwerte der Weltgesundheitsorganisation (WHO) und des britischen Gesundheitsdienstes (NHS). Kein ärztlicher Rat.</p></section>`;
+  const mehr = `<section class="tile"><p class="lbl"><span class="dot"></span>Was sonst besser wird</p>${RF_PLUS.map(x => `<div class="row" style="padding:7px 0"><span class="pos" aria-hidden="true">✓</span><span class="t small">${x}</span></div>`).join('')}
+      ${minuten ? `<p class="small" style="margin-top:10px">Bei etwa 5 Minuten je Zigarette sind das rund <b class="pos">${Math.round(minuten * 365 / 60).toLocaleString('de-DE')} Stunden</b> im Jahr, die frei werden.</p>` : ''}</section>`;
+  return `${head('Mit dem Rauchen aufhören', 'Dein erstes Ziel')}
+  ${raster('rauchfrei', ziel + sparen + koerper + mehr)}`;
 }
 function pGesamt() {
   const U = DB.umsaetze.filter(u => !NICHT_ZAEHLEN.includes(u.kategorie)).map(u => ({d:parseD(u.datum), b:+u.betrag, text:String(u.text || '')})).filter(u => u.d && !isNaN(u.b));
@@ -1849,10 +1901,10 @@ document.addEventListener('submit', e => { const f = e.target.closest('form[data
   const cm = Math.round(parseFloat(String(f.elements.cm.value).replace(',', '.'))) || '', kg = Math.round(parseFloat(String(f.elements.kg.value).replace(',', '.')) * 10) / 10 || '';
   if ((cm && (cm < 100 || cm > 230)) || (kg && (kg < 30 || kg > 250))) { toast('Bitte Größe in cm und Gewicht in kg prüfen.'); return; }
   setSetting('steckbrief', JSON.stringify({geb:f.elements.geb.value || '', cm, kg})); state.sbEdit = false; render(); toast('Gespeichert'); });
-const RENDER = {steckbrief:pSteckbrief, heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, emails:pEmails, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, rauchen:pRauchen, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
+const RENDER = {ziele:pZiele, rauchfrei:pRauchfrei, steckbrief:pSteckbrief, heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, emails:pEmails, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, rauchen:pRauchen, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
 
 const MEHR = ['dokumente','backup','einstellungen'];
-const BEREICHE = [['heute','Heute','heute',['heute']],['ich','Ich','ich',ALLTAG],['finanzen','Finanzen','finanzen',GELD],['verwaltung','Verwaltung','mehr',MEHR]];
+const BEREICHE = [['heute','Heute','heute',['heute']],['ich','Ich','ich',ALLTAG],['finanzen','Finanzen','finanzen',GELD],['ziele','Ziele','ziel',ZIELE],['verwaltung','Verwaltung','mehr',MEHR]];
 function navHTML() {
   $('#side').innerHTML = `<div class="logo" data-act="home" role="button" tabindex="0" title="Neu laden und zu Heute" style="cursor:pointer"><b></b>Life Hub</div>` + BEREICHE.map(([g, l, i, subs]) => `<button data-act="nav" data-p="${subs[0]}" class="${subs.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
   $('#bar').innerHTML = BEREICHE.map(([g, l, i, subs]) => `<button data-act="nav" data-p="${subs[0]}" class="${subs.includes(state.page) ? 'on' : ''}">${ico(i)}${l}</button>`).join('');
@@ -2104,6 +2156,9 @@ document.addEventListener('click', e => {
   else if (a === 'rauch-plus' || a === 'rauch-minus') { const L = rauchLog(), h = iso(today0()), alt = iso(addDays(today0(), -90)); L[h] = Math.max(0, (+L[h] || 0) + (a === 'rauch-plus' ? 1 : -1)); Object.keys(L).forEach(d => { if (d < alt) delete L[d]; }); setSetting('rauchLog', JSON.stringify(L)); render(); }
   else if (a === 'rr-edit') { state.rrEdit = !state.rrEdit; render(); }
   else if (a === 'rr-save') { const j = +String($('#rr-j').value).replace(',', '.'), n = +String($('#rr-n').value).replace(',', '.'); if (!(j > 0) || !(n > 0)) { toast('Bitte beide Felder mit einer Zahl füllen'); return; } setSetting('rauchRueck', JSON.stringify({ab:iso(new Date(today0().getFullYear() - Math.round(j), 0, 1)), n})); state.rrEdit = false; render(); }
+  else if (a === 'rf-start') { setSetting('rauchfrei', JSON.stringify({t:Date.now()})); render(); toast('Stark. Ab jetzt zählt es.'); }
+  else if (a === 'rf-datum') { const d = parseD($('#rf-d').value); if (!d || d > today0()) { toast('Bitte ein Datum bis heute wählen'); return; } setSetting('rauchfrei', JSON.stringify({t:d.getTime()})); render(); }
+  else if (a === 'rf-reset') { if (!confirm('Den Start wirklich zurücksetzen?')) return; setSetting('rauchfrei', JSON.stringify({t:0})); render(); }
   else if (a === 'rauch-edit') { state.rauchEdit = !state.rauchEdit; render(); }
   else if (a === 'rauch-save') { const o = {}; for (const [k] of RAUCH_FELDER) { const v = +String($('#rau-' + k).value).replace(',', '.'); if (!(v > 0)) { toast('Bitte alle Felder mit einer Zahl füllen'); return; } o[k] = v; } setSetting('rauchen', JSON.stringify(o)); state.rauchEdit = false; render(); toast('Preise gespeichert'); }
   else if (a === 'bst-save') { const v = String($('#bst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('bargeld', r2(+v) + '|' + iso(today0()) + '|' + Date.now()); render(); toast('Bargeld gespeichert'); }
