@@ -110,7 +110,7 @@ body:not(.offen) input.gf:not(:focus){-webkit-text-security:disc}
 .split i.g{background:var(--g)} .split i.r{background:var(--r)}
 .row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
-.row .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t{flex:1;min-width:0;overflow-wrap:anywhere}
 .row .a{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
 .row[data-act]{cursor:pointer} .row[data-act]:hover .t{color:var(--or2)}
 .date{flex:none;width:46px;text-align:center;background:var(--card2);border-radius:10px;padding:4px 0;font-size:12px;line-height:1.2;color:var(--mute)}
@@ -1215,7 +1215,7 @@ function katKreis(sum, sel) {
     : `<text x="80" y="76" text-anchor="middle" fill="var(--mute)" font-size="10">Ausgaben</text><text x="80" y="94" text-anchor="middle" fill="var(--ink)" font-size="14" font-weight="700">${money(tot)}</text>`;
   return `<section class="tile" style="margin-bottom:14px;display:flex;gap:22px;align-items:center;flex-wrap:wrap">
     <svg viewBox="0 0 160 160" width="190" height="190" style="transform:rotate(-90deg);flex:none" role="img" aria-label="Kreisdiagramm der Ausgaben">${ringe}<g style="transform:rotate(90deg);transform-origin:80px 80px">${mitte}</g></svg>
-    <div style="flex:1;min-width:220px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 20px">${A.map(([k, v], i) => `<div data-act="kat-sel" data-k="${esc(k)}" style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:3px 0;opacity:${sel && sel !== k ? .5 : 1}"><i style="width:10px;height:10px;border-radius:3px;background:${farbe(i)};flex:none"></i><span class="small" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k === 'Offen' ? 'Ohne Kategorie' : k)}</span><span class="small mute" style="min-width:34px;text-align:right">${Math.round(v / tot * 100)} %</span><span class="small neg" style="min-width:74px;text-align:right">${money(v)}</span></div>`).join('')}</div></section>`;
+    <div style="flex:1;min-width:220px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 20px">${A.map(([k, v], i) => `<div data-act="kat-sel" data-k="${esc(k)}" style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:3px 0;opacity:${sel && sel !== k ? .5 : 1}"><i style="width:10px;height:10px;border-radius:3px;background:${farbe(i)};flex:none"></i><span class="small" style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(k === 'Offen' ? 'Ohne Kategorie' : k)}</span><span class="small mute" style="min-width:34px;text-align:right">${Math.round(v / tot * 100)} %</span><span class="small neg" style="min-width:74px;text-align:right">${money(v)}</span></div>`).join('')}</div></section>`;
 }
 function pKategorien() {
   const y = state.finY, m = state.finM, alle = state.katAlle, byDate = (a, b) => String(b.datum).localeCompare(String(a.datum));
@@ -1284,8 +1284,8 @@ function pEmails() {
   const row = m => { return `<div class="row" data-act="mail-auf" data-id="${esc(m.id)}" style="cursor:pointer;gap:12px;align-items:flex-start">
     <span style="width:9px;height:9px;border-radius:50%;margin-top:7px;flex:none;background:${m.ungelesen ? 'var(--or)' : 'transparent'};box-shadow:${m.ungelesen ? '0 0 10px var(--or)' : 'none'}"></span>
     <span class="t" style="min-width:0"><span style="display:flex;justify-content:space-between;gap:10px"><b style="font-weight:${m.ungelesen ? 700 : 500};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.von)}</b><span class="small mute" style="white-space:nowrap">${esc(zeit(m.datum))}</span></span>
-    <span style="display:block;font-weight:${m.ungelesen ? 600 : 400};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.betreff || '(kein Betreff)')}</span>
-    <span class="small mute" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.vorschau)}</span></span></div>`; };
+    <span style="display:block;font-weight:${m.ungelesen ? 600 : 400};overflow-wrap:anywhere">${esc(m.betreff || '(kein Betreff)')}</span>
+    <span class="small mute" style="display:block;overflow-wrap:anywhere">${esc(m.vorschau)}</span></span></div>`; };
   return `${head('E-Mails', `${neu} ungelesen · neueste oben`, right)}
   <div class="tile">${L.map(row).join('') || `<p class="empty">${state.mailsUngelesen ? 'Keine ungelesenen Mails. 🎉' : 'Posteingang ist leer.'}</p>`}</div>
   <p class="small mute" style="margin-top:10px">Antippen öffnet die Mail, dort kannst du direkt antworten. Die Mails werden nicht im Hub gespeichert, nur beim Öffnen frisch abgerufen.</p>`;
