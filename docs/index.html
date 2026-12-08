@@ -1080,19 +1080,19 @@ function pRauchen() {
   `)}`;
 }
 /* Ziele: erstes Ziel "Rauchfrei". Starttag liegt nur im privaten Speicher (Einstellung rauchfrei = {t: Zeitpunkt}). Gesundheits-Richtwerte: WHO und NHS. */
-/* Zeitleiste: [Tage, Zeitpunkt, Text, Abschnitt]. Stand der Recherche 08.12.2026 (WHO, CDC, NHS, DKFZ, NCI, Cochrane, grosse Langzeitstudien). Vorsichtige Formulierungen bewusst so lassen: Die Stellen nennen teils verschiedene Zeiten. */
+/* Zeitleiste: [Tage, Zeitpunkt, Text, Etappe]. Jede Etappe ist eine Kachel. Eine Etappe erscheint erst, wenn die letzte Stufe der Etappe davor erreicht ist (Philipp 08.12.2026: nicht alles auf einmal zeigen). Stand der Recherche 08.12.2026 (WHO, CDC, NHS, DKFZ, NCI, Cochrane, grosse Langzeitstudien). Vorsichtige Formulierungen bewusst so lassen: Die Stellen nennen teils verschiedene Zeiten. */
 const RF_STUFEN = [
-  [20 / 1440, '20 Minuten', 'Puls und Blutdruck gehen runter.', 'die ersten Tage'],
+  [20 / 1440, '20 Minuten', 'Puls und Blutdruck gehen runter.', 'der erste Monat'],
   [8 / 24, '8 Stunden', 'Das Kohlenmonoxid im Blut ist etwa halbiert, der Sauerstoff steigt (laut NHS).'],
   [0.5, '12 Stunden', 'Das Kohlenmonoxid im Blut sinkt auf normalen Wert. Je nach Quelle dauert das 12 Stunden bis wenige Tage.'],
   [1, '1 Tag', 'Das Nikotin ist aus dem Blut raus (je nach Quelle nach 1 bis wenigen Tagen).'],
   [2, '2 Tagen', 'Riechen und Schmecken fangen an, besser zu werden (laut NHS). Bei manchen dauert das einige Wochen.'],
   [3, '3 Tagen', 'Die Bronchien entspannen sich, das Atmen fällt leichter (laut NHS). Der Entzug ist jetzt meist am stärksten.'],
   [10, '10 Tagen', 'Der Entzug ist meist schon deutlich schwächer.'],
-  [14, '2 Wochen', 'Kreislauf und Lunge fangen an, besser zu arbeiten. Das geht bis etwa Woche 12 weiter.', 'Wochen und Monate'],
+  [14, '2 Wochen', 'Kreislauf und Lunge fangen an, besser zu arbeiten. Das geht bis etwa Woche 12 weiter.'],
   [28, '4 Wochen', 'Der Entzug ist bei den meisten vorbei. Wunden heilen besser, Operationen haben weniger Komplikationen.'],
   [30, '1 Monat', 'Husten und Kurzatmigkeit lassen langsam nach. Das zieht sich über die nächsten Monate.'],
-  [42, '6 Wochen', 'Die Stimmung ist oft besser als vorher: weniger Angst, Stress und Niedergeschlagenheit als bei Leuten, die weiterrauchen.'],
+  [42, '6 Wochen', 'Die Stimmung ist oft besser als vorher: weniger Angst, Stress und Niedergeschlagenheit als bei Leuten, die weiterrauchen.', 'das erste Jahr'],
   [90, '3 Monaten', 'Kreislauf und Lunge sind spürbar besser. Kleinere Studien zeigen bei Männern auch bessere Spermien.'],
   [182, '6 Monaten', 'Bei Männern mit Erektionsproblemen wird es bei etwa jedem Vierten besser (kleinere Studien, bis etwa 1 Jahr).'],
   [270, '9 Monaten', 'Husten und Kurzatmigkeit sind deutlich weniger geworden.'],
@@ -1145,15 +1145,18 @@ function pRauchfrei() {
     : `<section class="tile"><p class="lbl"><span class="dot"></span>Das sparst du</p><p class="small">Dafür brauche ich deine Preise und wie viel du am Tag rauchst.</p><div class="btns" style="margin-top:10px"><button class="btn sm pri" data-act="nav" data-p="rauchen">Bei „Rauchen“ eintragen</button></div></section>`;
   /* Zeitleiste in drei Kacheln (je Abschnitt eine), damit das Raster gleichmaessig voll wird */
   const gruppen = []; RF_STUFEN.forEach(x => { if (x[3]) gruppen.push([x[3], []]); gruppen[gruppen.length - 1][1].push(x); });
-  const koerper = gruppen.map(([kopf, A], gi) => `<section class="tile"><p class="lbl"><span class="dot"></span>Dein Körper: ${kopf}</p>
+  const sicht = gruppen.filter((g, i) => !i || (D.start && D.tageFrei >= gruppen[i - 1][1].slice(-1)[0][0])), kommt = gruppen[sicht.length];
+  const koerper = sicht.map(([kopf, A], gi) => gi < sicht.length - 1 && state.rfAuf !== gi ? `<section class="tile"><p class="lbl"><span class="dot"></span>Dein Körper: ${kopf}</p><p class="idea pos" style="font-size:20px">✓ Geschafft</p><p class="small mute">Alle ${A.length} Stufen erreicht.</p><div class="btns" style="margin-top:10px"><button class="btn sm" data-act="rf-auf" data-v="${gi}">Nochmal ansehen</button></div></section>` : `<section class="tile"><p class="lbl"><span class="dot"></span>Dein Körper: ${kopf}</p>
       ${A.map(([d, wann, was]) => { const da = D.start && D.tageFrei >= d, rest = d - D.tageFrei; return `<div class="zeit${da ? ' da' : ''}"><span class="zk">${da ? '✓' : ''}</span><span class="zt"><b>Nach ${wann}</b>${D.start && !da ? ` <span class="zw">· noch ${rfNoch(rest)}</span>` : ''}<br><span class="small mute">${was}</span></span></div>`; }).join('')}
-      ${gi === gruppen.length - 1 ? '<p class="small mute" style="margin-top:10px">Gerundete Richtwerte, bei jedem Menschen etwas anders. Quellen: Weltgesundheitsorganisation (WHO), US-Gesundheitsbehörde (CDC), britischer Gesundheitsdienst (NHS), Deutsches Krebsforschungszentrum, Cochrane. Wo die Stellen verschiedene Zeiten nennen, steht die vorsichtigere. Kein ärztlicher Rat.</p>' : ''}</section>`).join('');
+      ${gi < sicht.length - 1 ? `<div class="btns" style="margin-top:10px"><button class="btn sm" data-act="rf-auf" data-v="-1">Zuklappen</button></div>` : ''}
+      ${gi === sicht.length - 1 && kommt ? `<p class="small" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">Nächste Etappe: <b>${kommt[0]}</b>. Sie erscheint hier, sobald du diese geschafft hast${D.start ? ` (noch ${rfNoch(A.slice(-1)[0][0] - D.tageFrei)})` : ''}.</p>` : ''}
+      ${gi === sicht.length - 1 ? '<p class="small mute" style="margin-top:10px">Gerundete Richtwerte, bei jedem Menschen etwas anders. Quellen: Weltgesundheitsorganisation (WHO), US-Gesundheitsbehörde (CDC), britischer Gesundheitsdienst (NHS), Deutsches Krebsforschungszentrum, Cochrane. Wo die Stellen verschiedene Zeiten nennen, steht die vorsichtigere. Kein ärztlicher Rat.</p>' : ''}</section>`).join('');
   const mehr = `<section class="tile"><p class="lbl"><span class="dot"></span>Was sonst besser wird</p>${RF_PLUS.map(x => `<div class="row" style="padding:7px 0"><span class="pos" aria-hidden="true">✓</span><span class="t small">${x}</span></div>`).join('')}
       ${minuten ? `<p class="small" style="margin-top:10px">Bei etwa 5 Minuten je Zigarette sind das rund <b class="pos">${Math.round(minuten * 365 / 60).toLocaleString('de-DE')} Stunden</b> im Jahr, die frei werden.</p>` : ''}</section>`;
   const liste = (titel, A, zeichen, kl) => `<section class="tile"><p class="lbl"><span class="dot"></span>${titel}</p>${A.map(x => `<div class="row" style="padding:7px 0;align-items:flex-start"><span class="${kl}" aria-hidden="true">${zeichen}</span><span class="t small">${x}</span></div>`).join('')}</section>`;
-  const entzug = liste('Der Entzug: was auf dich zukommt', RF_ENTZUG, '•', 'acc'), wissen = liste('Ehrlich dazu', RF_WISSEN, '•', 'mute');
+  const entzug = sicht.length > 1 ? '' : liste('Der Entzug: was auf dich zukommt', RF_ENTZUG, '•', 'acc'), wissen = liste('Ehrlich dazu', RF_WISSEN, '•', 'mute');
   return `${head('Mit dem Rauchen aufhören', 'Dein erstes Ziel')}
-  ${raster('rauchfrei', ziel + sparen + koerper + mehr + entzug + wissen)}`;
+  ${raster('rauchfrei', ziel + sparen + koerper + mehr + entzug + wissen, ['start', 'sparen'].concat(sicht.map((g, i) => 'etappe' + i), ['mehr'], entzug ? ['entzug'] : [], ['wissen']))}`;
 }
 function pGesamt() {
   const U = DB.umsaetze.filter(u => !NICHT_ZAEHLEN.includes(u.kategorie)).map(u => ({d:parseD(u.datum), b:+u.betrag, text:String(u.text || '')})).filter(u => u.d && !isNaN(u.b));
@@ -2186,6 +2189,7 @@ document.addEventListener('click', e => {
   else if (a === 'rauch-plus' || a === 'rauch-minus') { const L = rauchLog(), h = iso(today0()), alt = iso(addDays(today0(), -90)); L[h] = Math.max(0, (+L[h] || 0) + (a === 'rauch-plus' ? 1 : -1)); Object.keys(L).forEach(d => { if (d < alt) delete L[d]; }); setSetting('rauchLog', JSON.stringify(L)); render(); }
   else if (a === 'rr-edit') { state.rrEdit = !state.rrEdit; render(); }
   else if (a === 'rr-save') { const j = +String($('#rr-j').value).replace(',', '.'), n = +String($('#rr-n').value).replace(',', '.'); if (!(j > 0) || !(n > 0)) { toast('Bitte beide Felder mit einer Zahl füllen'); return; } setSetting('rauchRueck', JSON.stringify({ab:iso(new Date(today0().getFullYear() - Math.round(j), 0, 1)), n})); state.rrEdit = false; render(); }
+  else if (a === 'rf-auf') { state.rfAuf = +el.dataset.v; render(); }
   else if (a === 'rf-start') { setSetting('rauchfrei', JSON.stringify({t:Date.now()})); render(); toast('Stark. Ab jetzt zählt es.'); }
   else if (a === 'rf-datum') { const d = parseD($('#rf-d').value); if (!d || d > today0()) { toast('Bitte ein Datum bis heute wählen'); return; } setSetting('rauchfrei', JSON.stringify({t:d.getTime()})); render(); }
   else if (a === 'rf-reset') { if (!confirm('Den Start wirklich zurücksetzen?')) return; setSetting('rauchfrei', JSON.stringify({t:0})); render(); }
