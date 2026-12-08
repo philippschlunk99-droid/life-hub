@@ -805,6 +805,7 @@ function pHeute() {
   const summary = [offen ? `${offen} ${offen > 1 ? 'Sachen' : 'Sache'} zu tun` : 'Nichts mehr zu tun', heuteT ? `${heuteT} Termin${heuteT > 1 ? 'e' : ''} heute` : '', heuteFrei ? esc(heuteFrei) : '', bald.length ? `${bald.length} Erinnerung${bald.length > 1 ? 'en' : ''}` : ''].filter(Boolean).join(' · ');
   return `${head(`<span class="blitz" aria-hidden="true">⚡</span><span class="gruss">${gruss}, ${esc(S('name') || 'Philipp')}</span>`, `${WDL[t.getDay()]}, ${t.getDate()}. ${MON[t.getMonth()]} · ${summary}`, `<div class="uhr" id="uhr" aria-label="Uhrzeit">${uhrTxt()}</div>`)}
   ${wetterZeile()}
+  ${rauchLeiste()}
   ${frei}
   ${heuteRaster({
     kal: [kalTile(), 'Kalender', 'span2'],
@@ -966,6 +967,10 @@ const SPAR = [[/strom/i, 'Strom', 'https://www.check24.de/strom/', 'https://www.
 const sparLinks = name => { const s = SPAR.find(x => x[0].test(String(name || ''))); if (!s) return '';
   const l = (u, t) => u ? `<a class="btn sm" style="text-decoration:none" href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>` : '';
   return `<div class="btns" data-act="nix" style="margin-top:8px;align-items:center;cursor:default"><span class="small mute">Günstiger möglich? ${s[1]} vergleichen:</span>${l(s[2], 'Check24')}${l(s[3], 'Verivox')}</div>`; };
+/* Schnellzugriff oben auf der Heute-Seite: zählen ohne Umweg. Erscheint erst, wenn Preise eingetragen sind. */
+function rauchLeiste() { const p = rauchP(); if (!p || state.ordnen) return ''; const n = +rauchLog()[iso(today0())] || 0;
+  return `<div class="frei" style="margin:0 0 14px;border-style:solid;border-color:rgba(255,69,58,.45);flex-wrap:nowrap"><span data-act="nav" data-p="rauchen" role="button" tabindex="0" style="cursor:pointer;min-width:0" title="Zur Rauchen-Seite">Rauchen heute: <b style="font-size:18px">${n}</b> <span class="mute" style="white-space:nowrap">· ${money(n * rauchStk(p))}</span></span>
+    <div class="btns" style="flex-wrap:nowrap"><button class="btn sm" data-act="rauch-minus" aria-label="Eine weniger"${n ? '' : ' disabled'}>−1</button><button class="btn pri" data-act="rauch-plus" aria-label="Eine mehr" style="min-width:72px;justify-content:center">+1</button></div></div>`; }
 function pRauchen() {
   const p = rauchP(), L = rauchLog(), t = today0(), stk = rauchStk(p);
   const tage = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(i => { const d = addDays(t, -i); return {d, n:+L[iso(d)] || 0}; }), max = Math.max(1, ...tage.map(x => x.n));
