@@ -130,6 +130,7 @@ a.wetter{text-decoration:none;color:inherit;cursor:pointer;-webkit-tap-highlight
 /* Geld-Reiter: rot = geht weg, grün = kommt rein, Finanzen = grün-rot */
 .side button[data-p=kalender]:hover,.chips button[data-p=kalender]:hover,.side button[data-p=fixkosten]:hover,.chips button[data-p=fixkosten]:hover,.side button[data-p=abos]:hover,.chips button[data-p=abos]:hover,.side button[data-p=schulden]:hover,.chips button[data-p=schulden]:hover,.side button[data-p=kalender].on,.chips button[data-p=kalender].on,.side button[data-p=fixkosten].on,.chips button[data-p=fixkosten].on,.side button[data-p=abos].on,.chips button[data-p=abos].on,.side button[data-p=schulden].on,.chips button[data-p=schulden].on{background:rgba(255,69,58,.13);border-color:rgba(255,69,58,.5);color:#ff7b73;box-shadow:0 0 18px rgba(255,69,58,.3)}
 .side button[data-p=steuer]:hover,.chips button[data-p=steuer]:hover,.side button[data-p=steuer].on,.chips button[data-p=steuer].on{background:rgba(52,199,89,.13);border-color:rgba(52,199,89,.5);color:#5fe07f;box-shadow:0 0 18px rgba(52,199,89,.3)}
+.side button[data-p=rauchen]:hover,.chips button[data-p=rauchen]:hover,.side button[data-p=rauchen].on,.chips button[data-p=rauchen].on{background:rgba(255,69,58,.13);border-color:rgba(255,69,58,.5);color:#ff7a70;box-shadow:0 0 18px rgba(255,69,58,.3)}
 .side button[data-p=finanzen]:hover,.chips button[data-p=finanzen]:hover,.side button[data-p=finanzen].on,.chips button[data-p=finanzen].on,.side button[data-p=kategorien]:hover,.chips button[data-p=kategorien]:hover,.side button[data-p=kategorien].on,.chips button[data-p=kategorien].on{background:linear-gradient(90deg,rgba(52,199,89,.16),rgba(255,69,58,.16));border-color:rgba(255,138,31,.35);color:var(--ink);box-shadow:-8px 0 18px rgba(52,199,89,.22),8px 0 18px rgba(255,69,58,.22)}
 .side button[data-p=finanzen]:hover .ico,.side button[data-p=finanzen].on .ico,.chips button[data-p=finanzen].on{color:var(--ink)}
 .side button[data-p=finanzen]:hover .ico,.side button[data-p=finanzen].on .ico{color:var(--g)}
@@ -242,6 +243,7 @@ const IC = {
   kategorien:'<path d="M3 5h7v7H3zM14 5h7v7h-7zM3 16h7v4H3zM14 16h7v4h-7z"/>',
   fixkosten:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/>',
   steuer:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/>',
+  rauchen:'<path d="M2 15h15v4H2zM20 15v4M6 15v4M17 11c0-2-3-2-3-4s2-2 2-4M21 11c0-3-2-3-2-5"/>',
   essen:'<path d="M5 2v8a3 3 0 0 0 6 0V2M8 2v20M17 2c-2 2-3 5-3 8h3v12"/>',
   dokumente:'<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   mehr:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
@@ -258,10 +260,10 @@ const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[k
 
 const PAGES = [
   ['heute','Heute'],['steckbrief','Steckbrief'],['todos','To-Dos'],['termine','Termine'],['emails','E-Mails'],['essen','Essen'],['sachen','Meine Sachen'],
-  ['finanzen','Übersicht'],['kategorien','Kategorien'],['fixkosten','Fixkosten'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],
+  ['finanzen','Übersicht'],['kategorien','Kategorien'],['fixkosten','Fixkosten'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],['rauchen','Rauchen'],
   ['dokumente','Dokumente'],['backup','Backup'],['einstellungen','Einstellungen']];
 const ALLTAG = ['steckbrief','todos','termine','emails','essen','sachen'];
-const GELD = ['finanzen','kategorien','fixkosten','kalender','abos','schulden','steuer'];
+const GELD = ['finanzen','kategorien','fixkosten','kalender','abos','schulden','steuer','rauchen'];
 const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : ['dokumente','backup','einstellungen'].includes(p) ? ['dokumente','backup','einstellungen'] : null;
 const TITLE = Object.fromEntries(PAGES);
 
@@ -742,7 +744,7 @@ document.addEventListener('submit', e => {
 });
 /* Reihenfolge der Heute-Kacheln: selbst anordnen, wird als Einstellung gespeichert */
 const HEUTE_STD = ['fokus', 'woche', 'todos', 'kal', 'news', 'termine', 'essen', 'vorfreude', 'gewohn', 'bald', 'geld'];
-const FIN_STD = ['konto', 'bargeld', 'ein', 'aus', 'gewinn', 'rauchen', 'vorschau', 'chart', 'kat'];
+const FIN_STD = ['konto', 'bargeld', 'ein', 'aus', 'gewinn', 'vorschau', 'chart', 'kat'];
 const ORD_SEITE = {heute:['heuteOrdnung', HEUTE_STD], finanzen:['finOrdnung', FIN_STD]};
 const ordSeite = () => ORD_SEITE[state.page] ? state.page : 'heute';
 function heuteOrdnung() { const [key, STD] = ORD_SEITE[ordSeite()], o = jget(key, []), a = (Array.isArray(o) ? o : []).reduce((r, k) => r.concat(k === 'duo' ? ['kal', 'news'] : [k]), []).filter((k, i, L) => STD.includes(k) && L.indexOf(k) === i); return a.concat(STD.filter(k => !a.includes(k))); }
@@ -932,7 +934,7 @@ function umschlagBlock(us) { const days = Math.round((today0() - us.d) / 8640000
     const rest = r2(us.per - ausgegeben);
     return `<div style="min-width:0;text-align:center;border:1px solid ${!leer && k === cur ? 'var(--g)' : 'var(--line)'};border-radius:10px;padding:6px 4px"><div class="small mute" style="white-space:nowrap">Woche ${k}</div><b class="${rest >= 0 ? 'pos' : 'neg'}" style="font-size:15px;white-space:nowrap">${geldKurz(rest)}</b></div>`; }).join('');
   return `<p class="small mute" style="margin-top:12px">Umschläge${leer ? ' · leer, bitte neu füllen' : ''}</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px;margin-top:4px">${boxen}</div>`; }
-const bargeldTile = () => { const bs = bargeldStand(), us = umschlagStand(); return `<section class="tile g"><p class="lbl"><span class="dot"></span>Bargeld zu Hause</p>${bs ? `<p class="num m ${bs.b >= 0 ? 'pos' : 'neg'}">${money(bs.b)}</p><p class="small mute">Stand ${fmtD(bs.d)}${bs.b !== bs.basis ? ' + neue Buchungen' : ''}</p>` : '<p class="empty">Noch kein Stand. Unten eintragen.</p>'}${us ? umschlagBlock(us) : ''}<div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap"><span class="small mute">Bargeld heute</span><input id="bst" class="inp" type="number" step="0.01" inputmode="decimal" placeholder="z. B. 120" value="${bs ? esc(bs.basis) : ''}" style="width:120px;min-height:38px"><button class="btn sm" data-act="bst-save">Speichern</button></div><div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><span class="small mute">5 Umschläge je</span><input id="ums" class="inp" type="number" step="1" inputmode="decimal" placeholder="z. B. 100" value="${us ? esc(us.per) : ''}" style="width:100px;min-height:38px"><span class="small mute">€</span><button class="btn sm" data-act="ums-fill">Umschläge füllen</button></div></section>`; };
+const bargeldTile = () => { const bs = bargeldStand(), us = umschlagStand(); return `<section class="tile g"><p class="lbl"><span class="dot"></span>Bargeld zu Hause</p>${bs ? `<p class="num m ${bs.b >= 0 ? 'pos' : 'neg'}">${money(bs.b)}</p><p class="small mute">Stand ${fmtD(bs.d)}${bs.b !== bs.basis ? ' + neue Buchungen' : ''}</p>` : '<p class="empty">Noch kein Stand. Unten eintragen.</p>'}${us ? umschlagBlock(us) : ''}<p class="small mute" style="margin-top:12px">Bargeld heute (€)</p><div class="zeile" style="margin-top:4px"><input id="bst" class="inp" type="number" step="0.01" inputmode="decimal" placeholder="z. B. 120" value="${bs ? esc(bs.basis) : ''}" style="min-height:38px"><button class="btn sm" data-act="bst-save">Speichern</button></div><p class="small mute" style="margin-top:10px">5 Umschläge, je Umschlag (€)</p><div class="zeile" style="margin-top:4px"><input id="ums" class="inp" type="number" step="1" inputmode="decimal" placeholder="z. B. 100" value="${us ? esc(us.per) : ''}" style="min-height:38px"><button class="btn sm" data-act="ums-fill" style="white-space:nowrap">Umschläge füllen</button></div></section>`; };
 const kontoTile = () => { const ks = kontostand(), bs = bargeldStand(); return `<section class="tile b"><p class="lbl"><span class="dot"></span>Kontostand</p>${ks ? `<p class="num m ${ks.b >= 0 ? 'blu' : 'neg'}">${money(ks.b)}</p><p class="small mute">Stand ${fmtD(ks.d)}${ks.b !== ks.basis ? ' + neue Buchungen' : ''}</p>${bs ? `<p class="small mute" style="margin-top:8px">Bargeld: <b>${money(bs.b)}</b></p><p class="small mute" style="margin-top:2px;opacity:.75">zusammen: ${money(ks.b + bs.b)}</p>` : ''}` : '<p class="empty">Unten bei „Vorschau“ eintragen.</p>'}</section>`; };
 /* Rauchen: Preise fürs Selbstdrehen und ein Zähler pro Tag (Einstellungen „rauchen“ und „rauchLog“, nur im privaten Speicher) */
 const rauchP = () => { const d = jget('rauchen', null); return d && typeof d === 'object' ? d : null; };
@@ -964,6 +966,14 @@ const SPAR = [[/strom/i, 'Strom', 'https://www.check24.de/strom/', 'https://www.
 const sparLinks = name => { const s = SPAR.find(x => x[0].test(String(name || ''))); if (!s) return '';
   const l = (u, t) => u ? `<a class="btn sm" style="text-decoration:none" href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>` : '';
   return `<div class="btns" data-act="nix" style="margin-top:8px;align-items:center;cursor:default"><span class="small mute">Günstiger möglich? ${s[1]} vergleichen:</span>${l(s[2], 'Check24')}${l(s[3], 'Verivox')}</div>`; };
+function pRauchen() {
+  const p = rauchP(), L = rauchLog(), t = today0(), stk = rauchStk(p);
+  const tage = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(i => { const d = addDays(t, -i); return {d, n:+L[iso(d)] || 0}; }), max = Math.max(1, ...tage.map(x => x.n));
+  return `${head('Rauchen', 'Was das Selbstdrehen kostet')}
+  <div class="grid">${rauchTile()}
+    ${p ? `<section class="tile"><p class="lbl">Letzte 14 Tage · neueste oben</p>${tage.map(x => `<div style="padding:5px 0"><div class="row" style="padding:0"><span class="t small">${x.d.getTime() === t.getTime() ? 'Heute' : fmtD(x.d)} · ${x.n} Stück</span><span class="small ${x.n ? 'neg' : 'mute'}">${money(x.n * stk)}</span></div><div class="prog" style="margin:4px 0 0"><i style="width:${x.n / max * 100}%"></i></div></div>`).join('')}</section>` : ''}
+  </div>`;
+}
 function pGesamt() {
   const U = DB.umsaetze.filter(u => !NICHT_ZAEHLEN.includes(u.kategorie)).map(u => ({d:parseD(u.datum), b:+u.betrag, text:String(u.text || '')})).filter(u => u.d && !isNaN(u.b));
   const ein = U.filter(u => u.b > 0).reduce((a, u) => a + u.b, 0), aus = U.filter(u => u.b < 0).reduce((a, u) => a - u.b, 0);
@@ -1042,7 +1052,6 @@ function pFinanzen() {
     gewinn: [isCur ? `<section class="tile ${f.restBis >= 0 ? '' : 'rd'}"><p class="lbl">${f.restBis >= 0 ? 'Gewinn' : 'Verlust'} · live</p><p class="num m ${f.restBis >= 0 ? 'pos' : 'neg'}">${f.restBis >= 0 ? '+' : '−'}${money(Math.abs(f.restBis))}</p>
       <p class="small mute">Stand jetzt im ${MON[m]}</p><div class="row" style="padding:6px 0 0"><span class="t small">Ende ${MON[m]} erwartet</span><span class="small ${f.rest >= 0 ? 'pos' : 'neg'}"><b>${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</b></span></div></section>`
       : `<section class="tile ${f.rest >= 0 ? '' : 'rd'}"><p class="lbl">${f.rest >= 0 ? 'Gewinn' : 'Verlust'} im ${MON[m]}</p><p class="num m ${f.rest >= 0 ? 'pos' : 'neg'}">${f.rest >= 0 ? '+' : '−'}${money(Math.abs(f.rest))}</p><p class="small mute">${f.rest >= 0 ? 'Du hast Plus gemacht' : 'Du bist ins Minus gegangen'}</p></section>`, 'Gewinn oder Verlust', ''],
-    rauchen: [rauchTile(), 'Rauchen', ''],
     vorschau: [vorschau, 'Vorschau', 'span2'],
     chart: [`<section class="tile span2"><p class="lbl">Letzte 6 Monate · <span class="pos">Einnahmen</span> und <span class="neg">Ausgaben</span></p>
       <div class="chart">${months.map(x => `<div class="c ${x.d.getMonth() === m ? 'on' : ''}" title="${MON[x.d.getMonth()]}: +${money(x.f.ein)} / −${money(x.f.aus)}"><div class="bars"><i class="g" style="height:${x.f.ein / max * 100}%"></i><i class="r" style="height:${x.f.aus / max * 100}%"></i></div><span>${MON[x.d.getMonth()].slice(0, 3)}</span></div>`).join('')}</div>
@@ -1741,7 +1750,7 @@ document.addEventListener('submit', e => { const f = e.target.closest('form[data
   const cm = Math.round(parseFloat(String(f.elements.cm.value).replace(',', '.'))) || '', kg = Math.round(parseFloat(String(f.elements.kg.value).replace(',', '.')) * 10) / 10 || '';
   if ((cm && (cm < 100 || cm > 230)) || (kg && (kg < 30 || kg > 250))) { toast('Bitte Größe in cm und Gewicht in kg prüfen.'); return; }
   setSetting('steckbrief', JSON.stringify({geb:f.elements.geb.value || '', cm, kg})); state.sbEdit = false; render(); toast('Gespeichert'); });
-const RENDER = {steckbrief:pSteckbrief, heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, emails:pEmails, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
+const RENDER = {steckbrief:pSteckbrief, heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, emails:pEmails, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, rauchen:pRauchen, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
 
 const MEHR = ['dokumente','backup','einstellungen'];
 const BEREICHE = [['heute','Heute','heute',['heute']],['ich','Ich','ich',ALLTAG],['finanzen','Finanzen','finanzen',GELD],['verwaltung','Verwaltung','mehr',MEHR]];
