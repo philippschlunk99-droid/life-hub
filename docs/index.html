@@ -54,7 +54,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 }
 /* Tiles */
 .hd{margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.grid{display:grid;gap:0 14px;grid-auto-rows:2px;grid-auto-flow:row dense;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}.grid>*{align-self:start}
 .kalm .cal{gap:4px}.kalm .cal .d{min-height:62px;padding:5px;border-radius:10px;background:var(--card2)}.kalm .cal .d.o{opacity:.4}.kalm .cal .d:hover{border-color:rgba(255,138,31,.6);box-shadow:0 0 12px rgba(255,138,31,.25)}.kalm .cal .d .nm{font-size:11px;color:var(--fg,inherit);display:flex;align-items:center;gap:4px}.kalm .cal .d .nm i{width:6px;height:6px;border-radius:50%;flex:none}@media(max-width:640px){.kalm .cal .d{min-height:46px;padding:4px}.kalm .cal .d .nm{font-size:0;gap:0}.kalm .cal .d .nm i{width:7px;height:7px}.kalm .cal .d .nm.mute{display:none}}.grid.dense{grid-auto-flow:row dense}
 .wetter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:14px}.wetter:hover{border-color:rgba(255,138,31,.5);box-shadow:0 0 18px rgba(255,138,31,.22)}
 .frei{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 14px;padding:8px 10px 8px 14px;border:1px dashed var(--line);border-radius:14px;font-size:14px}.frei .btns{margin-left:auto}
@@ -64,7 +64,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .ordbar{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.griff{color:var(--mute);font-size:18px;line-height:1;padding-left:4px}.ordbar .griff+b{padding-left:0}
 .ord.zieht{pointer-events:none;position:relative;z-index:50;background:var(--bg);box-shadow:0 14px 40px rgba(0,0,0,.65),0 0 24px rgba(255,138,31,.35);border-style:solid}.ord.zieht .ordbar{cursor:grabbing}
 .ordhin{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border:1px solid var(--or);border-radius:14px;font-size:14px}
-.sbbox{grid-row:span 2;background:radial-gradient(ellipse at 50% 62%,rgba(255,138,31,.16),transparent 62%),var(--card)}#sbfig{display:block;width:100%;height:480px;touch-action:pan-y;cursor:grab;background:radial-gradient(ellipse 34% 5% at 50% 95.5%,rgba(0,0,0,.55),transparent 70%)}#sbfig canvas{display:block;width:100%;height:100%}.sbsw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sbsw .kfarbe{box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}.sbcol{width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;cursor:pointer}.sbout{display:inline-flex;gap:3px}
+.sbbox{background:radial-gradient(ellipse at 50% 62%,rgba(255,138,31,.16),transparent 62%),var(--card)}#sbfig{display:block;width:100%;height:480px;touch-action:pan-y;cursor:grab;background:radial-gradient(ellipse 34% 5% at 50% 95.5%,rgba(0,0,0,.55),transparent 70%)}#sbfig canvas{display:block;width:100%;height:100%}.sbsw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sbsw .kfarbe{box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}.sbcol{width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;cursor:pointer}.sbout{display:inline-flex;gap:3px}
 .fokus{margin:0 0 14px}.zeile{display:flex;gap:10px;align-items:center}.zeile .inp{flex:1;min-width:0}
 .chk{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid var(--line);background:var(--card2);color:#fff;font-weight:800;font-size:16px;line-height:1;display:inline-grid;place-items:center;cursor:pointer;padding:0}.chk.an{background:var(--or);border-color:var(--or)}
 .fokus.fertig .idea{text-decoration:line-through;color:var(--mute)}
@@ -747,8 +747,19 @@ const HEUTE_STD = ['fokus', 'woche', 'todos', 'kal', 'news', 'termine', 'essen',
 const FIN_STD = ['konto', 'bargeld', 'ein', 'aus', 'gewinn', 'vorschau', 'chart', 'kat'];
 const ORD_SEITE = {heute:['heuteOrdnung', HEUTE_STD], finanzen:['finOrdnung', FIN_STD]};
 const ordSeite = () => ORD_SEITE[state.page] ? state.page : 'heute';
-function heuteOrdnung() { const [key, STD] = ORD_SEITE[ordSeite()], o = jget(key, []), a = (Array.isArray(o) ? o : []).reduce((r, k) => r.concat(k === 'duo' ? ['kal', 'news'] : [k]), []).filter((k, i, L) => STD.includes(k) && L.indexOf(k) === i); return a.concat(STD.filter(k => !a.includes(k))); }
-function heuteRaster(K) {
+let ordAkt = ORD_SEITE.heute;   // [Name der Einstellung, Standard-Reihenfolge] des Rasters, das gerade zu sehen ist
+/* Kacheln lückenlos stapeln: Das Raster hat 2 Pixel hohe Zeilen, jede Kachel belegt so viele, wie sie hoch ist (plus 14 Pixel Abstand).
+   So ist jede Kachel nur so hoch wie ihr Inhalt und die nächste rückt nach oben auf. Ändert sich eine Höhe, wird neu gerechnet. */
+function mauerEins(c) { if (!c.parentNode || !c.parentNode.classList || !c.parentNode.classList.contains('grid')) return; const v = 'span ' + Math.max(1, Math.ceil((c.offsetHeight + 14) / 2)); if (c.style.gridRowEnd !== v) c.style.gridRowEnd = v; }
+const mauerRO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => mauerEins(e.target))) : null;
+function mauern() { if (mauerRO) mauerRO.disconnect(); document.querySelectorAll('.grid > *').forEach(c => { mauerEins(c); if (mauerRO) mauerRO.observe(c); }); }
+/* Fertiges Kachel-Raster einer Seite anordenbar machen: zerlegt den HTML-Text in seine Kacheln (Schlüssel k0, k1, ... in der Reihenfolge im Code). */
+function raster(id, html) { const d = document.createElement('div'); d.innerHTML = html; const K = {};
+  [...d.children].forEach((c, i) => { const l = c.querySelector('.lbl, h3'); K['k' + i] = [c.outerHTML, ((l ? l.textContent.trim() : '') || 'Kachel ' + (i + 1)).slice(0, 30), ['span2', 'voll'].filter(x => c.classList.contains(x)).join(' ')]; });
+  return Object.keys(K).length > 1 ? heuteRaster(K, id) : `<div class="grid">${html}</div>`; }
+function heuteOrdnung() { const [key, STD] = ordAkt, o = jget(key, []), a = (Array.isArray(o) ? o : []).reduce((r, k) => r.concat(k === 'duo' ? ['kal', 'news'] : [k]), []).filter((k, i, L) => STD.includes(k) && L.indexOf(k) === i); return a.concat(STD.filter(k => !a.includes(k))); }
+function heuteRaster(K, id) {
+  ordAkt = id ? ['ord_' + id, Object.keys(K)] : ORD_SEITE[ordSeite()];
   const ord = heuteOrdnung();
   if (!state.ordnen) return `<div class="grid">${ord.map(k => K[k][0]).join('')}</div><div class="btns" style="margin-top:16px;justify-content:center"><button class="btn sm" data-act="ord-an">Kacheln anordnen</button></div>`;
   const da = ord.filter(k => K[k][0]), leer = ord.filter(k => !K[k][0]);
@@ -757,7 +768,7 @@ function heuteRaster(K) {
   ${leer.length ? `<p class="small mute" style="margin-top:14px">Gerade leer und deshalb ausgeblendet: ${leer.map(k => K[k][1]).join(', ')}. Sie behalten ihren Platz und erscheinen wieder, sobald etwas drinsteht.</p>` : ''}`;
 }
 /* Neue Reihenfolge der sichtbaren Kacheln speichern; ausgeblendete behalten ihren Platz */
-function ordSetzen(sicht) { const alt = heuteOrdnung(); let i = 0; setSetting(ORD_SEITE[ordSeite()][0], JSON.stringify(alt.map(k => sicht.includes(k) ? sicht[i++] : k))); }
+function ordSetzen(sicht) { const alt = heuteOrdnung(); let i = 0; setSetting(ordAkt[0], JSON.stringify(alt.map(k => sicht.includes(k) ? sicht[i++] : k))); }
 /* Kacheln ziehen (Maus und Finger): am Balken anfassen. Am Bildschirmrand rollt die Seite mit. */
 let zieh = null;
 function ziehTick() { const z = zieh; if (!z) return;
@@ -898,11 +909,11 @@ function pKalender() {
   const nav = `<div class="mnav"><button class="ib" data-act="cal-m" data-dir="-1" aria-label="Vormonat">${ico('links')}</button><b>${MON[m]} ${y}</b><button class="ib" data-act="cal-m" data-dir="1" aria-label="Nächster Monat">${ico('rechts')}</button></div>`;
   const done = occ.filter(o => o.betrag < 0 && o.echt).reduce((a, o) => a - o.betrag, 0), offen = r2(sumOut - done);
   return `${head('Abbuchungskalender', `Im ${MON[m]} gehen ${money(sumOut)} automatisch raus`, nav)}
-  <div class="grid" style="margin-bottom:14px">
+  ${raster('abbuchungen', `
     <section class="tile rd"><p class="lbl"><span class="dot"></span>${MON[m]} gesamt</p><p class="num m neg">${money(sumOut)}</p><p class="small mute">gehen automatisch raus</p></section>
     <section class="tile"><p class="lbl">Davon noch offen</p><p class="num m acc">${money(offen)}</p>
       <div class="prog"><i style="width:${sumOut ? done / sumOut * 100 : 0}%"></i></div><p class="small mute">${money(done)} schon abgebucht · ${occ.filter(o => o.betrag < 0 && !o.echt).length} Abbuchungen kommen noch</p></section>
-  </div>
+  `)}<div style="height:14px"></div>
   ${heavy.length ? `<div class="warn" style="margin:0 0 14px">Viel auf einmal: ${heavy.map(([d]) => `${d}. ${MON[m].slice(0, 3)}`).join(', ')} (über ${money(ws)} an einem Tag)</div>` : ''}
   <div class="cal">${cells}</div>
   <h2>${state.calSel ? `${state.calSel}. ${MON[m]}` : 'Alle Buchungen im Monat'} ${state.calSel ? '<button class="btn sm" data-act="cal-day" data-d="0" style="margin-left:8px">Alle zeigen</button>' : ''}</h2>
@@ -1006,10 +1017,10 @@ function pRauchen() {
   const p = rauchP(), L = rauchLog(), t = today0(), stk = rauchStk(p);
   const tage = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(i => { const d = addDays(t, -i); return {d, n:+L[iso(d)] || 0}; }), max = Math.max(1, ...tage.map(x => x.n));
   return `${head('Rauchen', 'Was das Selbstdrehen kostet')}
-  <div class="grid">${rauchTile()}
+  ${raster('rauchen', `${rauchTile()}
     ${p ? rauchRueckTile(stk) : ''}
     ${p ? `<section class="tile"><p class="lbl">Letzte 14 Tage · neueste oben</p>${tage.map(x => `<div style="padding:5px 0"><div class="row" style="padding:0"><span class="t small">${x.d.getTime() === t.getTime() ? 'Heute' : fmtD(x.d)} · ${x.n} Stück</span><span class="small ${x.n ? 'neg' : 'mute'}">${money(x.n * stk)}</span></div><div class="prog" style="margin:4px 0 0"><i style="width:${x.n / max * 100}%"></i></div></div>`).join('')}</section>` : ''}
-  </div>`;
+  `)}`;
 }
 function pGesamt() {
   const U = DB.umsaetze.filter(u => !NICHT_ZAEHLEN.includes(u.kategorie)).map(u => ({d:parseD(u.datum), b:+u.betrag, text:String(u.text || '')})).filter(u => u.d && !isNaN(u.b));
@@ -1024,11 +1035,11 @@ function pGesamt() {
   const back = `<button class="btn" data-act="fin-gesamt" data-v="0">${ico('links')}Zurück zum Monat</button>`;
   if (!U.length) return `${head('Gesamtübersicht', 'Alles seit dem ersten Import', back)}<p class="empty">Noch keine Umsätze. Importiere deine Norisbank-CSV.</p>`;
   return `${head('Gesamtübersicht', `Alle echten Buchungen vom ${fmtD(first)} bis ${fmtD(last)} · ohne eigene Umbuchungen`, back)}
-  <div class="grid">
+  ${raster('gesamt', `
     <section class="tile"><p class="lbl">Gesamt eingenommen</p><p class="num m pos">${money(ein)}</p></section>
     <section class="tile rd"><p class="lbl"><span class="dot"></span>Gesamt ausgegeben</p><p class="num m neg">${money(aus)}</p></section>
     <section class="tile"><p class="lbl">Unterm Strich</p><p class="num m ${ein - aus >= 0 ? 'pos' : 'neg'}">${ein - aus >= 0 ? '+' : '−'}${money(Math.abs(ein - aus))}</p><p class="small mute">${U.length} Buchungen</p></section>
-  </div>
+  `)}
   <h2>Nach Jahren</h2><div class="tile">${Object.keys(byY).sort().reverse().map(k => `<div class="row"><span class="t"><b>${k}</b></span><span class="small"><span class="pos">+${money(byY[k].e)}</span> · <span class="neg">−${money(byY[k].a)}</span></span></div>`).join('')}</div>
   <h2>Wohin das meiste Geld geht</h2><div class="tile">${top.map(([k, v]) => `<div style="padding:7px 0"><div class="row" style="padding:0"><span class="t">${esc(k)}</span><span class="a neg">${money(v)}</span></div><div class="prog" style="margin:6px 0 0"><i style="width:${v / top[0][1] * 100}%;background:linear-gradient(90deg,var(--r),var(--or))"></i></div></div>`).join('')}</div>
   <h2>Jeder Monat</h2><div class="tile">${MS.map(k => { const x = byM[k], sal = x.e - x.a; return `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
@@ -1045,7 +1056,7 @@ function pJahr() {
   const byKat = {}; M.forEach(x => x.f.um.filter(u => +u.betrag < 0).forEach(u => { const k = u.kategorie || 'Offen'; byKat[k] = (byKat[k] || 0) - u.betrag; }));
   const nav = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" data-act="fin-view" data-v="monat">Monat</button><div class="mnav"><button class="ib" data-act="fin-y" data-dir="-1" aria-label="Vorjahr">${ico('links')}</button><b>${y}</b><button class="ib" data-act="fin-y" data-dir="1" aria-label="Nächstes Jahr">${ico('rechts')}</button></div></div>`;
   return `${head('Finanzen', 'Jahresübersicht', nav)}
-  <div class="grid">
+  ${raster('jahr', `
     ${kontoTile()}
     <section class="tile"><p class="lbl">Einnahmen ${y}</p><p class="num m pos">${money(ein)}</p></section>
     <section class="tile"><p class="lbl">Ausgaben ${y}</p><p class="num m neg">${money(aus)}</p></section>
@@ -1053,7 +1064,7 @@ function pJahr() {
     <section class="tile span2"><p class="lbl">${y} · <span class="pos">Einnahmen</span> und <span class="neg">Ausgaben</span> · Monat antippen</p>
       <div class="chart">${M.map(x => `<div class="c ${y === t.getFullYear() && x.m === t.getMonth() ? 'on' : ''}" data-act="fin-goto" data-m="${x.m}" style="cursor:pointer" title="${MON[x.m]}: +${money(x.f.ein)} / −${money(x.f.aus)}"><div class="bars"><i class="g" style="height:${x.f.ein / max * 100}%"></i><i class="r" style="height:${x.f.aus / max * 100}%"></i></div><span>${MON[x.m].slice(0, 3)}</span></div>`).join('')}</div></section>
     <section class="tile"><p class="lbl">Ausgaben nach Kategorie</p>${Object.entries(byKat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row"><span class="t">${esc(k)}</span><span class="a neg">${money(v)}</span></div>`).join('') || '<p class="empty">Noch keine.</p>'}</section>
-  </div>
+  `)}
   <h2>Monate</h2><div class="tile">${M.slice().reverse().filter(x => x.f.ein || x.f.aus).map(x => { const g = x.f.ein - x.f.aus; return `<div class="row" data-act="fin-goto" data-m="${x.m}" style="cursor:pointer"><span class="t"><b>${MON[x.m]}</b><br><span class="small mute">+${money(x.f.ein)} · −${money(x.f.aus)}</span></span><span class="a ${g >= 0 ? 'pos' : 'neg'}">${g >= 0 ? 'Gewinn +' : 'Verlust −'}${money(Math.abs(g))}</span></div>`; }).join('') || '<p class="empty">Keine Daten in diesem Jahr.</p>'}</div>`;
 }
 
@@ -1259,14 +1270,14 @@ function pFixkosten() {
   const arten = ['Fixkosten', 'Abo', 'Versicherung', 'Schulden-Rate'].map(k => [k, L.filter(x => x.art === k).reduce((a, x) => a + x.mon, 0)]).filter(x => x[1] > 0);
   const nameArt = {Fixkosten:'Fixkosten', Abo:'Abos', Versicherung:'Versicherungen', 'Schulden-Rate':'Schulden-Raten'};
   return `${head('Fixkosten', 'Was jeden Monat fest weggeht', addBtn('posten', 'Neu'))}
-  <div class="grid">
+  ${raster('fixkosten', `
     <section class="tile"><p class="lbl">Jeden Monat fest weg</p><p class="num neg">${money(sum)}</p><p class="small mute">${money(sum * 12)} im Jahr · ${L.length} Posten</p>
       <p class="small" style="margin-top:8px">Diesen Monat bezahlt: <b class="pos">${L.filter(x => bezAn(x)).length}</b> von ${L.length} · noch offen <b class="neg">${money(L.filter(x => !bezAn(x)).reduce((a, x) => a + x.mon, 0))}</b></p>
       <p class="small mute" style="margin-top:6px">Monatliche Posten werden von selbst abgehakt, sobald der Abbuchungstag da ist. Die Markierung kannst du jederzeit entfernen.</p>
       ${ein ? `<p class="small" style="margin-top:8px">Nach Fixkosten bleiben <b class="${ein - sum >= 0 ? 'pos' : 'neg'}">${money(ein - sum)}</b> von ${money(ein)} Einnahmen</p>` : ''}</section>
     <section class="tile"><p class="lbl">Aufgeteilt</p>
       ${arten.map(([k, v]) => `<div class="row"><span class="t">${nameArt[k]}</span><span class="a neg">${money(v)}</span></div>`).join('') || '<p class="empty">Noch nichts eingetragen.</p>'}</section>
-  </div>
+  `)}
   ${(() => { const V = DB.posten.filter(p => p.kategorie !== 'Einnahme').map(preisVerlauf).filter(Boolean).sort((a, b) => b.pct - a.pct);
     if (!V.length) return '';
     return `<h2>Preise verändert</h2><div class="grid">${V.map(v => `<section class="tile ${v.last > v.first ? 'rd' : 'b'}" data-act="edit" data-t="posten" data-id="${esc(v.p.id)}">
@@ -1310,7 +1321,7 @@ function pSteuer() {
   const fehlt = [...L.filter(s => !s.beleg).map(s => `Beleg fehlt: ${esc(s.beschreibung)} (${fmtD(parseD(s.datum))})`), ...(lstb ? [] : ['Lohnsteuerbescheinigung ' + y + ' noch nicht abgehakt'])];
   const row = s => `<div class="row" data-act="edit" data-t="steuer" data-id="${esc(s.id)}">${dateBox(parseD(s.datum))}<span class="t">${esc(s.beschreibung)}${s.coin ? ` <span class="small mute">${esc(s.menge)} ${esc(s.coin)}</span>` : ''}</span><span class="a">${money(s.betrag)}</span></div>`;
   return `${head('Steuer ' + y, 'Sammelt alles fürs ELSTER-Formular', addBtn('steuer', 'Eintrag'))}
-  <div class="grid">
+  ${raster('steuer', `
     <section class="tile"><p class="lbl">Homeoffice-Tage bisher</p><p class="num m acc">${ho}</p><p class="small mute">× 6 € = ${money(hoEur)} (höchstens 1.260 €). Zählt automatisch Mo–Fr ohne Feiertage MV.</p>
       <label class="f" style="margin:12px 0 0"><span>Urlaub / krank in ${y} (Tage)</span><input type="number" min="0" inputmode="numeric" data-set="abwesend_${y}" value="${esc(S('abwesend_' + y) || 0)}"></label></section>
     <section class="tile"><p class="lbl">Clips: Nebeneinkünfte ${y}</p><p class="num m ${clNet >= 410 ? 'neg' : 'acc'}">${money(clNet)}</p>
@@ -1321,7 +1332,7 @@ function pSteuer() {
       <label class="check ${lstb ? 'done' : ''}"><input type="checkbox" data-set-check="lstb_${y}" ${lstb ? 'checked' : ''}><span>Lohnsteuerbescheinigung ${y} ist da</span></label>
       ${fehlt.filter(x => !x.startsWith('Lohnsteuer')).map(x => `<div class="row"><span class="t small">${x}</span><span class="badge red">fehlt</span></div>`).join('')}
       ${fehlt.length ? '' : '<p class="small pos" style="margin-top:8px">Alles beisammen.</p>'}</section>
-  </div>
+  `)}
   <h2>Clips-Zahlungen</h2><div class="tile">${cl.map(row).join('') || '<p class="empty">Noch keine.</p>'}</div>
   <h2>Arbeitsmittel</h2><div class="tile">${am.map(row).join('') || '<p class="empty">Noch keine.</p>'}</div>
   ${L.some(s => s.art === 'Sonstiges') ? `<h2>Sonstiges</h2><div class="tile">${L.filter(s => s.art === 'Sonstiges').map(row).join('')}</div>` : ''}
@@ -1335,7 +1346,7 @@ function pEssen() {
   const items = {}; PLAN_TAGE.forEach(tag => { const g = DB.gerichte.find(x => x.name === planOf(tag)); if (g && g.zutaten) String(g.zutaten).split(',').map(s => s.trim()).filter(Boolean).forEach(z => items[z.toLowerCase()] = items[z.toLowerCase()] || z); });
   const opts = sel => `<option value="">–</option>${DB.gerichte.map(g => `<option ${g.name === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}`;
   return `${head('Essen', 'Einfach halten: Vorschlag nehmen, fertig.')}
-  <div class="grid">
+  ${raster('essen', `
     <section class="tile span2"><p class="lbl">Was esse ich heute?</p>
       ${planOf(heute) && !idea ? `<p class="idea">${esc(planOf(heute))}</p><p class="small mute">steht im Wochenplan</p>` : idea ? `<p class="idea">${esc(idea.name)}</p><p class="small mute">${idea.minuten ? esc(idea.minuten) + ' Minuten' : ''}${idea.zutaten ? ' · ' + esc(idea.zutaten) : ''}</p>` : '<p class="mute">Ein Klick, ein Vorschlag aus deinen Gerichten.</p>'}
       <div class="btns" style="margin-top:14px"><button class="btn pri" data-act="idea">${ico('wuerfel')}${idea ? 'Anderer Vorschlag' : 'Vorschlag'}</button>${idea ? '<button class="btn" data-act="idea-take">Für heute eintragen</button>' : ''}</div></section>
@@ -1344,7 +1355,7 @@ function pEssen() {
       <div class="btns" style="margin-top:10px"><button class="btn sm" data-act="fill-week">Leere Tage füllen</button><button class="btn sm" data-act="clear-week">Woche leeren</button></div></section>
     <section class="tile"><p class="lbl">Einkaufsliste (aus dem Wochenplan)</p>
       ${Object.keys(items).length ? Object.entries(items).map(([k, z]) => `<label class="check ${done[k] ? 'done' : ''}"><input type="checkbox" data-shop="${esc(k)}" ${done[k] ? 'checked' : ''}><span>${esc(z)}</span></label>`).join('') : '<p class="empty">Plane ein paar Tage, dann steht hier, was du brauchst.</p>'}</section>
-  </div>
+  `)}
   <h2>Meine Gerichte</h2><div class="tile">${DB.gerichte.map(g => `<div class="row" data-act="edit" data-t="gerichte" data-id="${esc(g.id)}"><span class="t">${esc(g.name)}</span><span class="small mute">${g.minuten ? esc(g.minuten) + ' Min' : ''}</span></div>`).join('') || '<p class="empty">Noch keine Gerichte.</p>'}</div>
   <div class="btns" style="margin-top:12px">${addBtn('gerichte', 'Gericht')}</div>`;
 }
@@ -1383,13 +1394,13 @@ function pBackup() {
   const L = state.backups.liste || [], last = L[0], ld = last ? parseD(last.datum) : null, alt = ld ? dayDiff(ld, today0()) : null;
   const safe = u => /^https:\/\//i.test(u) ? esc(u) : '#';
   return `${head('Backup', 'Deine Daten sind doppelt gesichert', btn)}
-  <div class="grid">
+  ${raster('backup', `
     <section class="tile ${alt == null || alt > 2 ? 'rd' : 'b'}"><p class="lbl"><span class="dot"></span>Letztes Backup</p>
       <p class="num m ${alt == null || alt > 2 ? 'neg' : 'blu'}">${last ? esc(last.datum.slice(8, 10) + '.' + last.datum.slice(5, 7) + '.' + last.datum.slice(0, 4)) : 'noch keins'}</p>
       <p class="small mute">${last ? esc(last.datum.slice(11)) + ' Uhr · ' + rel(-alt) : 'Drück auf „Jetzt sichern“.'}</p>${alt > 2 ? '<div class="warn">Das letzte Backup ist schon älter. Drück auf „Jetzt sichern“.</div>' : ''}</section>
     <section class="tile b"><p class="lbl"><span class="dot"></span>So funktioniert es</p>${auto}
       <div class="btns" style="margin-top:12px"><a class="btn sm" href="${safe(state.backups.ordner)}" target="_blank" rel="noopener">Backup-Ordner in Drive öffnen</a></div></section>
-  </div>
+  `)}
   <h2>Alle Backups (${L.length})</h2><div class="tile b">${L.map(b => `<div class="row"><span class="t">${esc(b.name)}<br><span class="small mute">${esc(b.datum)} Uhr</span></span><a class="btn sm" href="${safe(b.url)}" target="_blank" rel="noopener">Öffnen</a></div>`).join('') || '<p class="empty">Noch keine Backups.</p>'}</div>
   <p class="small mute" style="margin-top:12px">Falls mal etwas schiefgeht: Backup öffnen, dort sind alle Daten. Claude kann sie dann zurückspielen.</p>`;
 }
@@ -1770,7 +1781,7 @@ function pSteckbrief() {
   const L = jget('outfits', []), merk = Array.isArray(L) ? L : [];
   sbLauf();
   return `${head('Steckbrief', 'Diese Angaben liegen nur in deinem Speicher')}
-  <div class="grid">
+  ${raster('steckbrief', `
     <section class="tile sbbox"><p class="lbl"><span class="dot"></span>Deine Figur</p><div id="sbfig" role="img" aria-label="Drehbare Figur"></div>
       <div class="btns" style="justify-content:center"><span class="small mute" style="align-self:center">Ziehen dreht, Mausrad zoomt</span><button class="btn sm" data-act="sb-dreh">${state.sbDreh === false ? 'Drehen an' : 'Drehen aus'}</button><button class="btn sm" data-act="sb-zm" aria-label="Kleiner">−</button><button class="btn sm" data-act="sb-zp" aria-label="Größer">+</button><button class="btn sm" data-act="sb-nah">Gesicht</button><button class="btn sm" data-act="sb-ganz">Ganze Figur</button></div></section>
     <section class="tile"><div style="display:flex;justify-content:space-between;align-items:center"><p class="lbl" style="margin:0"><span class="dot"></span>Über mich</p>${state.sbEdit ? '' : '<button class="btn sm" data-act="sb-edit">Bearbeiten</button>'}</div>
@@ -1781,7 +1792,7 @@ function pSteckbrief() {
     <section class="tile"><p class="lbl"><span class="dot"></span>Kleiderschrank</p>${teile}
       <p class="lbl" style="margin-top:14px">Haut</p>${sw('haut', SB_HAUT)}<p class="lbl" style="margin-top:14px">Haare</p>${sw('haar', SB_HAAR)}</section>
     <section class="tile"><p class="lbl"><span class="dot"></span>Aussehen</p>${SB_AUSSEHEN.map(([k, name, typen], nr) => `<p class="lbl" style="margin-top:${nr ? 14 : 0}px">${name}</p><div class="chips" style="margin:0 0 8px">${typen.map(v => `<button data-act="sb-typ" data-k="${k}" data-v="${v}" class="${o[k] === v ? 'on' : ''}">${v}</button>`).join('')}</div>`).join('')}</section>
-  </div>`;
+  `)}`;
 }
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-form="steckbrief"]'); if (!f) return; e.preventDefault();
   const cm = Math.round(parseFloat(String(f.elements.cm.value).replace(',', '.'))) || '', kg = Math.round(parseFloat(String(f.elements.kg.value).replace(',', '.')) * 10) / 10 || '';
@@ -1801,7 +1812,7 @@ function render() {
   navHTML();
   let html; try { html = RENDER[state.page](); } catch (e) { html = `<div class="warn">Fehler beim Anzeigen: ${esc(e.message)}</div>`; console.error(e); }
   const demoNote = !IS_GAS ? '<p class="demo">Vorschau mit erfundenen Beispieldaten. Deine echten Daten verbindest du unter „Verwaltung“.</p>' : (!DB.posten.length && state.page === 'heute' ? '<div class="warn">Noch leer. Unter „Verwaltung“ kannst du Beispieldaten laden oder gleich unter „Abos“ und „Finanzen“ deine Posten eintragen.</div>' : '');
-  $('#main').innerHTML = html + (state.page === 'einstellungen' ? '' : demoNote);
+  $('#main').innerHTML = html + (state.page === 'einstellungen' ? '' : demoNote); mauern();
 }
 function go(p) { if (!RENDER[p]) p = 'heute'; if (state.page !== p) state.idea = null; state.page = p; try { if (location.hash !== '#' + p) history.replaceState(null, '', '#' + p); } catch (e) {} render(); window.scrollTo(0, 0); }
 
@@ -2002,7 +2013,7 @@ document.addEventListener('click', e => {
   else if (a === 'fokus-ok') { const f = jget('fokus', null); if (f) { f.ok = !f.ok; setSetting('fokus', JSON.stringify(f)); render(); } }
   else if (a === 'fokus-edit') { state.fokusEdit = true; render(); }
   else if (a === 'ord-an' || a === 'ord-aus') { state.ordnen = a === 'ord-an'; render(); window.scrollTo(0, 0); }
-  else if (a === 'ord-std') { setSetting(ORD_SEITE[ordSeite()][0], '[]'); render(); }
+  else if (a === 'ord-std') { setSetting(ordAkt[0], '[]'); render(); }
   else if (a === 'ord') { const o = [...document.querySelectorAll('.ord')].map(c => c.dataset.k), i = o.indexOf(el.dataset.k), j = i + (+el.dataset.d); if (i >= 0 && j >= 0 && j < o.length) { const x = o[i]; o[i] = o[j]; o[j] = x; ordSetzen(o); render(); } }
   else if (a === 'vf-set') { setSetting('vorfreude', el.dataset.id || ''); render(); }
   else if (a === 'gw-edit') { state.gwEdit = true; render(); }
