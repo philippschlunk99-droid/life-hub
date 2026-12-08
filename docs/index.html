@@ -62,6 +62,7 @@ main{flex:1;padding:20px max(4vw,16px) calc(100px + var(--sb));max-width:1180px;
 .grid>.fokus,.grid>.wbox{grid-column:1/-1;margin:0}.wbox .wleg{margin-bottom:0}.voll{grid-column:1/-1}
 .ord{position:relative;min-width:0;display:flex;flex-direction:column;border-radius:var(--rad);outline:2px dashed rgba(255,138,31,.6);outline-offset:-1px;cursor:grab}.ord.oben{align-self:start}.ordbar{position:absolute;top:6px;left:6px;right:6px;z-index:2;display:flex;align-items:center;gap:8px;padding:4px 4px 4px 8px;border-radius:14px;background:rgba(8,8,10,.88);border:1px solid var(--line)}.ordbar b{flex:1;font-size:14px;padding-left:6px}.ordbar .btn:disabled{opacity:.3}.ordin{pointer-events:none;flex:1;display:flex;flex-direction:column;opacity:.8}.ordin>*{flex:1;align-self:stretch!important;margin:0!important}
 .ordbar{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.griff{color:var(--mute);font-size:18px;line-height:1;padding-left:4px}.ordbar .griff+b{padding-left:0}
+.ordgr{position:absolute;right:0;bottom:0;z-index:3;width:40px;height:40px;border:0;padding:0;background:none;cursor:nwse-resize;touch-action:none}.ordgr::after{content:"";position:absolute;right:8px;bottom:8px;width:16px;height:16px;border-right:4px solid var(--or);border-bottom:4px solid var(--or);border-radius:0 0 8px 0}.ord.gross{outline-style:solid;z-index:5}
 .ord.zieht{pointer-events:none;position:relative;z-index:50;background:var(--bg);box-shadow:0 14px 40px rgba(0,0,0,.65),0 0 24px rgba(255,138,31,.35);border-style:solid}.ord.zieht .ordbar{cursor:grabbing}
 .ordhin{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border:1px solid var(--or);border-radius:14px;font-size:14px}
 .sbbox{background:radial-gradient(ellipse at 50% 62%,rgba(255,138,31,.16),transparent 62%),var(--card)}#sbfig{display:block;width:100%;height:480px;touch-action:pan-y;cursor:grab;background:radial-gradient(ellipse 34% 5% at 50% 95.5%,rgba(0,0,0,.55),transparent 70%)}#sbfig canvas{display:block;width:100%;height:100%}.sbsw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sbsw .kfarbe{box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}.sbcol{width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;cursor:pointer}.sbout{display:inline-flex;gap:3px}
@@ -758,16 +759,22 @@ const ordSeite = () => ORD_SEITE[state.page] ? state.page : 'heute';
 let ordAkt = ORD_SEITE.heute;   // [Name der Einstellung, Standard-Reihenfolge] des Rasters, das gerade zu sehen ist
 /* Kacheln lückenlos stapeln: Das Raster hat 2 Pixel hohe Zeilen, jede Kachel belegt so viele, wie sie hoch ist (plus 14 Pixel Abstand).
    So ist jede Kachel nur so hoch wie ihr Inhalt und die nächste rückt nach oben auf. Ändert sich eine Höhe, wird neu gerechnet. */
+/* Größe je Kachel selbst ziehen: Einstellung = Name der Reihenfolge + 'G', Inhalt {Schlüssel:[Spalten, Mindesthöhe, Spaltenzahl beim Speichern]}.
+   Die Höhe gilt nur bei der Spaltenzahl, bei der sie gezogen wurde (sonst entstünde am Handy leerer Raum). */
+const grKey = () => ordAkt[0] + 'G';
+const grLies = () => { const o = jget(grKey(), {}); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; };
+const grAttr = (G, k) => { const g = G[k]; return Array.isArray(g) ? ` data-gw="${+g[0] || 0}" data-gh="${+g[1] || 0}" data-gs="${+g[2] || 0}"` : ''; };
+const grCols = g => Math.max(1, Math.floor((g.clientWidth + 14) / 304));
 function mauerEins(c) { if (!c.parentNode || !c.parentNode.classList || !c.parentNode.classList.contains('grid')) return; const v = 'span ' + Math.max(1, Math.ceil((c.offsetHeight + 14) / 2)); if (c.style.gridRowEnd !== v) c.style.gridRowEnd = v; }
 /* Nach dem Stapeln Lücken schließen: Liegt unter einer Kachel freier Platz bis zur nächsten (zum Beispiel weil eine breite Kachel auf zwei Spalten wartet), wird die obere bis dorthin verlängert. */
 function mauern() { if (mauerRO) mauerRO.disconnect();
-  document.querySelectorAll('.grid').forEach(g => { const K = [...g.children]; K.forEach(c => { c.style.minHeight = ''; }); K.forEach(mauerEins);
+  document.querySelectorAll('.grid').forEach(g => { const K = [...g.children], sp = grCols(g); K.forEach(c => { const w = +c.dataset.gw || 0; c.style.gridColumn = w ? 'span ' + Math.min(w, sp) : ''; c.style.minHeight = +c.dataset.gh && +c.dataset.gs === sp ? c.dataset.gh + 'px' : ''; }); K.forEach(mauerEins);
     const R = K.map(c => c.getBoundingClientRect());
     K.forEach((c, i) => { const o = R[i]; let naechst = Infinity; R.forEach((u, j) => { if (j !== i && u.left < o.right - 1 && o.left < u.right - 1 && u.top >= o.bottom - 1) naechst = Math.min(naechst, u.top); });
       const luecke = naechst - o.bottom - 14; if (naechst < Infinity && luecke > 3) { c.style.minHeight = Math.floor(o.height + luecke) + 'px'; mauerEins(c); } });
     K.forEach(c => { c._mh = c.offsetHeight; if (mauerRO) mauerRO.observe(c); }); }); }
 let mauerWartet = 0;
-const mauernBald = () => { if (!mauerWartet) mauerWartet = requestAnimationFrame(() => { mauerWartet = 0; if (!zieh) mauern(); }); };
+const mauernBald = () => { if (!mauerWartet) mauerWartet = requestAnimationFrame(() => { mauerWartet = 0; if (!zieh && !gross) mauern(); }); };
 // Nur neu rechnen, wenn sich eine Höhe wirklich geändert hat (nicht durch das eigene Verlängern)
 const mauerRO = window.ResizeObserver ? new ResizeObserver(es => { if (es.some(e => e.target.offsetHeight !== e.target._mh)) mauernBald(); }) : null;
 addEventListener('resize', mauernBald);
@@ -778,11 +785,11 @@ function raster(id, html) { const d = document.createElement('div'); d.innerHTML
 function heuteOrdnung() { const [key, STD] = ordAkt, o = jget(key, []), a = (Array.isArray(o) ? o : []).reduce((r, k) => r.concat(k === 'duo' ? ['kal', 'news'] : [k]), []).filter((k, i, L) => STD.includes(k) && L.indexOf(k) === i); return a.concat(STD.filter(k => !a.includes(k))); }
 function heuteRaster(K, id) {
   ordAkt = id ? ['ord_' + id, Object.keys(K)] : ORD_SEITE[ordSeite()];
-  const ord = heuteOrdnung();
-  if (!state.ordnen) return `<div class="grid">${ord.map(k => K[k][0]).join('')}</div><div class="btns" style="margin-top:16px;justify-content:center"><button class="btn sm" data-act="ord-an">Kacheln anordnen</button></div>`;
+  const ord = heuteOrdnung(), G = grLies();
+  if (!state.ordnen) return `<div class="grid">${ord.map(k => K[k][0].replace(/^(\s*<\w+)/, (m, a) => a + grAttr(G, k))).join('')}</div><div class="btns" style="margin-top:16px;justify-content:center"><button class="btn sm" data-act="ord-an">Kacheln anordnen</button></div>`;
   const da = ord.filter(k => K[k][0]), leer = ord.filter(k => !K[k][0]);
-  return `<div class="ordhin"><span>Kachel anfassen und ziehen (am Handy am Balken oben), oder die Pfeile nutzen. Die Reihenfolge bleibt gespeichert.</span><span class="btns"><button class="btn sm" data-act="ord-std">Standard</button><button class="btn sm pri" data-act="ord-aus">Fertig</button></span></div>
-  <div class="grid">${da.map((k, i) => `<div class="ord ${K[k][2]}" data-k="${k}"><div class="ordbar"><span class="griff" aria-hidden="true">⠿</span><b>${K[k][1]}</b><button class="btn sm" data-act="ord" data-k="${k}" data-d="-1"${i ? '' : ' disabled'} aria-label="${K[k][1]} nach vorn">▲</button><button class="btn sm" data-act="ord" data-k="${k}" data-d="1"${i < da.length - 1 ? '' : ' disabled'} aria-label="${K[k][1]} nach hinten">▼</button></div><div class="ordin">${K[k][0]}</div></div>`).join('')}</div>
+  return `<div class="ordhin"><span>Kachel anfassen und ziehen (am Handy am Balken oben), oder die Pfeile nutzen. Größe ändern: unten rechts an der orangen Ecke ziehen (breiter, schmaler, höher). Alles bleibt gespeichert.</span><span class="btns"><button class="btn sm" data-act="ord-std">Standard</button><button class="btn sm pri" data-act="ord-aus">Fertig</button></span></div>
+  <div class="grid">${da.map((k, i) => `<div class="ord ${K[k][2]}" data-k="${k}"${grAttr(G, k)}><div class="ordbar"><span class="griff" aria-hidden="true">⠿</span><b>${K[k][1]}</b><button class="btn sm" data-act="ord" data-k="${k}" data-d="-1"${i ? '' : ' disabled'} aria-label="${K[k][1]} nach vorn">▲</button><button class="btn sm" data-act="ord" data-k="${k}" data-d="1"${i < da.length - 1 ? '' : ' disabled'} aria-label="${K[k][1]} nach hinten">▼</button></div><div class="ordin">${K[k][0]}</div><button type="button" class="ordgr" aria-label="${K[k][1]}: Größe ziehen"></button></div>`).join('')}</div>
   ${leer.length ? `<p class="small mute" style="margin-top:14px">Gerade leer und deshalb ausgeblendet: ${leer.map(k => K[k][1]).join(', ')}. Sie behalten ihren Platz und erscheinen wieder, sobald etwas drinsteht.</p>` : ''}`;
 }
 /* Neue Reihenfolge der sichtbaren Kacheln speichern; ausgeblendete behalten ihren Platz */
@@ -808,6 +815,19 @@ function ziehEnde(e) { const z = zieh; if (!z || e.pointerId !== z.id) return;
   zieh = null; cancelAnimationFrame(z.raf); z.el.classList.remove('zieht'); z.el.style.transform = '';
   if (z.bewegt && z.el.parentNode) { ordSetzen([...z.el.parentNode.children].map(c => c.dataset.k).filter(Boolean)); render(); } }
 document.addEventListener('pointerup', ziehEnde); document.addEventListener('pointercancel', ziehEnde);
+/* Größe ziehen (Maus und Finger): an der Ecke unten rechts. Breite rastet auf ganze Spalten ein, Höhe ist frei, aber nie kleiner als der Inhalt. */
+let gross = null;
+document.addEventListener('pointerdown', e => { const gr = e.target.closest('.ordgr'); if (!gr || gross || zieh || e.button > 0) return;
+  const el = gr.closest('.ord'); e.preventDefault(); gross = {el, g:el.parentNode, id:e.pointerId, neu:false}; el.classList.add('gross'); try { gr.setPointerCapture(e.pointerId); } catch (x) {} });
+document.addEventListener('pointermove', e => { const z = gross; if (!z || e.pointerId !== z.id || !z.el.parentNode) return;
+  const r = z.el.getBoundingClientRect(), sp = grCols(z.g), cw = (z.g.clientWidth - 14 * (sp - 1)) / sp;
+  const w = Math.max(1, Math.min(sp, Math.round((e.clientX - r.left + 14) / (cw + 14)))), h = Math.max(0, Math.round(e.clientY - r.top));
+  if (+z.el.dataset.gw === w && +z.el.dataset.gh === h && z.neu) return;
+  z.el.dataset.gw = w; z.el.dataset.gh = h; z.el.dataset.gs = sp; z.sp = sp; z.neu = true; mauern(); });
+function grossEnde(e) { const z = gross; if (!z || e.pointerId !== z.id) return; gross = null; z.el.classList.remove('gross'); if (!z.neu || !z.el.parentNode) return;
+  const el = z.el, h0 = +el.dataset.gh || 0, alt = el.style.minHeight; el.style.minHeight = ''; const nat = el.offsetHeight; el.style.minHeight = alt;
+  const G = grLies(); G[el.dataset.k] = [+el.dataset.gw || 0, h0 > nat + 8 ? h0 : 0, z.sp]; setSetting(grKey(), JSON.stringify(G)); render(); }
+document.addEventListener('pointerup', grossEnde); document.addEventListener('pointercancel', grossEnde);
 function pHeute() {
   const t = today0(), f = fin(t.getFullYear(), t.getMonth()), ws = +S('warnschwelle') || 300;
   const week = upcoming(t, addDays(t, 7)).filter(o => o.betrag < 0), weekSum = week.reduce((a, o) => a - o.betrag, 0);
@@ -2032,7 +2052,7 @@ document.addEventListener('click', e => {
   else if (a === 'fokus-ok') { const f = jget('fokus', null); if (f) { f.ok = !f.ok; setSetting('fokus', JSON.stringify(f)); render(); } }
   else if (a === 'fokus-edit') { state.fokusEdit = true; render(); }
   else if (a === 'ord-an' || a === 'ord-aus') { state.ordnen = a === 'ord-an'; render(); window.scrollTo(0, 0); }
-  else if (a === 'ord-std') { setSetting(ordAkt[0], '[]'); render(); }
+  else if (a === 'ord-std') { setSetting(ordAkt[0], '[]'); if (S(ordAkt[0] + 'G')) setSetting(ordAkt[0] + 'G', '{}'); render(); }
   else if (a === 'ord') { const o = [...document.querySelectorAll('.ord')].map(c => c.dataset.k), i = o.indexOf(el.dataset.k), j = i + (+el.dataset.d); if (i >= 0 && j >= 0 && j < o.length) { const x = o[i]; o[i] = o[j]; o[j] = x; ordSetzen(o); render(); } }
   else if (a === 'vf-set') { setSetting('vorfreude', el.dataset.id || ''); render(); }
   else if (a === 'gw-edit') { state.gwEdit = true; render(); }
