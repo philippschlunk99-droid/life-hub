@@ -997,7 +997,7 @@ function rauchRueckTile(stk) {
     <div class="row" style="padding:2px 0 0"><span class="t small">Tabak insgesamt</span><span class="small">${(+p.gz > 0 ? Math.round(stueck * p.gz / 100) / 10 : 0).toLocaleString('de-DE')} kg</span></div>
     <div class="row" style="padding:2px 0 0"><span class="t small">Mit heutigen Preisen wären es</span><span class="small mute">${EUR.format(Math.round(stueck * stk))}</span></div>
     <p class="small mute" style="margin-top:10px">Jahr für Jahr · neueste oben</p>
-    ${J.slice().reverse().map(x => `<div class="row" style="padding:2px 0 0"><span class="t small">${x.y} <span class="mute">· ${ct(x.c)} Cent je Stück</span></span><span class="small neg">${money(x.geld)}</span></div>`).join('')}
+    ${J.slice().reverse().map(x => `<div class="row" style="padding:2px 0 0"><span class="t small">${x.y}${x.y === ab.getFullYear() && (ab.getMonth() || ab.getDate() > 1) ? ` <span class="mute">(erst ab ${ab.getDate()}. ${MON[ab.getMonth()]})</span>` : x.y === t.getFullYear() ? ' <span class="mute">(bis heute)</span>' : ''} <span class="mute">· ${ct(x.c)} Cent je Stück</span></span><span class="small neg">${money(x.geld)}</span></div>`).join('')}
     <p class="small mute" style="margin-top:8px">Gerechnet mit ${n} Stück am Tag seit ${MON[ab.getMonth()]} ${ab.getFullYear()}. Der Tabakpreis je Jahr folgt dem amtlichen Durchschnittspreis für Drehtabak (Statistisches Bundesamt), umgerechnet auf deinen heutigen Preis. Filter und Papes folgen der allgemeinen Teuerung. ${t.getFullYear()} ist noch geschätzt.</p>
     ${state.rrEdit ? form(j1.replace(',', '.'), n) : '<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="rr-edit">Angaben ändern</button></div>'}</section>`;
 }
