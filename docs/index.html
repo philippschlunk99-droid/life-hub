@@ -793,7 +793,7 @@ function mauern() { if (mauerRO) mauerRO.disconnect();
   document.querySelectorAll('.grid').forEach(g => { const K = [...g.children], sp = grCols(g); K.forEach(c => { const w = +c.dataset.gw || 0; c.style.gridColumn = w ? 'span ' + Math.min(w, sp) : ''; c.style.minHeight = +c.dataset.gh && +c.dataset.gs === sp ? c.dataset.gh + 'px' : ''; }); K.forEach(mauerEins);
     const R = K.map(c => c.getBoundingClientRect());
     K.forEach((c, i) => { const o = R[i]; let naechst = Infinity; R.forEach((u, j) => { if (j !== i && u.left < o.right - 1 && o.left < u.right - 1 && u.top >= o.bottom - 1) naechst = Math.min(naechst, u.top); });
-      const luecke = naechst - o.bottom - 14; if (naechst < Infinity && luecke > 3) { c.style.minHeight = Math.floor(o.height + luecke) + 'px'; mauerEins(c); } });
+      const luecke = naechst - o.bottom - 14, fest = +c.dataset.gh && +c.dataset.gs === sp; if (!fest && naechst < Infinity && luecke > 3) { c.style.minHeight = Math.floor(o.height + luecke) + 'px'; mauerEins(c); } });
     K.forEach(c => { c._mh = c.offsetHeight; if (mauerRO) mauerRO.observe(c); }); }); }
 let mauerWartet = 0;
 const mauernBald = () => { if (!mauerWartet) mauerWartet = requestAnimationFrame(() => { mauerWartet = 0; if (!zieh && !gross) mauern(); }); };
@@ -844,15 +844,16 @@ document.addEventListener('pointerup', ziehEnde); document.addEventListener('poi
 /* Größe ziehen (Maus und Finger): an der Ecke unten rechts. Breite rastet auf ganze Spalten ein, Höhe ist frei, aber nie kleiner als der Inhalt. */
 let gross = null;
 document.addEventListener('pointerdown', e => { const gr = e.target.closest('.ordgr'); if (!gr || gross || zieh || e.button > 0) return;
-  const el = gr.closest('.ord'); e.preventDefault(); gross = {el, g:el.parentNode, id:e.pointerId, neu:false}; el.classList.add('gross'); try { gr.setPointerCapture(e.pointerId); } catch (x) {} });
+  const el = gr.closest('.ord'); e.preventDefault(); gross = {el, g:el.parentNode, id:e.pointerId, neu:false, h0:el.offsetHeight, ghAlt:+el.dataset.gh || 0, gsAlt:+el.dataset.gs || 0}; el.classList.add('gross'); try { gr.setPointerCapture(e.pointerId); } catch (x) {} });
 document.addEventListener('pointermove', e => { const z = gross; if (!z || e.pointerId !== z.id || !z.el.parentNode) return;
   const r = z.el.getBoundingClientRect(), sp = grCols(z.g), cw = (z.g.clientWidth - 14 * (sp - 1)) / sp;
   const w = Math.max(1, Math.min(sp, Math.round((e.clientX - r.left + 14) / (cw + 14)))), h = Math.max(0, Math.round(e.clientY - r.top));
   if (+z.el.dataset.gw === w && +z.el.dataset.gh === h && z.neu) return;
-  z.el.dataset.gw = w; z.el.dataset.gh = h; z.el.dataset.gs = sp; z.sp = sp; z.neu = true; mauern(); });
+  z.el.dataset.gw = w; if (Math.abs(h - z.h0) > 8) z.hNeu = true; z.el.dataset.gh = z.hNeu ? Math.max(1, h) : z.ghAlt; z.el.dataset.gs = z.hNeu ? sp : z.gsAlt || sp; z.sp = sp; z.neu = true; mauern(); });
 function grossEnde(e) { const z = gross; if (!z || e.pointerId !== z.id) return; gross = null; z.el.classList.remove('gross'); if (!z.neu || !z.el.parentNode) return;
   const el = z.el, h0 = +el.dataset.gh || 0, alt = el.style.minHeight; el.style.minHeight = ''; const nat = el.offsetHeight; el.style.minHeight = alt;
-  ordVon(el); const G = grLies(); G[el.dataset.k] = [+el.dataset.gw || 0, h0 > nat + 8 ? h0 : 0, z.sp]; setSetting(grKey(), JSON.stringify(G)); render(); }
+  ordVon(el); const G = grLies(); /* Höhe selbst gezogen: fest speichern (nie kleiner als der Inhalt), dann wird die Kachel nicht mehr automatisch verlängert, auch wenn ein Loch bleibt */
+  G[el.dataset.k] = z.hNeu ? [+el.dataset.gw || 0, Math.max(h0, nat), z.sp] : [+el.dataset.gw || 0, z.ghAlt, z.gsAlt || z.sp]; setSetting(grKey(), JSON.stringify(G)); render(); }
 document.addEventListener('pointerup', grossEnde); document.addEventListener('pointercancel', grossEnde);
 function pHeute() {
   const t = today0(), f = fin(t.getFullYear(), t.getMonth()), ws = +S('warnschwelle') || 300;
@@ -1022,9 +1023,9 @@ function umschlagEingabe(us) { const N = state.umsN || (us ? us.betr.length : 5)
   return `<p class="small mute" style="margin-top:12px">Umschläge für wie viele Wochen?</p><div class="chips" style="margin:4px 0 0">${[1, 2, 3, 4, 5].map(n => `<button class="${n === N ? 'on' : ''}" data-act="ums-n" data-n="${n}">${n}</button>`).join('')}</div>
   <p class="small mute" style="margin-top:10px">Betrag je Umschlag (€)</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px;margin-top:4px">${felder}</div>
   <p class="small mute" style="margin-top:6px;opacity:.8">Leeres Feld = gleicher Betrag wie davor. Alles 0 = Umschläge aus.</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" data-act="ums-fill">Neu füllen (ab heute)</button>${lauf ? '<button class="btn sm" data-act="ums-fix">Nur Beträge ändern</button>' : ''}</div>`; }
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" data-act="ums-fill">Neu füllen (ab heute)</button>${lauf ? '<button class="btn sm" data-act="ums-fix">Nur Beträge ändern</button>' : ''}<button class="btn sm" data-act="ums-zu">Abbrechen</button></div>`; }
 const umsLies = () => { const L = []; for (let i = 0; i < 5; i++) { const el = $('#ums' + i); if (!el) break; L.push(String(el.value).trim().replace(',', '.')); } return L; };
-const bargeldTile = () => { const bs = bargeldStand(), us = umschlagStand(); return `<section class="tile g"><p class="lbl"><span class="dot"></span>Bargeld zu Hause</p>${bs ? `<p class="num m ${bs.b >= 0 ? 'pos' : 'neg'}">${geheim(money(bs.b))}</p><p class="small mute">Stand ${fmtD(bs.d)}${bs.b !== bs.basis ? ' + neue Buchungen' : ''}</p>` : '<p class="empty">Noch kein Stand. Unten eintragen.</p>'}${us ? umschlagBlock(us) : ''}<p class="small mute" style="margin-top:12px">Bargeld heute (€)</p><div class="zeile" style="margin-top:4px"><input id="bst" class="inp" type="number" step="0.01" inputmode="decimal" placeholder="z. B. 120" value="" style="min-height:38px"><button class="btn sm" data-act="bst-save">Speichern</button></div>${umschlagEingabe(us)}</section>`; };
+const bargeldTile = () => { const bs = bargeldStand(), us = umschlagStand(); return `<section class="tile g"><p class="lbl"><span class="dot"></span>Bargeld zu Hause</p>${bs ? `<p class="num m ${bs.b >= 0 ? 'pos' : 'neg'}">${geheim(money(bs.b))}</p><p class="small mute">Stand ${fmtD(bs.d)}${bs.b !== bs.basis ? ' + neue Buchungen' : ''}</p>` : '<p class="empty">Noch kein Stand. Unten eintragen.</p>'}${us ? umschlagBlock(us) : ''}<p class="small mute" style="margin-top:12px">Bargeld heute (€)</p><div class="zeile" style="margin-top:4px"><input id="bst" class="inp" type="number" step="0.01" inputmode="decimal" placeholder="z. B. 120" value="" style="min-height:38px"><button class="btn sm" data-act="bst-save">Speichern</button></div>${state.umsAuf ? umschlagEingabe(us) : `<div style="margin-top:12px"><button class="btn sm" data-act="ums-auf">Umschläge füllen</button></div>`}</section>`; };
 const kontoTile = () => { const ks = kontostand(), bs = bargeldStand(); return `<section class="tile b"><p class="lbl"><span class="dot"></span>Kontostand</p>${ks ? `<p class="num m ${ks.b >= 0 ? 'blu' : 'neg'}">${geheim(money(ks.b))}</p><p class="small mute">Stand ${fmtD(ks.d)}${ks.b !== ks.basis ? ' + neue Buchungen' : ''}</p>${(() => { const n = DB.umsaetze.filter(u => einOffen(u) && nachStand(u, ks.d, +String(S('kontostand')).split('|')[2] || 0, true)).reduce((a, u) => a + +u.betrag, 0); return n > 0 ? `<p class="small" style="margin-top:4px;color:#ffb340">${geheim('+' + money(n))} noch nicht angekommen</p>` : ''; })()}${bs ? `<p class="small mute" style="margin-top:8px">Bargeld: <b>${geheim(money(bs.b))}</b></p><p class="small mute" style="margin-top:2px;opacity:.75">zusammen: ${geheim(money(ks.b + bs.b))}</p>` : ''}` : '<p class="empty">Unten bei „Vorschau“ eintragen.</p>'}</section>`; };
 /* Rauchen: Preise fürs Selbstdrehen und ein Zähler pro Tag (Einstellungen „rauchen“ und „rauchLog“, nur im privaten Speicher) */
 const rauchP = () => { const d = jget('rauchen', null); return d && typeof d === 'object' ? d : null; };
@@ -2221,10 +2222,11 @@ document.addEventListener('click', e => {
   else if (a === 'rauch-edit') { state.rauchEdit = !state.rauchEdit; render(); }
   else if (a === 'rauch-save') { const o = {}; for (const [k] of RAUCH_FELDER) { const v = +String($('#rau-' + k).value).replace(',', '.'); if (!(v > 0)) { toast('Bitte alle Felder mit einer Zahl füllen'); return; } o[k] = v; } setSetting('rauchen', JSON.stringify(o)); state.rauchEdit = false; render(); toast('Preise gespeichert'); }
   else if (a === 'bst-save') { const v = String($('#bst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('bargeld', r2(+v) + '|' + iso(today0()) + '|' + Date.now()); render(); toast('Bargeld gespeichert'); }
+  else if (a === 'ums-auf' || a === 'ums-zu') { state.umsAuf = a === 'ums-auf'; state.umsV = null; state.umsN = null; render(); }
   else if (a === 'ums-n') { state.umsV = umsLies(); state.umsN = +el.dataset.n; render(); }
   else if (a === 'ums-fill' || a === 'ums-fix') { const L = umsLies(); let vor = ''; const B = L.map(x => { if (x === '') x = vor; vor = x; return x; });
     if (!B.length || B.some(x => x === '' || isNaN(+x) || +x < 0)) { toast('Bitte in Woche 1 einen Betrag eingeben'); return; }
-    state.umsV = null; state.umsN = null;
+    state.umsV = null; state.umsN = null; state.umsAuf = false;
     if (!B.some(x => +x > 0)) { setSetting('umschlaege', ''); render(); toast('Umschläge ausgeblendet'); return; }
     const us = umschlagStand(), d = a === 'ums-fix' && us ? iso(us.d) : iso(today0());
     setSetting('umschlaege', B.map(x => r2(+x)).join(';') + '|' + d); render(); toast(a === 'ums-fix' ? 'Beträge geändert' : B.length + (B.length === 1 ? ' Umschlag' : ' Umschläge') + ' gefüllt'); }
