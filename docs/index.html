@@ -90,7 +90,7 @@ main[data-fa] .tile.b:hover,main[data-fa] .tile.b:active{border-color:rgba(var(-
 .tile[data-fa],main[data-fa] .tile{border-color:rgba(var(--orr),.28)}.tile[data-fa] .lbl,main[data-fa] .tile .lbl{color:var(--or2)}
 /* Ziele = gruen (positiv): Menue-Knopf, Leiste unten und Reiter */
 .side button[data-p=ziele]:hover,.side button[data-p=ziele].on,.chips button[data-p=ziele]:hover,.chips button[data-p=ziele].on,.chips button[data-p=rauchfrei]:hover,.chips button[data-p=rauchfrei].on{background:rgba(52,199,89,.13);border-color:rgba(52,199,89,.5);color:#5fe07f;box-shadow:0 0 18px rgba(52,199,89,.3)}.bar button[data-p=ziele].on{color:var(--g)}
-.zeit{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);align-items:flex-start}.zeit:first-of-type{border-top:0}.zeit .zk{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:800;color:#06210d}.zeit.da .zk{background:var(--g);border-color:var(--g)}.zeit .zt{flex:1;min-width:0}.zeit .zw{font-size:12px;font-weight:400;color:var(--mute);white-space:nowrap}
+.zeit{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);align-items:flex-start}.zeit:first-of-type{border-top:0}.zeit .zk{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:800;color:#06210d}.zeit.da .zk{background:var(--g);border-color:var(--g)}.zeit .zt{flex:1;min-width:0}.bon-d summary{list-style:none;cursor:pointer}.bon-d summary::-webkit-details-marker{display:none}.bon-d summary::after{content:" ›";color:var(--mute)}.bon-d[open] summary::after{content:" ‹"}.bon-d[open] summary{margin-bottom:4px}.zeit .zw{font-size:12px;font-weight:400;color:var(--mute);white-space:nowrap}
 .span2{grid-column:span 2} @media(max-width:640px){.span2{grid-column:auto}}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:18px;transition:box-shadow .25s,transform .25s,border-color .25s;position:relative}
 .tile[data-act]{cursor:pointer}
@@ -802,7 +802,7 @@ let mauerWartet = 0;
 const mauernBald = () => { if (!mauerWartet) mauerWartet = requestAnimationFrame(() => { mauerWartet = 0; if (!zieh && !gross) mauern(); }); };
 // Nur neu rechnen, wenn sich eine Höhe wirklich geändert hat (nicht durch das eigene Verlängern)
 const mauerRO = window.ResizeObserver ? new ResizeObserver(es => { if (es.some(e => e.target.offsetHeight !== e.target._mh)) mauernBald(); }) : null;
-addEventListener('resize', mauernBald);
+addEventListener('resize', mauernBald); document.addEventListener('toggle', e => { if (e.target.tagName === 'DETAILS') mauernBald(); }, true);
 /* Fertiges Kachel-Raster einer Seite anordenbar machen: zerlegt den HTML-Text in seine Kacheln (Schlüssel k0, k1, ... in der Reihenfolge im Code). */
 function raster(id, html, keys) { const d = document.createElement('div'); d.innerHTML = html; const K = {};
   [...d.children].forEach((c, i) => { const l = c.querySelector('.lbl, h3'); K[keys ? keys[i] : 'k' + i] = [c.outerHTML, ((l ? l.textContent.trim() : '') || 'Kachel ' + (i + 1)).slice(0, 30), ['span2', 'voll'].filter(x => c.classList.contains(x)).join(' ')]; });
@@ -1197,35 +1197,33 @@ function pRauchfrei() {
 }
 
 /* Ziel 2: Bessere Bonitaet. Recherche 09.12.2026 (SCHUFA, Verbraucherzentrale, ADAC, Stiftung Warentest, BGH I ZR 97/25, § 37a BDSG), Bericht: reports/Bonität verbessern.md im Projektordner.
-   Privat (nur Einstellungen): bonScore = [[Datum, Punkte]] (0 = kein Score), bonPlan = [erledigte Schluessel]. Im Code steht nichts Persoenliches. */
+   Privat (nur Einstellungen): bonScore = [[Datum, Punkte]] (0 = kein Score), bonPlan = [erledigte Schluessel]. Im Code steht nichts Persoenliches.
+   Philipp 09.12.2026: "zu viel Text" -> sichtbar nur das Wichtigste, Einzelheiten auf Antippen (details), Hintergrund-Kacheln hinter "Mehr Hintergrund" (state.bonMehr). */
 const BON_PLAN = [
   ['Überblick verschaffen', [
-    ['k1', 'Kostenlose SCHUFA-Datenkopie anfordern', 'Nach Art. 15 DSGVO, kostet nichts, kommt per Post. Darin steht jeder Eintrag. Keine Ausweiskopie nötig.', 'https://www.meineschufa.de/', 'meineSCHUFA'],
-    ['k2', 'Kostenlosen SCHUFA-Account anlegen', 'Zeigt den neuen Score mit den Punkten für jedes der 12 Kriterien. Mit Online-Ausweis anmelden, das bringt sogar Punkte. Nur den kostenlosen Account nehmen.', 'https://app.schufa.de/', 'SCHUFA-App'],
-    ['k3', 'Selbstauskunft bei Experian anfordern', 'Experian hat infoscore und Creditreform Boniversum übernommen. Online-Shops und PayPal fragen oft dort. Kostenlos, kommt per Post (bis 30 Tage).', 'https://www.experian.de/privatkunden/ihre-bonitaet', 'Experian'],
-    ['k4', 'Selbstauskunft bei CRIF anfordern', 'Dritte große Auskunftei, wird von vielen Händlern genutzt. Ebenfalls kostenlos.', 'https://www.crif.de/fuer-privatpersonen/selbstauskunft-fuer-privatpersonen/', 'CRIF'],
-    ['k5', 'Alle offenen Forderungen sammeln', 'Mahnungen, Inkasso-Briefe und Mails zusammensuchen und bei „Schulden“ eintragen. Erst dann weißt du, was wirklich offen ist.', '', '', 'schulden']]],
+    ['k1', 'SCHUFA-Datenkopie anfordern', 'Kostenlos, kommt per Post. Darin steht jeder Eintrag.', 'https://www.meineschufa.de/', 'meineSCHUFA'],
+    ['k2', 'SCHUFA-App einrichten', 'Kostenlos. Zeigt deinen Score und was ihn drückt. Mit Online-Ausweis anmelden bringt sogar Punkte.', 'https://app.schufa.de/', 'SCHUFA-App'],
+    ['k3', 'Auskunft bei Experian holen', 'Kostenlos. Online-Shops und PayPal fragen oft dort nach.', 'https://www.experian.de/privatkunden/ihre-bonitaet', 'Experian'],
+    ['k4', 'Auskunft bei CRIF holen', 'Kostenlos. Viele Händler fragen dort nach.', 'https://www.crif.de/fuer-privatpersonen/selbstauskunft-fuer-privatpersonen/', 'CRIF'],
+    ['k5', 'Offene Forderungen sammeln', 'Alle Mahnungen und Inkasso-Briefe zusammensuchen und bei „Schulden“ eintragen.', '', '', 'schulden']]],
   ['Aufräumen', [
-    ['a1', 'Jede Inkasso-Forderung prüfen', 'Wer ist der Auftraggeber, wofür genau, seit wann? Ein echtes Inkasso-Büro steht im Rechtsdienstleistungsregister. Fehlt etwas, schriftlich eine Aufstellung verlangen. Nie über Links aus Mails zahlen.', 'https://www.rechtsdienstleistungsregister.de/', 'Register'],
-    ['a2', 'Inkasso-Kosten prüfen', 'Die Kosten sind gedeckelt. Wer auf das erste Schreiben zahlt, schuldet meist nur die kleine Gebühr. „Kontoführungsgebühren“ musst du nicht zahlen. Die Verbraucherzentrale prüft kostenlos online.', 'https://www.verbraucherzentrale.de/inkasso-check-start', 'Inkasso-Check'],
-    ['a3', 'Bezahlen oder Raten vereinbaren', 'Immer schriftlich. Schnell zahlen lohnt sich: Wer innerhalb von 100 Tagen nach der Meldung zahlt, ist den Eintrag oft schon nach 18 statt 36 Monaten los. Achtung: Eine Ratenvereinbarung erkennt die Forderung an.'],
-    ['a4', 'Erledigung schriftlich bestätigen lassen', 'Nach dem Bezahlen eine Bestätigung verlangen und aufheben. Mit ihr kannst du bei der SCHUFA nachweisen, dass alles bezahlt ist.'],
-    ['a5', 'Datenkopie nochmal prüfen', 'Steht jetzt überall „erledigt“? Falsche oder veraltete Einträge bei der SCHUFA und beim Unternehmen beanstanden. Während der Prüfung wird der Eintrag gesperrt. Hilft das nicht: Ombudsperson der SCHUFA (kostenlos).'],
-    ['a6', 'Hilfe holen, wenn es zu viel ist', 'Schuldnerberatung von Caritas, Diakonie, AWO oder Stadt ist kostenlos. Wartezeit oft einige Wochen bis Monate, also früh anmelden.', 'https://www.meine-schulden.de/hilfe-finden/stellensuche', 'Beratung finden']]],
+    ['a1', 'Inkasso-Forderungen prüfen', 'Stimmt die Forderung? Sind die Kosten zu hoch? Die Verbraucherzentrale prüft kostenlos. Nie über Links aus Mails zahlen.', 'https://www.verbraucherzentrale.de/inkasso-check-start', 'Inkasso-Check'],
+    ['a2', 'Bezahlen oder Raten vereinbaren', 'Immer schriftlich. Schnell zahlen lohnt sich: Dann ist der Eintrag oft schon nach 18 statt 36 Monaten weg.'],
+    ['a3', 'Bestätigung holen', 'Nach dem Bezahlen schriftlich bestätigen lassen, dass alles erledigt ist, und aufheben.'],
+    ['a4', 'Datenkopie nochmal prüfen', 'Steht jetzt überall „erledigt“? Falsches bei der SCHUFA beanstanden.'],
+    ['a5', 'Hilfe holen, wenn es zu viel ist', 'Schuldnerberatung ist kostenlos (Caritas, Diakonie, AWO). Früh anmelden, es gibt Wartezeiten.', 'https://www.meine-schulden.de/hilfe-finden/stellensuche', 'Beratung finden']]],
   ['Wieder aufbauen', [
-    ['b1', 'Alles pünktlich zahlen', 'Daueraufträge und Erinnerungen nutzen, Lastschriften immer decken. Zahlungsstörungen zählen am meisten (bis 264 Punkte).'],
-    ['b2', 'Keine Käufe auf Rechnung oder Raten', 'Klarna, PayPal „Später bezahlen“, Ratenkauf und neue Handyverträge meiden. Jede Anfrage von Händlern zählt 12 Monate mit (bis 99 Punkte).'],
-    ['b3', 'Kredite nur mit Konditionsanfrage vergleichen', 'Eine Konditionsanfrage schadet dem Score nicht, eine echte Kreditanfrage schon. Nie mehrere Kredite auf einmal anfragen.'],
-    ['b4', 'Alte Konten und Karten behalten', 'Das älteste Girokonto und die älteste Kreditkarte bringen Punkte. Nicht kündigen, aber auch keine neuen dazu holen. Dispo möglichst nicht nutzen.'],
-    ['b5', 'Score alle paar Monate eintragen', 'Oben bei „Dein Score“. So siehst du, ob es nach oben geht.'],
-    ['b6', 'Einmal im Jahr neue Datenkopie holen', 'Prüfen, ob alte Einträge pünktlich gelöscht wurden. Erledigte Einträge verschwinden 3 Jahre nach dem Bezahlen, Anfragen nach 12 Monaten.']]]];
-const BON_KRIT = [['Zahlungsstörungen', 264], ['Bank-Anfragen und neue Konten (12 Monate)', 117], ['Anfragen von Händlern und Handyfirmen (12 Monate)', 99], ['Wie lange du schon an deiner Adresse wohnst', 94], ['Alter der ältesten Kreditkarte', 81], ['Alter des ältesten Bankkontos', 69], ['Neue Ratenkredite (12 Monate)', 66], ['Längste Restlaufzeit eines Kredits', 61], ['Immobilienkredit', 55], ['Identität bestätigt (Online-Ausweis)', 38], ['Alter des jüngsten Dispo- oder Rahmenkredits', 36], ['Kreditstatus', 19]];
-const BON_FRIST = [['Bezahlter Eintrag', '3 Jahre nach dem Bezahlen'], ['Schnell bezahlt (innerhalb von 100 Tagen, nur ein Eintrag)', '18 Monate'], ['Kreditanfrage, Händler-Anfrage', '12 Monate'], ['Konditionsanfrage', 'zählt nicht'], ['Schuldnerverzeichnis', '3 Jahre'], ['Offener Eintrag', 'bleibt, bis er bezahlt ist']];
-const BON_BONIFY = ['Bonify gehört seit Ende 2022 der SCHUFA und zeigt deine echten SCHUFA-Daten kostenlos.', 'Die Abos (etwa 42 bis 108 € im Jahr, 1 Jahr Laufzeit) verbessern den Score nicht. Stiftung Warentest rät davon ab.', 'Konto freigeben bringt für den SCHUFA-Score nichts. Die Verbraucherzentrale rät ab: Bonify verdient an vermittelten Krediten und Verträgen.', '„Fehler melden“ leitet nur zur SCHUFA weiter. Einreichen kann man bei Bonify nichts.', 'Herbst 2025 sind bei Bonify Ausweis-Daten aus der Video-Prüfung abgeflossen.', 'Fazit: Die kostenlose SCHUFA-App zeigt dasselbe und mehr. Bonify brauchst du nicht. Wenn du es behältst, dann nur kostenlos.'];
-const BON_FALLEN = ['„SCHUFA-Löschung“ oder „Score-Verbesserung“ gegen Geld: Niemand kann richtige Einträge wegkaufen.', '„Kredit ohne SCHUFA“ mit Gebühr vorab oder per Nachnahme: Das Geld ist weg, einen Kredit gibt es nicht.', 'Falsche Inkasso-Mails: Absender passt nicht, Konto im Ausland, Drohungen. Nie über Links zahlen, selbst beim Unternehmen nachfragen.', 'Teure „Schuldnerberater“ und Finanzsanierer: Gute Beratung ist kostenlos (Caritas, Diakonie, AWO, Verbraucherzentrale).', 'Ein Mahnbescheid vom Gericht ist echt ernst: Du hast 2 Wochen für einen Widerspruch, wenn die Forderung nicht stimmt.'];
+    ['b1', 'Alles pünktlich zahlen', 'Daueraufträge nutzen, Lastschriften immer decken. Das zählt am meisten.'],
+    ['b2', 'Nichts auf Rechnung oder Raten', 'Klarna, PayPal „Später bezahlen“ und neue Handyverträge eine Weile meiden. Jede Anfrage zählt 12 Monate mit.'],
+    ['b3', 'Alte Konten behalten', 'Ältestes Girokonto und älteste Kreditkarte nicht kündigen. Keine neuen dazu holen.'],
+    ['b4', 'Score ab und zu eintragen', 'Alle paar Monate oben eintragen. So siehst du, ob es nach oben geht.']]]];
+const BON_KURZ = ['Solange etwas offen ist, gibt es keinen Score. Bezahlen startet die Uhr.', 'Bezahlte Einträge sind nach 3 Jahren weg, bei schnellem Bezahlen nach 18 Monaten.', 'Ein Bonify-Abo brauchst du nicht. Die kostenlose SCHUFA-App reicht.', 'Nie Geld für „SCHUFA-Löschung“ oder „Kredit ohne SCHUFA“ zahlen.'];
+const BON_KRIT = [['Zahlungsstörungen', 264], ['Bank-Anfragen und neue Konten', 117], ['Anfragen von Händlern und Handyfirmen', 99], ['Wie lange du an deiner Adresse wohnst', 94], ['Alter der ältesten Kreditkarte', 81], ['Alter des ältesten Bankkontos', 69], ['Neue Ratenkredite', 66], ['Längste Restlaufzeit eines Kredits', 61], ['Immobilienkredit', 55], ['Identität bestätigt (Online-Ausweis)', 38], ['Alter des jüngsten Dispo- oder Rahmenkredits', 36], ['Kreditstatus', 19]];
+const BON_FRIST = [['Bezahlter Eintrag', '3 Jahre'], ['Schnell bezahlt (binnen 100 Tagen)', '18 Monate'], ['Kredit- oder Händler-Anfrage', '12 Monate'], ['Konditionsanfrage', 'zählt nicht'], ['Offener Eintrag', 'bleibt']];
+const BON_FALLEN = ['Bezahlte „SCHUFA-Löschung“: Richtige Einträge kann niemand wegkaufen.', '„Kredit ohne SCHUFA“ mit Gebühr vorab: Das Geld ist weg.', 'Falsche Inkasso-Mails: Nie über Links zahlen, selbst nachfragen.', 'Mahnbescheid vom Gericht: 2 Wochen Zeit für Widerspruch.'];
 const bonScore = () => { const L = jget('bonScore', []); return Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]).sort((a, b) => a[0] < b[0] ? 1 : -1) : []; };
-const bonPlan = () => { const L = jget('bonPlan', []); return Array.isArray(L) ? L : []; };
-const bonKlasse = n => !n ? ['Kein Score', 'neg', 'Es gibt offene Zahlungsstörungen. Erst wenn sie bezahlt sind, gibt es wieder einen Score.'] : n >= 776 ? ['Hervorragend', 'pos', ''] : n >= 709 ? ['Gut', 'pos', ''] : n >= 642 ? ['Akzeptabel', 'acc', ''] : ['Erhöhtes Risiko', 'neg', ''];
+const bonPlan = () => { const L = jget('bonPlan', []), K = BON_PLAN.flatMap(g => g[1].map(x => x[0])); return Array.isArray(L) ? L.filter(x => K.includes(x)) : []; };
+const bonKlasse = n => !n ? ['Kein Score', 'neg', 'Es ist noch etwas offen. Erst wenn alles bezahlt ist, gibt es wieder einen Score.'] : n >= 776 ? ['Hervorragend', 'pos', ''] : n >= 709 ? ['Gut', 'pos', ''] : n >= 642 ? ['Akzeptabel', 'acc', ''] : ['Erhöhtes Risiko', 'neg', ''];
 function bonZielTile() {
   const S = bonScore(), H = bonPlan(), alle = BON_PLAN.reduce((a, g) => a + g[1].length, 0), k = S[0] ? bonKlasse(+S[0][1]) : null;
   return `<section class="tile" data-fa="gruen" ${tileNav('bonitaet')}><p class="lbl"><span class="dot"></span>Ziel 2</p>
@@ -1236,40 +1234,35 @@ function bonZielTile() {
     <div class="btns" style="margin-top:12px"><button class="btn sm pri" data-act="nav" data-p="bonitaet">Ansehen</button></div></section>`;
 }
 function pBonitaet() {
-  const S = bonScore(), H = bonPlan(), t = today0();
+  const S = bonScore(), H = bonPlan();
   const neu = S[0], k = neu ? bonKlasse(+neu[1]) : null;
   const lnk = (u, x) => u ? `<a class="btn sm" style="text-decoration:none" href="${u}" target="_blank" rel="noopener noreferrer">${x} ↗</a>` : '';
   const score = `<section class="tile"><p class="lbl"><span class="dot"></span>Dein SCHUFA-Score</p>
-    ${neu ? `<p class="num m ${k[1]}">${+neu[1] ? neu[1] : '–'}</p><p class="small"><b class="${k[1]}">${k[0]}</b> <span class="mute">· Stand ${fmtD(parseD(neu[0]))}</span></p>${k[2] ? `<p class="small mute" style="margin-top:4px">${k[2]}</p>` : ''}`
-      : '<p class="idea">Noch nichts eingetragen</p><p class="small mute">Den Score siehst du kostenlos in der SCHUFA-App oder bei Bonify. Trag ihn hier ein, dann siehst du, wie er sich entwickelt.</p>'}
-    <div class="zeile" style="margin-top:12px;align-items:flex-end"><label class="small mute" style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0">Neuer Score (100 bis 999)<input id="bon-s" class="inp" type="number" inputmode="numeric" min="100" max="999" placeholder="z. B. 650" style="min-height:38px"></label><button class="btn sm pri" data-act="bon-s">Speichern</button></div>
-    <div class="btns" style="margin-top:8px"><button class="btn sm" data-act="bon-kein">Gerade kein Score</button>${lnk('https://app.schufa.de/', 'SCHUFA-App')}</div>
-    ${S.length ? `<p class="small mute" style="margin-top:12px">Verlauf · neueste oben</p>${S.slice(0, 12).map((x, i) => { const v = S[i + 1], d = v && +x[1] && +v[1] ? +x[1] - +v[1] : 0; return `<div class="row" style="padding:4px 0"><span class="t small">${fmtD(parseD(x[0]))}${d ? ` <span class="${d > 0 ? 'pos' : 'neg'}">${d > 0 ? '+' : ''}${d}</span>` : ''}</span><span class="small"><b>${+x[1] || 'kein Score'}</b> <button class="btn sm" data-act="bon-weg" data-v="${esc(x[0])}" aria-label="Eintrag löschen" style="padding:2px 8px;margin-left:6px">×</button></span></div>`; }).join('')}` : ''}
-    <p class="small mute" style="margin-top:10px">Stufen laut ADAC: ab 776 hervorragend, ab 709 gut, ab 642 akzeptabel, darunter erhöhtes Risiko. Der alte Prozent-Score ist mit den neuen Punkten nicht vergleichbar.</p></section>`;
-  /* Plan in Etappen, wie bei Rauchfrei: die naechste erscheint erst, wenn die davor ganz abgehakt ist */
+    ${neu ? `<p class="num m ${k[1]}">${+neu[1] ? neu[1] : '–'}</p><p class="small"><b class="${k[1]}">${k[0]}</b> <span class="mute">· ${fmtD(parseD(neu[0]))}</span></p>${k[2] ? `<p class="small mute" style="margin-top:4px">${k[2]}</p>` : ''}`
+      : '<p class="small mute">Steht kostenlos in der SCHUFA-App. Trag ihn hier ein.</p>'}
+    <div class="zeile" style="margin-top:12px;align-items:flex-end"><label class="small mute" style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0">Score (100 bis 999)<input id="bon-s" class="inp" type="number" inputmode="numeric" min="100" max="999" placeholder="z. B. 650" style="min-height:38px"></label><button class="btn sm pri" data-act="bon-s">Speichern</button></div>
+    <div class="btns" style="margin-top:8px"><button class="btn sm" data-act="bon-kein">Kein Score</button>${lnk('https://app.schufa.de/', 'SCHUFA-App')}</div>
+    ${S.length > 1 ? `<p class="small mute" style="margin-top:12px">Verlauf</p>${S.slice(0, 5).map((x, i) => { const v = S[i + 1], d = v && +x[1] && +v[1] ? +x[1] - +v[1] : 0; return `<div class="row" style="padding:3px 0"><span class="t small">${fmtD(parseD(x[0]))}${d ? ` <span class="${d > 0 ? 'pos' : 'neg'}">${d > 0 ? '+' : ''}${d}</span>` : ''}</span><span class="small"><b>${+x[1] || 'kein Score'}</b> <button class="btn sm" data-act="bon-weg" data-v="${esc(x[0])}" aria-label="Eintrag löschen" style="padding:2px 8px;margin-left:6px">×</button></span></div>`; }).join('')}` : ''}</section>`;
+  /* Plan: nur die aktuelle Etappe offen, Titel sichtbar, Erklaerung auf Antippen */
   const fertig = g => g[1].every(x => H.includes(x[0]));
   let n = 0; while (n < BON_PLAN.length - 1 && fertig(BON_PLAN[n])) n++;
-  const etappen = BON_PLAN.slice(0, n + 1).map((g, gi) => gi < n && state.bonAuf !== gi ? `<section class="tile"><p class="lbl"><span class="dot"></span>Schritt ${gi + 1}: ${g[0]}</p><p class="idea pos" style="font-size:20px">✓ Geschafft</p><p class="small mute">Alle ${g[1].length} Punkte erledigt.</p><div class="btns" style="margin-top:10px"><button class="btn sm" data-act="bon-auf" data-v="${gi}">Nochmal ansehen</button></div></section>`
-    : `<section class="tile"><p class="lbl"><span class="dot"></span>Schritt ${gi + 1}: ${g[0]}</p><p class="small mute" style="margin-bottom:4px">Antippen zum Abhaken.</p>
-      ${g[1].map(([key, titel, text, url, ut, nav]) => { const da = H.includes(key); return `<div class="zeit${da ? ' da' : ''}"><span class="zk" data-act="bon-hak" data-k="${key}" role="button" aria-label="${da ? 'Haken entfernen' : 'Abhaken'}" style="cursor:pointer">${da ? '✓' : ''}</span><span class="zt"><b data-act="bon-hak" data-k="${key}" style="cursor:pointer">${titel}</b><br><span class="small mute">${text}</span>${url || nav ? `<span class="btns" style="margin-top:6px;display:flex">${lnk(url, ut)}${nav ? `<button class="btn sm" data-act="nav" data-p="${nav}">Zu „Schulden“</button>` : ''}</span>` : ''}</span></div>`; }).join('')}
-      ${gi < n ? '<div class="btns" style="margin-top:10px"><button class="btn sm" data-act="bon-auf" data-v="-1">Zuklappen</button></div>' : ''}
-      ${gi === n && BON_PLAN[n + 1] ? `<p class="small" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">Danach kommt: <b>${BON_PLAN[n + 1][0]}</b>. Erscheint hier, sobald alles oben abgehakt ist.</p>` : ''}</section>`).join('');
-  const dauer = `<section class="tile"><p class="lbl"><span class="dot"></span>Wie lange dauert das?</p>
-    <div class="row" style="padding:6px 0;align-items:flex-start"><span class="t small"><b>Die ersten 1 bis 4 Monate</b><br><span class="mute">Auskünfte holen, Forderungen prüfen, bezahlen oder Raten vereinbaren.</span></span></div>
-    <div class="row" style="padding:6px 0;align-items:flex-start"><span class="t small"><b>Ab dem Bezahlen</b><br><span class="mute">Erst wenn nichts mehr offen ist, gibt es wieder einen Score. Dann steigt er langsam, weil alte Anfragen nach 12 Monaten wegfallen.</span></span></div>
-    <div class="row" style="padding:6px 0;align-items:flex-start"><span class="t small"><b>18 Monate bis 3 Jahre</b><br><span class="mute">Dann sind die bezahlten Einträge gelöscht. Der Bundesgerichtshof hat Ende 2025 bestätigt: sofort löschen muss die SCHUFA nach dem Bezahlen nicht.</span></span></div>
-    <p class="small" style="margin-top:8px">Es geht nicht schneller, aber jeder bezahlte Eintrag ist ein Schritt.</p></section>`;
+  const etappen = BON_PLAN.slice(0, n + 1).map((g, gi) => gi < n && state.bonAuf !== gi ? `<section class="tile"><p class="lbl"><span class="dot"></span>Schritt ${gi + 1}: ${g[0]}</p><p class="small pos"><b>✓ Geschafft</b></p><div class="btns" style="margin-top:8px"><button class="btn sm" data-act="bon-auf" data-v="${gi}">Nochmal ansehen</button></div></section>`
+    : `<section class="tile"><p class="lbl"><span class="dot"></span>Schritt ${gi + 1} von ${BON_PLAN.length}: ${g[0]}</p>
+      ${g[1].map(([key, titel, text, url, ut, nav]) => { const da = H.includes(key); return `<div class="zeit${da ? ' da' : ''}"><span class="zk" data-act="bon-hak" data-k="${key}" role="button" aria-label="${da ? 'Haken entfernen' : 'Abhaken'}" style="cursor:pointer">${da ? '✓' : ''}</span><details class="zt bon-d"><summary><b>${titel}</b></summary><span class="small mute">${text}</span>${url || nav ? `<span class="btns" style="margin-top:6px;display:flex">${lnk(url, ut)}${nav ? `<button class="btn sm" data-act="nav" data-p="${nav}">Zu „Schulden“</button>` : ''}</span>` : ''}</details></div>`; }).join('')}
+      <p class="small mute" style="margin-top:8px">Kreis = abhaken, Text = mehr dazu.</p>
+      ${gi < n ? '<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="bon-auf" data-v="-1">Zuklappen</button></div>' : ''}</section>`).join('');
+  const liste = (titel, A, zeichen, kl) => `<section class="tile"><p class="lbl"><span class="dot"></span>${titel}</p>${A.map(x => `<div class="row" style="padding:6px 0;align-items:flex-start"><span class="${kl}" aria-hidden="true">${zeichen}</span><span class="t small">${x}</span></div>`).join('')}
+    <div class="btns" style="margin-top:8px"><button class="btn sm" data-act="bon-mehr">${state.bonMehr ? 'Weniger anzeigen' : 'Mehr Hintergrund'}</button></div></section>`;
+  const kurz = liste('Das Wichtigste', BON_KURZ, '•', 'acc');
   const max = BON_KRIT[0][1];
-  const krit = `<section class="tile"><p class="lbl"><span class="dot"></span>Was den Score bewegt</p><p class="small mute" style="margin-bottom:6px">Die 12 Punkte des neuen SCHUFA-Scores (seit März 2026) und wie viele Punkte sie höchstens bringen (laut ADAC).</p>
-    ${BON_KRIT.map(([x, p]) => `<div style="padding:4px 0"><div class="row" style="padding:0"><span class="t small">${x}</span><span class="small mute" style="white-space:nowrap">bis ${p}</span></div><div class="prog" style="margin:3px 0 0"><i style="width:${p / max * 100}%"></i></div></div>`).join('')}</section>`;
+  const krit = `<section class="tile"><p class="lbl"><span class="dot"></span>Was den Score bewegt</p><p class="small mute" style="margin-bottom:4px">Höchstpunkte je Bereich (laut ADAC)</p>
+    ${BON_KRIT.map(([x, p]) => `<div style="padding:3px 0"><div class="row" style="padding:0"><span class="t small">${x}</span><span class="small mute" style="white-space:nowrap">${p}</span></div><div class="prog" style="margin:3px 0 0"><i style="width:${p / max * 100}%"></i></div></div>`).join('')}</section>`;
   const frist = `<section class="tile"><p class="lbl"><span class="dot"></span>Wann Einträge verschwinden</p>
-    ${BON_FRIST.map(([a, b]) => `<div class="row" style="padding:6px 0;align-items:flex-start"><span class="t small">${a}</span><span class="small" style="text-align:right"><b>${b}</b></span></div>`).join('')}
-    <p class="small mute" style="margin-top:8px">Regeln der Auskunfteien, gelten bei SCHUFA, Experian und CRIF. Seit 20.11.2026 darf eine offene Forderung nur gemeldet werden, wenn es zwei Mahnungen gab, die erste mindestens 4 Wochen alt, mit Hinweis auf die Meldung, und du sie nicht bestritten hast.</p></section>`;
-  const liste = (titel, A, zeichen, kl) => `<section class="tile"><p class="lbl"><span class="dot"></span>${titel}</p>${A.map(x => `<div class="row" style="padding:7px 0;align-items:flex-start"><span class="${kl}" aria-hidden="true">${zeichen}</span><span class="t small">${x}</span></div>`).join('')}</section>`;
-  const bonify = liste('Bonify: brauchst du das?', BON_BONIFY, '•', 'acc'), fallen = liste('Vorsicht, Fallen', BON_FALLEN, '!', 'neg');
+    ${BON_FRIST.map(([a, b]) => `<div class="row" style="padding:5px 0;align-items:flex-start"><span class="t small">${a}</span><span class="small" style="text-align:right"><b>${b}</b></span></div>`).join('')}</section>`;
+  const fallen = `<section class="tile"><p class="lbl"><span class="dot"></span>Vorsicht, Fallen</p>${BON_FALLEN.map(x => `<div class="row" style="padding:6px 0;align-items:flex-start"><span class="neg" aria-hidden="true">!</span><span class="t small">${x}</span></div>`).join('')}</section>`;
+  const mehr = state.bonMehr ? frist + krit + fallen : '';
   return `${head('Bessere Bonität', 'Dein zweites Ziel')}
-  ${raster('bonitaet', score + etappen + dauer + krit + frist + bonify + fallen, ['score'].concat(BON_PLAN.slice(0, n + 1).map((g, i) => 'schritt' + i), ['dauer', 'krit', 'frist', 'bonify', 'fallen']))}
-  <p class="small mute" style="margin-top:14px">Stand der Recherche: 9. Dezember 2026. Quellen: SCHUFA, Verbraucherzentrale, ADAC, Stiftung Warentest, Bundesgerichtshof, Bundesdatenschutzgesetz. Kein Rechtsrat.</p>`;
+  ${raster('bonitaet', score + etappen + kurz + mehr, ['score'].concat(BON_PLAN.slice(0, n + 1).map((g, i) => 'schritt' + i), ['kurz'], state.bonMehr ? ['frist', 'krit', 'fallen'] : []))}`;
 }
 function pGesamt() {
   const ALL = DB.umsaetze.filter(u => !NICHT_ZAEHLEN.includes(u.kategorie)).map(u => ({d:parseD(u.datum), b:+u.betrag, text:String(u.text || '')})).filter(u => u.d && !isNaN(u.b));
@@ -2310,6 +2303,7 @@ document.addEventListener('click', e => {
   else if (a === 'rf-start') { setSetting('rauchfrei', JSON.stringify({t:Date.now()})); render(); toast('Stark. Ab jetzt zählt es.'); }
   else if (a === 'rf-datum') { const d = parseD($('#rf-d').value); if (!d || d > today0()) { toast('Bitte ein Datum bis heute wählen'); return; } setSetting('rauchfrei', JSON.stringify({t:d.getTime()})); render(); }
   else if (a === 'bon-hak') { const k = el.dataset.k, H = bonPlan(), i = H.indexOf(k); if (i < 0) H.push(k); else H.splice(i, 1); setSetting('bonPlan', JSON.stringify(H)); render(); }
+  else if (a === 'bon-mehr') { state.bonMehr = !state.bonMehr; render(); }
   else if (a === 'bon-auf') { state.bonAuf = +el.dataset.v; render(); }
   else if (a === 'bon-s' || a === 'bon-kein') { const v = a === 'bon-kein' ? 0 : Math.round(+$('#bon-s').value); if (a === 'bon-s' && !(v >= 100 && v <= 999)) { toast('Bitte eine Zahl von 100 bis 999'); return; } const h = iso(today0()), L = bonScore().filter(x => x[0] !== h); L.unshift([h, v]); setSetting('bonScore', JSON.stringify(L.slice(0, 40))); render(); toast(a === 'bon-kein' ? 'Eingetragen' : 'Score gespeichert'); }
   else if (a === 'bon-weg') { if (!confirm('Diesen Eintrag löschen?')) return; setSetting('bonScore', JSON.stringify(bonScore().filter(x => x[0] !== el.dataset.v))); render(); }
