@@ -139,6 +139,8 @@ body:not(.offen) input.gf:not(:focus){-webkit-text-security:disc}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:-4px -4px 18px;padding:4px;scrollbar-width:none}
 .chips button{flex:none;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;font-size:14px}
 .tile .chips{flex-wrap:wrap;overflow:visible}
+.umsbox{min-width:0;text-align:center;border:1px solid var(--line);border-radius:10px;padding:6px 4px;background:none;color:inherit;font:inherit;cursor:pointer;display:block;width:100%}
+.umsbox:active{transform:scale(.97)}
 .ord.rastet{outline:2px solid rgba(var(--orr),.9);outline-offset:2px;box-shadow:0 0 22px rgba(var(--orr),.35)}
 .einb{margin-top:6px;min-height:32px;padding:4px 12px;border-radius:99px;border:1px solid rgba(255,159,10,.55);background:rgba(255,159,10,.12);color:#ffb340;font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .einb.ok{border-color:rgba(52,199,89,.5);background:rgba(52,199,89,.13);color:#5fe07f}
@@ -1019,13 +1021,17 @@ function bargeldStand() { const v = String(S('bargeld') || ''); const [b, d, ts]
   return {b:r2(+b + nach), basis:+b, d:sd}; }
 // 5 Umschläge: ein Umschlag pro Woche, gerechnet ab dem Tag des Füllens
 // Umschläge: Einstellung „120;110;120|Datum“ = je Woche ein Betrag (1 bis 5 Wochen). Alte Form „120|Datum“ = 5 gleiche Umschläge.
-function umschlagStand() { const v = String(S('umschlaege') || ''); const [per, d] = v.split('|'); if (!per || !parseD(d)) return null; let betr = per.split(';').map(Number); if (betr.some(x => isNaN(x) || x < 0) || !betr.some(x => x > 0)) return null; if (betr.length === 1) betr = [betr[0], betr[0], betr[0], betr[0], betr[0]]; return {betr:betr.slice(0, 5), d:parseD(d)}; }
-function umschlagBlock(us) { const days = Math.round((today0() - us.d) / 86400000); if (days < 0) return ''; const n = us.betr.length, leer = days >= 7 * n, cur = Math.min(n, Math.floor(days / 7) + 1);
-  const boxen = us.betr.map((_, i) => i + 1).map(k => { const s = addDays(us.d, 7 * (k - 1)), e = addDays(us.d, 7 * k);
+// Drittes Feld (optional): von Hand gestartete Wochen „2:2026-12-10,3:…“. Ohne Eintrag beginnt eine Woche 7 Tage nach der vorigen.
+function umschlagStand() { const v = String(S('umschlaege') || ''); const [per, d, ovT] = v.split('|'); const ov = {}; String(ovT || '').split(',').forEach(p => { const [k, x] = p.split(':'); if (+k >= 2 && parseD(x)) ov[+k] = parseD(x); }); if (!per || !parseD(d)) return null; let betr = per.split(';').map(Number); if (betr.some(x => isNaN(x) || x < 0) || !betr.some(x => x > 0)) return null; if (betr.length === 1) betr = [betr[0], betr[0], betr[0], betr[0], betr[0]]; return {betr:betr.slice(0, 5), d:parseD(d), ov}; }
+const umsStarts = us => { const L = [us.d]; for (let k = 2; k <= us.betr.length; k++) L.push(us.ov[k] || addDays(L[k - 2], 7)); return L; };
+const umsText = (betr, d, ov) => betr.map(x => r2(+x)).join(';') + '|' + iso(d) + (Object.keys(ov || {}).filter(k => +k <= betr.length).length ? '|' + Object.keys(ov).filter(k => +k <= betr.length).map(k => k + ':' + iso(ov[k])).join(',') : '');
+function umschlagBlock(us) { const t = today0(); if (t < us.d) return ''; const n = us.betr.length, st = umsStarts(us), ende = addDays(st[n - 1], 7), leer = t >= ende;
+  let cur = 1; st.forEach((x, i) => { if (x <= t) cur = i + 1; }); const bis = cur < n ? st[cur] : ende, tag = Math.round((t - st[cur - 1]) / 864e5) + 1, lang = Math.round((bis - st[cur - 1]) / 864e5);
+  const boxen = us.betr.map((_, i) => i + 1).map(k => { const s = st[k - 1], e = k < n ? st[k] : ende;
     const ausgegeben = DB.umsaetze.filter(u => { const x = parseD(u.datum); return u.kategorie === 'Bargeld' && +u.betrag < 0 && x && x >= s && x < e; }).reduce((a, u) => a + Math.abs(+u.betrag), 0);
     const rest = r2(us.betr[k - 1] - ausgegeben);
-    return `<div style="min-width:0;text-align:center;border:1px solid ${!leer && k === cur ? 'var(--g)' : 'var(--line)'};border-radius:10px;padding:6px 4px"><div class="small mute" style="white-space:nowrap">Woche ${k}</div><b class="${rest >= 0 ? 'pos' : 'neg'}" style="font-size:15px;white-space:nowrap"><span class="ghs">****</span><span class="ghv">${geldKurz(rest)}</span></b></div>`; }).join('');
-  return `<p class="small mute" style="margin-top:12px">Umschläge${leer ? ' · leer, bitte neu füllen' : ''}</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px;margin-top:4px">${boxen}</div>`; }
+    return `<button type="button" class="umsbox" data-act="ums-woche" data-k="${k}" title="Antippen: Woche ${k} ab heute starten" style="border-color:${!leer && k === cur ? 'var(--g)' : 'var(--line)'}"><div class="small mute" style="white-space:nowrap">Woche ${k}</div><b class="${rest >= 0 ? 'pos' : 'neg'}" style="font-size:15px;white-space:nowrap"><span class="ghs">****</span><span class="ghv">${geldKurz(rest)}</span></b></button>`; }).join('');
+  return `<p class="small mute" style="margin-top:12px">Umschläge · ${leer ? 'leer, bitte neu füllen' : `Woche ${cur}, Tag ${tag} von ${lang}`}</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px;margin-top:4px">${boxen}</div>`; }
 function umschlagEingabe(us) { const N = state.umsN || (us ? us.betr.length : 5), V = state.umsV || [];
   const lauf = us && Math.round((today0() - us.d) / 86400000) < 7 * us.betr.length;
   const felder = Array.from({length:N}, (_, i) => { const w = V[i] != null ? V[i] : us && us.betr[i] != null ? us.betr[i] : ''; return `<label style="min-width:0"><span class="small mute">Woche ${i + 1}</span><input id="ums${i}" class="inp gf" type="number" step="1" inputmode="decimal" placeholder="z. B. 100" value="${esc(w)}" style="min-height:38px;width:100%;margin-top:2px"></label>`; }).join('');
@@ -2231,6 +2237,13 @@ document.addEventListener('click', e => {
   else if (a === 'rauch-edit') { state.rauchEdit = !state.rauchEdit; render(); }
   else if (a === 'rauch-save') { const o = {}; for (const [k] of RAUCH_FELDER) { const v = +String($('#rau-' + k).value).replace(',', '.'); if (!(v > 0)) { toast('Bitte alle Felder mit einer Zahl füllen'); return; } o[k] = v; } setSetting('rauchen', JSON.stringify(o)); state.rauchEdit = false; render(); toast('Preise gespeichert'); }
   else if (a === 'bst-save') { const v = String($('#bst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('bargeld', r2(+v) + '|' + iso(today0()) + '|' + Date.now()); render(); toast('Bargeld gespeichert'); }
+  else if (a === 'ums-woche') { const us = umschlagStand(); if (!us) return; const k = +el.dataset.k, t = today0(), st = umsStarts(us), n = us.betr.length, leer = t >= addDays(st[n - 1], 7);
+    let cur = 1; st.forEach((x, i) => { if (x <= t) cur = i + 1; });
+    if (!leer && k === cur) { toast('Woche ' + k + ' läuft gerade'); return; }
+    if (!leer && k < cur) { toast('Woche ' + k + ' ist schon vorbei'); return; }
+    if (!confirm('Woche ' + k + ' ab heute starten?')) return;
+    let d = us.d, ov = {}; if (k === 1) d = t; else { for (let j = 2; j < k; j++) ov[j] = st[j - 1] > t ? t : st[j - 1]; ov[k] = t; }
+    setSetting('umschlaege', umsText(us.betr, d, ov)); render(); toast('Woche ' + k + ' läuft ab heute'); }
   else if (a === 'ums-auf' || a === 'ums-zu') { state.umsAuf = a === 'ums-auf'; state.umsV = null; state.umsN = null; render(); }
   else if (a === 'ums-n') { state.umsV = umsLies(); state.umsN = +el.dataset.n; render(); }
   else if (a === 'ums-fill' || a === 'ums-fix') { const L = umsLies(); let vor = ''; const B = L.map(x => { if (x === '') x = vor; vor = x; return x; });
@@ -2238,7 +2251,7 @@ document.addEventListener('click', e => {
     state.umsV = null; state.umsN = null; state.umsAuf = false;
     if (!B.some(x => +x > 0)) { setSetting('umschlaege', ''); render(); toast('Umschläge ausgeblendet'); return; }
     const us = umschlagStand(), d = a === 'ums-fix' && us ? iso(us.d) : iso(today0());
-    setSetting('umschlaege', B.map(x => r2(+x)).join(';') + '|' + d); render(); toast(a === 'ums-fix' ? 'Beträge geändert' : B.length + (B.length === 1 ? ' Umschlag' : ' Umschläge') + ' gefüllt'); }
+    setSetting('umschlaege', umsText(B, parseD(d), a === 'ums-fix' && us ? us.ov : {})); render(); toast(a === 'ums-fix' ? 'Beträge geändert' : B.length + (B.length === 1 ? ' Umschlag' : ' Umschläge') + ' gefüllt'); }
   else if (a === 'ein-ok') { const id = String(el.dataset.id), set = new Set([...einOkSet()].filter(x => einPrueft(DB.umsaetze.find(u => String(u.id) === x))));
     const an = !set.has(id); if (an) set.add(id); else set.delete(id); const v = [...set].join(','); if (v.length > 2000) { toast('Zu viele offene Einnahmen gespeichert'); return; }
     setSetting('einOk', v); render(); toast(an ? 'Angekommen: zählt jetzt zum Kontostand' : 'Noch nicht angekommen: zählt nicht mehr'); }
