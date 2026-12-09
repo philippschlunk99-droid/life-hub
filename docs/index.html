@@ -1161,7 +1161,10 @@ function pRauchfrei() {
   ${raster('rauchfrei', ziel + sparen + koerper + mehr + entzug + wissen, ['start', 'sparen'].concat(sicht.map((g, i) => 'etappe' + i), ['mehr'], entzug ? ['entzug'] : [], ['wissen']))}`;
 }
 function pGesamt() {
-  const U = DB.umsaetze.filter(u => !NICHT_ZAEHLEN.includes(u.kategorie)).map(u => ({d:parseD(u.datum), b:+u.betrag, text:String(u.text || '')})).filter(u => u.d && !isNaN(u.b));
+  const ALL = DB.umsaetze.filter(u => !NICHT_ZAEHLEN.includes(u.kategorie)).map(u => ({d:parseD(u.datum), b:+u.betrag, text:String(u.text || '')})).filter(u => u.d && !isNaN(u.b));
+  const JAHRE = [...new Set(ALL.map(u => u.d.getFullYear()))].sort((a, b) => b - a), gy = JAHRE.includes(+state.gesamtY) ? +state.gesamtY : 0;
+  const U = gy ? ALL.filter(u => u.d.getFullYear() === gy) : ALL;
+  const jahrWahl = JAHRE.length > 1 ? `<div class="chips">${[0, ...JAHRE].map(y => `<button class="${y === gy ? 'on' : ''}" data-act="ges-y" data-v="${y}">${y || 'Alle Jahre'}</button>`).join('')}</div>` : '';
   const ein = U.filter(u => u.b > 0).reduce((a, u) => a + u.b, 0), aus = U.filter(u => u.b < 0).reduce((a, u) => a - u.b, 0);
   const first = U.map(u => u.d).sort((a, b) => a - b)[0], last = U.map(u => u.d).sort((a, b) => b - a)[0];
   const byM = {}; U.forEach(u => { const k = iso(u.d).slice(0, 7); const x = byM[k] = byM[k] || {e:0, a:0}; if (u.b > 0) x.e += u.b; else x.a -= u.b; });
@@ -1172,13 +1175,13 @@ function pGesamt() {
   const top = Object.entries(wer).sort((a, b) => b[1] - a[1]).slice(0, 8);
   const back = `<button class="btn" data-act="fin-gesamt" data-v="0">${ico('links')}Zurück zum Monat</button>`;
   if (!U.length) return `${head('Gesamtübersicht', 'Alles seit dem ersten Import', back)}<p class="empty">Noch keine Umsätze. Importiere deine Norisbank-CSV.</p>`;
-  return `${head('Gesamtübersicht', `Alle echten Buchungen vom ${fmtD(first)} bis ${fmtD(last)} · ohne eigene Umbuchungen`, back)}
-  ${raster('gesamt', `
-    <section class="tile"><p class="lbl">Gesamt eingenommen</p><p class="num m pos">${geheim(money(ein))}</p></section>
-    <section class="tile rd"><p class="lbl"><span class="dot"></span>Gesamt ausgegeben</p><p class="num m neg">${money(aus)}</p></section>
+  return `${head('Gesamtübersicht', `${gy ? 'Echte Buchungen ' + gy : 'Alle echten Buchungen'} vom ${fmtD(first)} bis ${fmtD(last)} · ohne eigene Umbuchungen`, back)}
+  ${jahrWahl}${raster('gesamt', `
+    <section class="tile"><p class="lbl">${gy ? 'Eingenommen ' + gy : 'Gesamt eingenommen'}</p><p class="num m pos">${geheim(money(ein))}</p></section>
+    <section class="tile rd"><p class="lbl"><span class="dot"></span>${gy ? 'Ausgegeben ' + gy : 'Gesamt ausgegeben'}</p><p class="num m neg">${money(aus)}</p></section>
     <section class="tile"><p class="lbl">Unterm Strich</p><p class="num m ${ein - aus >= 0 ? 'pos' : 'neg'}">${plus(ein - aus)}</p><p class="small mute">${U.length} Buchungen</p></section>
   `)}
-  <h2>Nach Jahren</h2><div class="tile">${Object.keys(byY).sort().reverse().map(k => `<div class="row"><span class="t"><b>${k}</b></span><span class="small"><span class="pos">${geheim('+' + money(byY[k].e))}</span> · <span class="neg">−${money(byY[k].a)}</span></span></div>`).join('')}</div>
+  ${gy ? '' : `<h2>Nach Jahren</h2><div class="tile">${Object.keys(byY).sort().reverse().map(k => `<div class="row"><span class="t"><b>${k}</b></span><span class="small"><span class="pos">${geheim('+' + money(byY[k].e))}</span> · <span class="neg">−${money(byY[k].a)}</span></span></div>`).join('')}</div>`}
   <h2>Wohin das meiste Geld geht</h2><div class="tile">${top.map(([k, v]) => `<div style="padding:7px 0"><div class="row" style="padding:0"><span class="t">${esc(k)}</span><span class="a neg">${money(v)}</span></div><div class="prog" style="margin:6px 0 0"><i style="width:${v / top[0][1] * 100}%;background:linear-gradient(90deg,var(--r),var(--or))"></i></div></div>`).join('')}</div>
   <h2>Jeder Monat</h2><div class="tile">${MS.map(k => { const x = byM[k], sal = x.e - x.a; return `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
     <div class="row" style="padding:0;border:0"><span class="t"><b>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</b></span><span class="a ${sal >= 0 ? 'pos' : 'neg'}">${plus(sal)}</span></div>
@@ -2186,6 +2189,7 @@ document.addEventListener('click', e => {
   else if (a === 'mail-ungelesen') { state.mailsUngelesen = !state.mailsUngelesen; render(); }
   else if (a === 'kat-mehr') { state.katMehr = true; render(); }
   else if (a === 'kommt-alle') { state.kommtAlle = !state.kommtAlle; render(); }
+  else if (a === 'ges-y') { state.gesamtY = +el.dataset.v; render(); }
   else if (a === 'fin-gesamt') { state.gesamt = el.dataset.v === '1'; render(); scrollTo(0, 0); }
   else if (a === 'bez-toggle') { const an = el.dataset.an === '1'; setSetting(el.dataset.k, (an ? 'N' : 'J') + bezYM()); render(); toast(an ? 'Markierung entfernt' : 'Als bezahlt markiert'); }
   else if (a === 'rauch-plus' || a === 'rauch-minus') { const L = rauchLog(), h = iso(today0()), alt = iso(addDays(today0(), -90)); L[h] = Math.max(0, (+L[h] || 0) + (a === 'rauch-plus' ? 1 : -1)); Object.keys(L).forEach(d => { if (d < alt) delete L[d]; }); setSetting('rauchLog', JSON.stringify(L)); render(); }
