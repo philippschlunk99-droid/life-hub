@@ -284,10 +284,10 @@ const ico = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[k
 const PAGES = [
   ['heute','Heute'],['steckbrief','Steckbrief'],['todos','To-Dos'],['termine','Termine'],['emails','E-Mails'],['essen','Essen'],['sachen','Meine Sachen'],
   ['finanzen','Übersicht'],['kategorien','Kategorien'],['fixkosten','Fixkosten'],['kalender','Abbuchungen'],['abos','Abos'],['schulden','Schulden'],['steuer','Steuer'],['rauchen','Rauchen'],
-  ['ziele','Meine Ziele'],['rauchfrei','Rauchfrei'],
+  ['ziele','Meine Ziele'],['rauchfrei','Rauchfrei'],['bonitaet','Bonität'],
   ['dokumente','Dokumente'],['backup','Backup'],['einstellungen','Einstellungen']];
 const ALLTAG = ['steckbrief','todos','termine','emails','essen','sachen'];
-const ZIELE = ['ziele','rauchfrei'];
+const ZIELE = ['ziele','rauchfrei','bonitaet'];
 const GELD = ['finanzen','kategorien','fixkosten','kalender','abos','schulden','steuer','rauchen'];
 const GROUP = p => ALLTAG.includes(p) ? ALLTAG : GELD.includes(p) ? GELD : ZIELE.includes(p) ? ZIELE : ['dokumente','backup','einstellungen'].includes(p) ? ['dokumente','backup','einstellungen'] : null;
 const TITLE = Object.fromEntries(PAGES);
@@ -775,7 +775,7 @@ document.addEventListener('submit', e => {
 });
 /* Reihenfolge der Heute-Kacheln: selbst anordnen, wird als Einstellung gespeichert */
 /* Farben: Seite -> Farbe, Heute-Kachel -> Farbe (passt zur Seite, zu der die Kachel fuehrt) */
-const SEITE_FA = {steckbrief:'braun', todos:'lila', termine:'rot', emails:'cyan', essen:'pink', sachen:'tuerkis', ziele:'gruen', rauchfrei:'gruen'};
+const SEITE_FA = {steckbrief:'braun', todos:'lila', termine:'rot', emails:'cyan', essen:'pink', sachen:'tuerkis', ziele:'gruen', rauchfrei:'gruen', bonitaet:'gruen'};
 const HEUTE_FA = {kal:'rot', termine:'rot', woche:'cyan', todos:'lila', news:'gelb', essen:'pink', vorfreude:'tuerkis', gewohn:'indigo'};
 const HEUTE_STD = ['fokus', 'woche', 'todos', 'kal', 'news', 'termine', 'essen', 'vorfreude', 'gewohn', 'bald', 'geld'];
 const FIN_STD = ['konto', 'bargeld', 'ein', 'aus', 'gewinn', 'vorschau', 'chart', 'kat'];
@@ -1156,11 +1156,11 @@ const rfSeit = d => { const e = (n, x, y) => n + ' ' + (n === 1 ? x : y); return
 function pZiele() {
   const D = rfDaten();
   return `${head('Meine Ziele', 'Was du dir vorgenommen hast')}
-  <div class="grid"><section class="tile" data-fa="gruen" ${tileNav('rauchfrei')}><p class="lbl"><span class="dot"></span>Ziel 1</p>
+  ${raster('ziele', `<section class="tile" data-fa="gruen" ${tileNav('rauchfrei')}><p class="lbl"><span class="dot"></span>Ziel 1</p>
     <p class="idea">Mit dem Rauchen aufhören</p>
     <p class="small">${D.start ? `Rauchfrei seit <b class="pos">${rfSeit(D.tageFrei)}</b>` : '<span class="mute">Noch nicht gestartet</span>'}</p>
     ${D.tag ? `<p class="small" style="margin-top:6px">Das bringt dir etwa <b class="pos">${money(D.tag * 365)}</b> im Jahr.</p>` : ''}
-    <div class="btns" style="margin-top:12px"><button class="btn sm pri" data-act="nav" data-p="rauchfrei">Ansehen</button></div></section></div>
+    <div class="btns" style="margin-top:12px"><button class="btn sm pri" data-act="nav" data-p="rauchfrei">Ansehen</button></div></section>${bonZielTile()}`, ['rauchfrei', 'bonitaet'])}
   <p class="small mute" style="margin-top:14px">Weitere Ziele kommen hier dazu.</p>`;
 }
 function pRauchfrei() {
@@ -1194,6 +1194,82 @@ function pRauchfrei() {
   const entzug = sicht.length > 1 ? '' : liste('Der Entzug: was auf dich zukommt', RF_ENTZUG, '•', 'acc'), wissen = liste('Ehrlich dazu', RF_WISSEN, '•', 'mute');
   return `${head('Mit dem Rauchen aufhören', 'Dein erstes Ziel')}
   ${raster('rauchfrei', ziel + sparen + koerper + mehr + entzug + wissen, ['start', 'sparen'].concat(sicht.map((g, i) => 'etappe' + i), ['mehr'], entzug ? ['entzug'] : [], ['wissen']))}`;
+}
+
+/* Ziel 2: Bessere Bonitaet. Recherche 09.12.2026 (SCHUFA, Verbraucherzentrale, ADAC, Stiftung Warentest, BGH I ZR 97/25, § 37a BDSG), Bericht: reports/Bonität verbessern.md im Projektordner.
+   Privat (nur Einstellungen): bonScore = [[Datum, Punkte]] (0 = kein Score), bonPlan = [erledigte Schluessel]. Im Code steht nichts Persoenliches. */
+const BON_PLAN = [
+  ['Überblick verschaffen', [
+    ['k1', 'Kostenlose SCHUFA-Datenkopie anfordern', 'Nach Art. 15 DSGVO, kostet nichts, kommt per Post. Darin steht jeder Eintrag. Keine Ausweiskopie nötig.', 'https://www.meineschufa.de/', 'meineSCHUFA'],
+    ['k2', 'Kostenlosen SCHUFA-Account anlegen', 'Zeigt den neuen Score mit den Punkten für jedes der 12 Kriterien. Mit Online-Ausweis anmelden, das bringt sogar Punkte. Nur den kostenlosen Account nehmen.', 'https://app.schufa.de/', 'SCHUFA-App'],
+    ['k3', 'Selbstauskunft bei Experian anfordern', 'Experian hat infoscore und Creditreform Boniversum übernommen. Online-Shops und PayPal fragen oft dort. Kostenlos, kommt per Post (bis 30 Tage).', 'https://www.experian.de/privatkunden/ihre-bonitaet', 'Experian'],
+    ['k4', 'Selbstauskunft bei CRIF anfordern', 'Dritte große Auskunftei, wird von vielen Händlern genutzt. Ebenfalls kostenlos.', 'https://www.crif.de/fuer-privatpersonen/selbstauskunft-fuer-privatpersonen/', 'CRIF'],
+    ['k5', 'Alle offenen Forderungen sammeln', 'Mahnungen, Inkasso-Briefe und Mails zusammensuchen und bei „Schulden“ eintragen. Erst dann weißt du, was wirklich offen ist.', '', '', 'schulden']]],
+  ['Aufräumen', [
+    ['a1', 'Jede Inkasso-Forderung prüfen', 'Wer ist der Auftraggeber, wofür genau, seit wann? Ein echtes Inkasso-Büro steht im Rechtsdienstleistungsregister. Fehlt etwas, schriftlich eine Aufstellung verlangen. Nie über Links aus Mails zahlen.', 'https://www.rechtsdienstleistungsregister.de/', 'Register'],
+    ['a2', 'Inkasso-Kosten prüfen', 'Die Kosten sind gedeckelt. Wer auf das erste Schreiben zahlt, schuldet meist nur die kleine Gebühr. „Kontoführungsgebühren“ musst du nicht zahlen. Die Verbraucherzentrale prüft kostenlos online.', 'https://www.verbraucherzentrale.de/inkasso-check-start', 'Inkasso-Check'],
+    ['a3', 'Bezahlen oder Raten vereinbaren', 'Immer schriftlich. Schnell zahlen lohnt sich: Wer innerhalb von 100 Tagen nach der Meldung zahlt, ist den Eintrag oft schon nach 18 statt 36 Monaten los. Achtung: Eine Ratenvereinbarung erkennt die Forderung an.'],
+    ['a4', 'Erledigung schriftlich bestätigen lassen', 'Nach dem Bezahlen eine Bestätigung verlangen und aufheben. Mit ihr kannst du bei der SCHUFA nachweisen, dass alles bezahlt ist.'],
+    ['a5', 'Datenkopie nochmal prüfen', 'Steht jetzt überall „erledigt“? Falsche oder veraltete Einträge bei der SCHUFA und beim Unternehmen beanstanden. Während der Prüfung wird der Eintrag gesperrt. Hilft das nicht: Ombudsperson der SCHUFA (kostenlos).'],
+    ['a6', 'Hilfe holen, wenn es zu viel ist', 'Schuldnerberatung von Caritas, Diakonie, AWO oder Stadt ist kostenlos. Wartezeit oft einige Wochen bis Monate, also früh anmelden.', 'https://www.meine-schulden.de/hilfe-finden/stellensuche', 'Beratung finden']]],
+  ['Wieder aufbauen', [
+    ['b1', 'Alles pünktlich zahlen', 'Daueraufträge und Erinnerungen nutzen, Lastschriften immer decken. Zahlungsstörungen zählen am meisten (bis 264 Punkte).'],
+    ['b2', 'Keine Käufe auf Rechnung oder Raten', 'Klarna, PayPal „Später bezahlen“, Ratenkauf und neue Handyverträge meiden. Jede Anfrage von Händlern zählt 12 Monate mit (bis 99 Punkte).'],
+    ['b3', 'Kredite nur mit Konditionsanfrage vergleichen', 'Eine Konditionsanfrage schadet dem Score nicht, eine echte Kreditanfrage schon. Nie mehrere Kredite auf einmal anfragen.'],
+    ['b4', 'Alte Konten und Karten behalten', 'Das älteste Girokonto und die älteste Kreditkarte bringen Punkte. Nicht kündigen, aber auch keine neuen dazu holen. Dispo möglichst nicht nutzen.'],
+    ['b5', 'Score alle paar Monate eintragen', 'Oben bei „Dein Score“. So siehst du, ob es nach oben geht.'],
+    ['b6', 'Einmal im Jahr neue Datenkopie holen', 'Prüfen, ob alte Einträge pünktlich gelöscht wurden. Erledigte Einträge verschwinden 3 Jahre nach dem Bezahlen, Anfragen nach 12 Monaten.']]]];
+const BON_KRIT = [['Zahlungsstörungen', 264], ['Bank-Anfragen und neue Konten (12 Monate)', 117], ['Anfragen von Händlern und Handyfirmen (12 Monate)', 99], ['Wie lange du schon an deiner Adresse wohnst', 94], ['Alter der ältesten Kreditkarte', 81], ['Alter des ältesten Bankkontos', 69], ['Neue Ratenkredite (12 Monate)', 66], ['Längste Restlaufzeit eines Kredits', 61], ['Immobilienkredit', 55], ['Identität bestätigt (Online-Ausweis)', 38], ['Alter des jüngsten Dispo- oder Rahmenkredits', 36], ['Kreditstatus', 19]];
+const BON_FRIST = [['Bezahlter Eintrag', '3 Jahre nach dem Bezahlen'], ['Schnell bezahlt (innerhalb von 100 Tagen, nur ein Eintrag)', '18 Monate'], ['Kreditanfrage, Händler-Anfrage', '12 Monate'], ['Konditionsanfrage', 'zählt nicht'], ['Schuldnerverzeichnis', '3 Jahre'], ['Offener Eintrag', 'bleibt, bis er bezahlt ist']];
+const BON_BONIFY = ['Bonify gehört seit Ende 2022 der SCHUFA und zeigt deine echten SCHUFA-Daten kostenlos.', 'Die Abos (etwa 42 bis 108 € im Jahr, 1 Jahr Laufzeit) verbessern den Score nicht. Stiftung Warentest rät davon ab.', 'Konto freigeben bringt für den SCHUFA-Score nichts. Die Verbraucherzentrale rät ab: Bonify verdient an vermittelten Krediten und Verträgen.', '„Fehler melden“ leitet nur zur SCHUFA weiter. Einreichen kann man bei Bonify nichts.', 'Herbst 2025 sind bei Bonify Ausweis-Daten aus der Video-Prüfung abgeflossen.', 'Fazit: Die kostenlose SCHUFA-App zeigt dasselbe und mehr. Bonify brauchst du nicht. Wenn du es behältst, dann nur kostenlos.'];
+const BON_FALLEN = ['„SCHUFA-Löschung“ oder „Score-Verbesserung“ gegen Geld: Niemand kann richtige Einträge wegkaufen.', '„Kredit ohne SCHUFA“ mit Gebühr vorab oder per Nachnahme: Das Geld ist weg, einen Kredit gibt es nicht.', 'Falsche Inkasso-Mails: Absender passt nicht, Konto im Ausland, Drohungen. Nie über Links zahlen, selbst beim Unternehmen nachfragen.', 'Teure „Schuldnerberater“ und Finanzsanierer: Gute Beratung ist kostenlos (Caritas, Diakonie, AWO, Verbraucherzentrale).', 'Ein Mahnbescheid vom Gericht ist echt ernst: Du hast 2 Wochen für einen Widerspruch, wenn die Forderung nicht stimmt.'];
+const bonScore = () => { const L = jget('bonScore', []); return Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]).sort((a, b) => a[0] < b[0] ? 1 : -1) : []; };
+const bonPlan = () => { const L = jget('bonPlan', []); return Array.isArray(L) ? L : []; };
+const bonKlasse = n => !n ? ['Kein Score', 'neg', 'Es gibt offene Zahlungsstörungen. Erst wenn sie bezahlt sind, gibt es wieder einen Score.'] : n >= 776 ? ['Hervorragend', 'pos', ''] : n >= 709 ? ['Gut', 'pos', ''] : n >= 642 ? ['Akzeptabel', 'acc', ''] : ['Erhöhtes Risiko', 'neg', ''];
+function bonZielTile() {
+  const S = bonScore(), H = bonPlan(), alle = BON_PLAN.reduce((a, g) => a + g[1].length, 0), k = S[0] ? bonKlasse(+S[0][1]) : null;
+  return `<section class="tile" data-fa="gruen" ${tileNav('bonitaet')}><p class="lbl"><span class="dot"></span>Ziel 2</p>
+    <p class="idea">Bessere Bonität</p>
+    <p class="small">${S[0] ? `SCHUFA-Score: <b class="${k[1]}">${+S[0][1] ? S[0][1] + ' Punkte · ' + k[0] : k[0]}</b>` : '<span class="mute">Noch kein Score eingetragen</span>'}</p>
+    <p class="small" style="margin-top:6px">Plan: <b>${H.length} von ${alle}</b> Schritten erledigt</p>
+    <div class="prog" style="margin:8px 0 0"><i style="width:${H.length / alle * 100}%"></i></div>
+    <div class="btns" style="margin-top:12px"><button class="btn sm pri" data-act="nav" data-p="bonitaet">Ansehen</button></div></section>`;
+}
+function pBonitaet() {
+  const S = bonScore(), H = bonPlan(), t = today0();
+  const neu = S[0], k = neu ? bonKlasse(+neu[1]) : null;
+  const lnk = (u, x) => u ? `<a class="btn sm" style="text-decoration:none" href="${u}" target="_blank" rel="noopener noreferrer">${x} ↗</a>` : '';
+  const score = `<section class="tile"><p class="lbl"><span class="dot"></span>Dein SCHUFA-Score</p>
+    ${neu ? `<p class="num m ${k[1]}">${+neu[1] ? neu[1] : '–'}</p><p class="small"><b class="${k[1]}">${k[0]}</b> <span class="mute">· Stand ${fmtD(parseD(neu[0]))}</span></p>${k[2] ? `<p class="small mute" style="margin-top:4px">${k[2]}</p>` : ''}`
+      : '<p class="idea">Noch nichts eingetragen</p><p class="small mute">Den Score siehst du kostenlos in der SCHUFA-App oder bei Bonify. Trag ihn hier ein, dann siehst du, wie er sich entwickelt.</p>'}
+    <div class="zeile" style="margin-top:12px;align-items:flex-end"><label class="small mute" style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0">Neuer Score (100 bis 999)<input id="bon-s" class="inp" type="number" inputmode="numeric" min="100" max="999" placeholder="z. B. 650" style="min-height:38px"></label><button class="btn sm pri" data-act="bon-s">Speichern</button></div>
+    <div class="btns" style="margin-top:8px"><button class="btn sm" data-act="bon-kein">Gerade kein Score</button>${lnk('https://app.schufa.de/', 'SCHUFA-App')}</div>
+    ${S.length ? `<p class="small mute" style="margin-top:12px">Verlauf · neueste oben</p>${S.slice(0, 12).map((x, i) => { const v = S[i + 1], d = v && +x[1] && +v[1] ? +x[1] - +v[1] : 0; return `<div class="row" style="padding:4px 0"><span class="t small">${fmtD(parseD(x[0]))}${d ? ` <span class="${d > 0 ? 'pos' : 'neg'}">${d > 0 ? '+' : ''}${d}</span>` : ''}</span><span class="small"><b>${+x[1] || 'kein Score'}</b> <button class="btn sm" data-act="bon-weg" data-v="${esc(x[0])}" aria-label="Eintrag löschen" style="padding:2px 8px;margin-left:6px">×</button></span></div>`; }).join('')}` : ''}
+    <p class="small mute" style="margin-top:10px">Stufen laut ADAC: ab 776 hervorragend, ab 709 gut, ab 642 akzeptabel, darunter erhöhtes Risiko. Der alte Prozent-Score ist mit den neuen Punkten nicht vergleichbar.</p></section>`;
+  /* Plan in Etappen, wie bei Rauchfrei: die naechste erscheint erst, wenn die davor ganz abgehakt ist */
+  const fertig = g => g[1].every(x => H.includes(x[0]));
+  let n = 0; while (n < BON_PLAN.length - 1 && fertig(BON_PLAN[n])) n++;
+  const etappen = BON_PLAN.slice(0, n + 1).map((g, gi) => gi < n && state.bonAuf !== gi ? `<section class="tile"><p class="lbl"><span class="dot"></span>Schritt ${gi + 1}: ${g[0]}</p><p class="idea pos" style="font-size:20px">✓ Geschafft</p><p class="small mute">Alle ${g[1].length} Punkte erledigt.</p><div class="btns" style="margin-top:10px"><button class="btn sm" data-act="bon-auf" data-v="${gi}">Nochmal ansehen</button></div></section>`
+    : `<section class="tile"><p class="lbl"><span class="dot"></span>Schritt ${gi + 1}: ${g[0]}</p><p class="small mute" style="margin-bottom:4px">Antippen zum Abhaken.</p>
+      ${g[1].map(([key, titel, text, url, ut, nav]) => { const da = H.includes(key); return `<div class="zeit${da ? ' da' : ''}"><span class="zk" data-act="bon-hak" data-k="${key}" role="button" aria-label="${da ? 'Haken entfernen' : 'Abhaken'}" style="cursor:pointer">${da ? '✓' : ''}</span><span class="zt"><b data-act="bon-hak" data-k="${key}" style="cursor:pointer">${titel}</b><br><span class="small mute">${text}</span>${url || nav ? `<span class="btns" style="margin-top:6px;display:flex">${lnk(url, ut)}${nav ? `<button class="btn sm" data-act="nav" data-p="${nav}">Zu „Schulden“</button>` : ''}</span>` : ''}</span></div>`; }).join('')}
+      ${gi < n ? '<div class="btns" style="margin-top:10px"><button class="btn sm" data-act="bon-auf" data-v="-1">Zuklappen</button></div>' : ''}
+      ${gi === n && BON_PLAN[n + 1] ? `<p class="small" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">Danach kommt: <b>${BON_PLAN[n + 1][0]}</b>. Erscheint hier, sobald alles oben abgehakt ist.</p>` : ''}</section>`).join('');
+  const dauer = `<section class="tile"><p class="lbl"><span class="dot"></span>Wie lange dauert das?</p>
+    <div class="row" style="padding:6px 0;align-items:flex-start"><span class="t small"><b>Die ersten 1 bis 4 Monate</b><br><span class="mute">Auskünfte holen, Forderungen prüfen, bezahlen oder Raten vereinbaren.</span></span></div>
+    <div class="row" style="padding:6px 0;align-items:flex-start"><span class="t small"><b>Ab dem Bezahlen</b><br><span class="mute">Erst wenn nichts mehr offen ist, gibt es wieder einen Score. Dann steigt er langsam, weil alte Anfragen nach 12 Monaten wegfallen.</span></span></div>
+    <div class="row" style="padding:6px 0;align-items:flex-start"><span class="t small"><b>18 Monate bis 3 Jahre</b><br><span class="mute">Dann sind die bezahlten Einträge gelöscht. Der Bundesgerichtshof hat Ende 2025 bestätigt: sofort löschen muss die SCHUFA nach dem Bezahlen nicht.</span></span></div>
+    <p class="small" style="margin-top:8px">Es geht nicht schneller, aber jeder bezahlte Eintrag ist ein Schritt.</p></section>`;
+  const max = BON_KRIT[0][1];
+  const krit = `<section class="tile"><p class="lbl"><span class="dot"></span>Was den Score bewegt</p><p class="small mute" style="margin-bottom:6px">Die 12 Punkte des neuen SCHUFA-Scores (seit März 2026) und wie viele Punkte sie höchstens bringen (laut ADAC).</p>
+    ${BON_KRIT.map(([x, p]) => `<div style="padding:4px 0"><div class="row" style="padding:0"><span class="t small">${x}</span><span class="small mute" style="white-space:nowrap">bis ${p}</span></div><div class="prog" style="margin:3px 0 0"><i style="width:${p / max * 100}%"></i></div></div>`).join('')}</section>`;
+  const frist = `<section class="tile"><p class="lbl"><span class="dot"></span>Wann Einträge verschwinden</p>
+    ${BON_FRIST.map(([a, b]) => `<div class="row" style="padding:6px 0;align-items:flex-start"><span class="t small">${a}</span><span class="small" style="text-align:right"><b>${b}</b></span></div>`).join('')}
+    <p class="small mute" style="margin-top:8px">Regeln der Auskunfteien, gelten bei SCHUFA, Experian und CRIF. Seit 20.11.2026 darf eine offene Forderung nur gemeldet werden, wenn es zwei Mahnungen gab, die erste mindestens 4 Wochen alt, mit Hinweis auf die Meldung, und du sie nicht bestritten hast.</p></section>`;
+  const liste = (titel, A, zeichen, kl) => `<section class="tile"><p class="lbl"><span class="dot"></span>${titel}</p>${A.map(x => `<div class="row" style="padding:7px 0;align-items:flex-start"><span class="${kl}" aria-hidden="true">${zeichen}</span><span class="t small">${x}</span></div>`).join('')}</section>`;
+  const bonify = liste('Bonify: brauchst du das?', BON_BONIFY, '•', 'acc'), fallen = liste('Vorsicht, Fallen', BON_FALLEN, '!', 'neg');
+  return `${head('Bessere Bonität', 'Dein zweites Ziel')}
+  ${raster('bonitaet', score + etappen + dauer + krit + frist + bonify + fallen, ['score'].concat(BON_PLAN.slice(0, n + 1).map((g, i) => 'schritt' + i), ['dauer', 'krit', 'frist', 'bonify', 'fallen']))}
+  <p class="small mute" style="margin-top:14px">Stand der Recherche: 9. Dezember 2026. Quellen: SCHUFA, Verbraucherzentrale, ADAC, Stiftung Warentest, Bundesgerichtshof, Bundesdatenschutzgesetz. Kein Rechtsrat.</p>`;
 }
 function pGesamt() {
   const ALL = DB.umsaetze.filter(u => !NICHT_ZAEHLEN.includes(u.kategorie)).map(u => ({d:parseD(u.datum), b:+u.betrag, text:String(u.text || '')})).filter(u => u.d && !isNaN(u.b));
@@ -1974,7 +2050,7 @@ document.addEventListener('submit', e => { const f = e.target.closest('form[data
   const cm = Math.round(parseFloat(String(f.elements.cm.value).replace(',', '.'))) || '', kg = Math.round(parseFloat(String(f.elements.kg.value).replace(',', '.')) * 10) / 10 || '';
   if ((cm && (cm < 100 || cm > 230)) || (kg && (kg < 30 || kg > 250))) { toast('Bitte Größe in cm und Gewicht in kg prüfen.'); return; }
   setSetting('steckbrief', JSON.stringify({geb:f.elements.geb.value || '', cm, kg})); state.sbEdit = false; render(); toast('Gespeichert'); });
-const RENDER = {ziele:pZiele, rauchfrei:pRauchfrei, steckbrief:pSteckbrief, heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, emails:pEmails, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, rauchen:pRauchen, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
+const RENDER = {ziele:pZiele, rauchfrei:pRauchfrei, bonitaet:pBonitaet, steckbrief:pSteckbrief, heute:pHeute, backup:pBackup, todos:pTodos, termine:pTermine, sachen:pSachen, kalender:pKalender, finanzen:pFinanzen, kategorien:pKategorien, emails:pEmails, fixkosten:pFixkosten, abos:pAbos, schulden:pSchulden, steuer:pSteuer, rauchen:pRauchen, essen:pEssen, dokumente:pDokumente, einstellungen:pEinstellungen};
 
 const MEHR = ['dokumente','backup','einstellungen'];
 const BEREICHE = [['heute','Heute','heute',['heute']],['ich','Ich','ich',ALLTAG],['finanzen','Finanzen','finanzen',GELD],['ziele','Ziele','ziel',ZIELE],['verwaltung','Verwaltung','mehr',MEHR]];
@@ -2233,6 +2309,10 @@ document.addEventListener('click', e => {
   else if (a === 'rf-auf') { state.rfAuf = +el.dataset.v; render(); }
   else if (a === 'rf-start') { setSetting('rauchfrei', JSON.stringify({t:Date.now()})); render(); toast('Stark. Ab jetzt zählt es.'); }
   else if (a === 'rf-datum') { const d = parseD($('#rf-d').value); if (!d || d > today0()) { toast('Bitte ein Datum bis heute wählen'); return; } setSetting('rauchfrei', JSON.stringify({t:d.getTime()})); render(); }
+  else if (a === 'bon-hak') { const k = el.dataset.k, H = bonPlan(), i = H.indexOf(k); if (i < 0) H.push(k); else H.splice(i, 1); setSetting('bonPlan', JSON.stringify(H)); render(); }
+  else if (a === 'bon-auf') { state.bonAuf = +el.dataset.v; render(); }
+  else if (a === 'bon-s' || a === 'bon-kein') { const v = a === 'bon-kein' ? 0 : Math.round(+$('#bon-s').value); if (a === 'bon-s' && !(v >= 100 && v <= 999)) { toast('Bitte eine Zahl von 100 bis 999'); return; } const h = iso(today0()), L = bonScore().filter(x => x[0] !== h); L.unshift([h, v]); setSetting('bonScore', JSON.stringify(L.slice(0, 40))); render(); toast(a === 'bon-kein' ? 'Eingetragen' : 'Score gespeichert'); }
+  else if (a === 'bon-weg') { if (!confirm('Diesen Eintrag löschen?')) return; setSetting('bonScore', JSON.stringify(bonScore().filter(x => x[0] !== el.dataset.v))); render(); }
   else if (a === 'rf-reset') { if (!confirm('Den Start wirklich zurücksetzen?')) return; setSetting('rauchfrei', JSON.stringify({t:0})); render(); }
   else if (a === 'rauch-edit') { state.rauchEdit = !state.rauchEdit; render(); }
   else if (a === 'rauch-save') { const o = {}; for (const [k] of RAUCH_FELDER) { const v = +String($('#rau-' + k).value).replace(',', '.'); if (!(v > 0)) { toast('Bitte alle Felder mit einer Zahl füllen'); return; } o[k] = v; } setSetting('rauchen', JSON.stringify(o)); state.rauchEdit = false; render(); toast('Preise gespeichert'); }
