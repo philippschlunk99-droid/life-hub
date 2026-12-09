@@ -90,7 +90,7 @@ main[data-fa] .tile.b:hover,main[data-fa] .tile.b:active{border-color:rgba(var(-
 .tile[data-fa],main[data-fa] .tile{border-color:rgba(var(--orr),.28)}.tile[data-fa] .lbl,main[data-fa] .tile .lbl{color:var(--or2)}
 /* Ziele = gruen (positiv): Menue-Knopf, Leiste unten und Reiter */
 .side button[data-p=ziele]:hover,.side button[data-p=ziele].on,.chips button[data-p=ziele]:hover,.chips button[data-p=ziele].on,.chips button[data-p=rauchfrei]:hover,.chips button[data-p=rauchfrei].on{background:rgba(52,199,89,.13);border-color:rgba(52,199,89,.5);color:#5fe07f;box-shadow:0 0 18px rgba(52,199,89,.3)}.bar button[data-p=ziele].on{color:var(--g)}
-.zeit{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);align-items:flex-start}.zeit:first-of-type{border-top:0}.zeit .zk{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:800;color:#06210d}.zeit.da .zk{background:var(--g);border-color:var(--g)}.zeit .zt{flex:1;min-width:0}.bon-d summary{list-style:none;cursor:pointer}.bon-d summary::-webkit-details-marker{display:none}.bon-d summary::after{content:" ›";color:var(--mute)}.bon-d[open] summary::after{content:" ‹"}.bon-d[open] summary{margin-bottom:4px}.zeit .zw{font-size:12px;font-weight:400;color:var(--mute);white-space:nowrap}
+.zeit{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);align-items:flex-start}.zeit:first-of-type{border-top:0}.zeit .zk{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:800;color:#06210d}.zeit.da .zk{background:var(--g);border-color:var(--g)}.zeit .zt{flex:1;min-width:0}.bweg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.bw{display:flex;gap:10px;align-items:flex-start;padding-top:10px;border-top:3px solid var(--line)}.bw.da{border-top-color:var(--g)}.bw .zk{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:800;color:#06210d}.bw.da .zk{background:var(--g);border-color:var(--g)}.bw .zt{flex:1;min-width:0}@media (max-width:700px){.bweg{grid-template-columns:1fr;gap:0}.bw{border-top:0;border-left:3px solid var(--line);padding:6px 0 10px 10px}.bw.da{border-left-color:var(--g)}}.bon-d summary{list-style:none;cursor:pointer}.bon-d summary::-webkit-details-marker{display:none}.bon-d summary::after{content:" ›";color:var(--mute)}.bon-d[open] summary::after{content:" ‹"}.bon-d[open] summary{margin-bottom:4px}.zeit .zw{font-size:12px;font-weight:400;color:var(--mute);white-space:nowrap}
 .span2{grid-column:span 2} @media(max-width:640px){.span2{grid-column:auto}}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:18px;transition:box-shadow .25s,transform .25s,border-color .25s;position:relative}
 .tile[data-act]{cursor:pointer}
@@ -1224,6 +1224,27 @@ const BON_FALLEN = ['Bezahlte „SCHUFA-Löschung“: Richtige Einträge kann ni
 const bonScore = () => { const L = jget('bonScore', []); return Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[0]).sort((a, b) => a[0] < b[0] ? 1 : -1) : []; };
 const bonPlan = () => { const L = jget('bonPlan', []), K = BON_PLAN.flatMap(g => g[1].map(x => x[0])); return Array.isArray(L) ? L.filter(x => K.includes(x)) : []; };
 const bonKlasse = n => !n ? ['Kein Score', 'neg', 'Es ist noch etwas offen. Erst wenn alles bezahlt ist, gibt es wieder einen Score.'] : n >= 776 ? ['Hervorragend', 'pos', ''] : n >= 709 ? ['Gut', 'pos', ''] : n >= 642 ? ['Akzeptabel', 'acc', ''] : ['Erhöhtes Risiko', 'neg', ''];
+/* Zeitstrahl "Dein Weg": Startdatum = wann alles bezahlt ist. Automatisch aus den Schulden mit Haken (bonSchulden), sonst von Hand (bonFrei = {d: Datum}). Fristen laut SCHUFA-Loeschregeln 2024. */
+const bonSchuldIds = () => { const L = jget('bonSchulden', []); return Array.isArray(L) ? L : []; };
+const bonPlusM = (d, m) => { const x = new Date(d.getFullYear(), d.getMonth() + m, 1); x.setDate(Math.min(d.getDate(), new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return x; };
+function bonWeg() {
+  const ids = bonSchuldIds(), L = DB.schulden.filter(x => ids.includes(x.id)).map(schuldInfo), hand = jget('bonFrei', null), hd = hand && hand.d ? parseD(hand.d) : null;
+  const offen = L.filter(x => x.offen), unb = offen.some(x => x.unbekannt), ende = L.length ? L.map(x => x.end).filter(Boolean).sort((a, b) => b - a)[0] : null;
+  const frei = hd || (L.length && !offen.length && ende ? ende : null), plan = !frei && L.length && !unb && ende ? ende : null;
+  return {L, offen, unb, frei, plan, hand: !!hd};
+}
+function bonWegTile() {
+  const W = bonWeg(), t = today0(), basis = W.frei || W.plan;
+  const P = [['Alles bezahlt', 0, 'Ab dann gibt es wieder einen Score.'], ['+12 Monate', 12, 'Alte Anfragen von Shops und Banken sind weg.'], ['+18 Monate', 18, 'Schnell bezahlte Einträge sind weg (bezahlt binnen 100 Tagen).'], ['+3 Jahre', 36, 'Alle bezahlten Einträge sind weg.']];
+  const stufen = P.map(([titel, m, text]) => { const d = basis ? bonPlusM(basis, m) : null, da = W.frei && d && d <= t; return `<div class="bw${da ? ' da' : ''}"><span class="zk">${da ? '✓' : ''}</span><span class="zt"><b>${titel}</b>${d ? `<br><span class="small ${da ? 'pos' : 'acc'}">${da ? 'seit ' : W.frei ? 'am ' : 'etwa '}${fmtD(d)}</span>` : ''}<br><span class="small mute">${text}</span></span></div>`; }).join('');
+  const stand = W.hand ? `Datum von Hand: alles bezahlt am <b>${fmtD(W.frei)}</b>.`
+    : !W.L.length ? 'Noch keine Schuld verbunden. Bei „Schulden“ im Formular den Haken „zählt für Bessere Bonität“ setzen, dann rechnet der Zeitstrahl von selbst.'
+    : W.frei ? `Alle ${W.L.length} verbundenen Schulden sind laut Plan bezahlt.`
+    : `Noch offen: <b>${W.offen.length} von ${W.L.length}</b> verbundenen Schulden.${W.unb ? ' Bei einer fehlt der Gesamtbetrag.' : W.plan ? ` Laut Raten alles bezahlt am <b>${fmtD(W.plan)}</b>.` : ''}`;
+  const edit = state.bonWegEdit ? `<div class="zeile" style="margin-top:10px;align-items:flex-end"><label class="small mute" style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0">Alles bezahlt am<input id="bon-frei" class="inp" type="date" style="min-height:38px"></label><button class="btn sm pri" data-act="bon-frei">Übernehmen</button></div>`
+    : `<div class="btns" style="margin-top:10px">${W.hand ? '<button class="btn sm" data-act="bon-frei-weg">Wieder automatisch</button>' : '<button class="btn sm" data-act="bon-weg-edit">Datum selbst eintragen</button>'}<button class="btn sm" data-act="nav" data-p="schulden">Zu „Schulden“</button></div>`;
+  return `<section class="tile voll"><p class="lbl"><span class="dot"></span>Dein Weg</p><p class="small" style="margin-bottom:10px">${stand}</p><div class="bweg">${stufen}</div>${edit}</section>`;
+}
 function bonZielTile() {
   const S = bonScore(), H = bonPlan(), alle = BON_PLAN.reduce((a, g) => a + g[1].length, 0), k = S[0] ? bonKlasse(+S[0][1]) : null;
   return `<section class="tile" data-fa="gruen" ${tileNav('bonitaet')}><p class="lbl"><span class="dot"></span>Ziel 2</p>
@@ -1262,7 +1283,7 @@ function pBonitaet() {
   const fallen = `<section class="tile"><p class="lbl"><span class="dot"></span>Vorsicht, Fallen</p>${BON_FALLEN.map(x => `<div class="row" style="padding:6px 0;align-items:flex-start"><span class="neg" aria-hidden="true">!</span><span class="t small">${x}</span></div>`).join('')}</section>`;
   const mehr = state.bonMehr ? frist + krit + fallen : '';
   return `${head('Bessere Bonität', 'Dein zweites Ziel')}
-  ${raster('bonitaet', score + etappen + kurz + mehr, ['score'].concat(BON_PLAN.slice(0, n + 1).map((g, i) => 'schritt' + i), ['kurz'], state.bonMehr ? ['frist', 'krit', 'fallen'] : []))}`;
+  ${raster('bonitaet', score + etappen + kurz + bonWegTile() + mehr, ['score'].concat(BON_PLAN.slice(0, n + 1).map((g, i) => 'schritt' + i), ['kurz', 'weg'], state.bonMehr ? ['frist', 'krit', 'fallen'] : []))}`;
 }
 function pGesamt() {
   const ALL = DB.umsaetze.filter(u => !NICHT_ZAEHLEN.includes(u.kategorie)).map(u => ({d:parseD(u.datum), b:+u.betrag, text:String(u.text || '')})).filter(u => u.d && !isNaN(u.b));
@@ -2074,6 +2095,7 @@ function openForm(t, id, preset) {
   };
   $('#sheet').innerHTML = `<form id="frm"><h2>${row ? sc.title + ' ändern' : 'Neu: ' + sc.title}</h2>${sc.hint ? `<p class="small mute" style="margin:-8px 0 14px">${sc.hint}</p>` : ''}
     ${sc.fields.map(fld).join('')}
+    ${t === 'schulden' ? `<label class="check" style="margin:4px 0 12px"><input type="checkbox" name="bonzaehlt" ${row && bonSchuldIds().includes(row.id) ? 'checked' : ''}><span>Steht in der SCHUFA: zählt für „Bessere Bonität“</span></label>` : ''}
     <div class="btns" style="margin-top:8px"><button class="btn pri" type="submit">Speichern</button><button class="btn" type="button" data-act="close">Abbrechen</button>${row ? '<button class="btn del" type="button" data-act="del">Löschen</button>' : ''}</div></form>`;
   $('#ov').classList.add('open');
   const frm = $('#frm'); frm.dataset.t = t; frm.dataset.id = row ? row.id : '';
@@ -2083,6 +2105,7 @@ function openForm(t, id, preset) {
     if (row) for (const k in row) if (!(k in out)) out[k] = row[k];
     if (t === 'umsaetze' && !out.quelle) out.quelle = 'manuell';
     if (t === 'todos' && out.erledigt === undefined) out.erledigt = '';
+    if (t === 'schulden' && frm.elements.bonzaehlt) { const B = bonSchuldIds().filter(x => x !== out.id); if (frm.elements.bonzaehlt.checked) B.push(out.id); setSetting('bonSchulden', JSON.stringify(B)); }
     closeForm(); upsert(t, out); toast('Gespeichert');
   });
 }
@@ -2303,6 +2326,9 @@ document.addEventListener('click', e => {
   else if (a === 'rf-start') { setSetting('rauchfrei', JSON.stringify({t:Date.now()})); render(); toast('Stark. Ab jetzt zählt es.'); }
   else if (a === 'rf-datum') { const d = parseD($('#rf-d').value); if (!d || d > today0()) { toast('Bitte ein Datum bis heute wählen'); return; } setSetting('rauchfrei', JSON.stringify({t:d.getTime()})); render(); }
   else if (a === 'bon-hak') { const k = el.dataset.k, H = bonPlan(), i = H.indexOf(k); if (i < 0) H.push(k); else H.splice(i, 1); setSetting('bonPlan', JSON.stringify(H)); render(); }
+  else if (a === 'bon-weg-edit') { state.bonWegEdit = 1; render(); }
+  else if (a === 'bon-frei') { const d = parseD($('#bon-frei').value); if (!d) { toast('Bitte ein Datum wählen'); return; } state.bonWegEdit = 0; setSetting('bonFrei', JSON.stringify({d: iso(d)})); render(); }
+  else if (a === 'bon-frei-weg') { setSetting('bonFrei', JSON.stringify({})); render(); }
   else if (a === 'bon-mehr') { state.bonMehr = !state.bonMehr; render(); }
   else if (a === 'bon-auf') { state.bonAuf = +el.dataset.v; render(); }
   else if (a === 'bon-s' || a === 'bon-kein') { const v = a === 'bon-kein' ? 0 : Math.round(+$('#bon-s').value); if (a === 'bon-s' && !(v >= 100 && v <= 999)) { toast('Bitte eine Zahl von 100 bis 999'); return; } const h = iso(today0()), L = bonScore().filter(x => x[0] !== h); L.unshift([h, v]); setSetting('bonScore', JSON.stringify(L.slice(0, 40))); render(); toast(a === 'bon-kein' ? 'Eingetragen' : 'Score gespeichert'); }
