@@ -998,7 +998,7 @@ function bargeldStand() { const v = String(S('bargeld') || ''); const [b, d, ts]
   const sd = parseD(d), ms = +ts || 0, nach = sd ? DB.umsaetze.filter(u => (u.kategorie === 'Bargeld' || u.kategorie === 'Abhebung') && nachStand(u, sd, ms)).reduce((a, u) => a + (u.kategorie === 'Abhebung' ? Math.abs(+u.betrag) : +u.betrag), 0) : 0;
   return {b:r2(+b + nach), basis:+b, d:sd}; }
 // 5 Umschläge: ein Umschlag pro Woche, gerechnet ab dem Tag des Füllens
-function umschlagStand() { const v = String(S('umschlaege') || ''); const [per, d] = v.split('|'); if (per === '' || isNaN(+per) || !parseD(d)) return null; return {per:+per, d:parseD(d)}; }
+function umschlagStand() { const v = String(S('umschlaege') || ''); const [per, d] = v.split('|'); if (per === '' || isNaN(+per) || +per <= 0 || !parseD(d)) return null; return {per:+per, d:parseD(d)}; }
 function umschlagBlock(us) { const days = Math.round((today0() - us.d) / 86400000); if (days < 0) return ''; const leer = days >= 35, cur = Math.min(5, Math.floor(days / 7) + 1);
   const boxen = [1, 2, 3, 4, 5].map(k => { const s = addDays(us.d, 7 * (k - 1)), e = addDays(us.d, 7 * k);
     const ausgegeben = DB.umsaetze.filter(u => { const x = parseD(u.datum); return u.kategorie === 'Bargeld' && +u.betrag < 0 && x && x >= s && x < e; }).reduce((a, u) => a + Math.abs(+u.betrag), 0);
@@ -2198,7 +2198,7 @@ document.addEventListener('click', e => {
   else if (a === 'rauch-edit') { state.rauchEdit = !state.rauchEdit; render(); }
   else if (a === 'rauch-save') { const o = {}; for (const [k] of RAUCH_FELDER) { const v = +String($('#rau-' + k).value).replace(',', '.'); if (!(v > 0)) { toast('Bitte alle Felder mit einer Zahl füllen'); return; } o[k] = v; } setSetting('rauchen', JSON.stringify(o)); state.rauchEdit = false; render(); toast('Preise gespeichert'); }
   else if (a === 'bst-save') { const v = String($('#bst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('bargeld', r2(+v) + '|' + iso(today0()) + '|' + Date.now()); render(); toast('Bargeld gespeichert'); }
-  else if (a === 'ums-fill') { const per = +String($('#ums').value).replace(',', '.'); if (!per || isNaN(per) || per <= 0) { toast('Bitte einen Betrag eingeben'); return; } setSetting('umschlaege', r2(per) + '|' + iso(today0())); upsert('umsaetze', {id:uid(), datum:iso(today0()), text:'Umschläge gefüllt (5 × ' + r2(per) + ' €)', betrag:r2(-5 * per), kategorie:'Abhebung', quelle:'manuell'}); toast('5 Umschläge gefüllt'); }
+  else if (a === 'ums-fill') { const raw = String($('#ums').value).trim().replace(',', '.'), per = +raw; if (raw === '' || isNaN(per) || per < 0) { toast('Bitte einen Betrag eingeben (0 = Umschläge aus)'); return; } if (per === 0) { setSetting('umschlaege', ''); render(); toast('Umschläge ausgeblendet'); } else { setSetting('umschlaege', r2(per) + '|' + iso(today0())); render(); toast('5 Umschläge gefüllt'); } }
   else if (a === 'kst-save') { const v = String($('#kst').value).replace(',', '.'); if (v === '' || isNaN(+v)) { toast('Bitte eine Zahl eingeben'); return; } setSetting('kontostand', r2(+v) + '|' + iso(today0()) + '|' + Date.now()); render(); toast('Kontostand gespeichert'); }
   else if (a === 'fin-m') { const d = new Date(state.finY, state.finM + +el.dataset.dir, 1); state.finY = d.getFullYear(); state.finM = d.getMonth(); render(); }
   else if (a === 'csv') openCSV();
