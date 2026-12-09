@@ -139,6 +139,7 @@ body:not(.offen) input.gf:not(:focus){-webkit-text-security:disc}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:-4px -4px 18px;padding:4px;scrollbar-width:none}
 .chips button{flex:none;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;font-size:14px}
 .tile .chips{flex-wrap:wrap;overflow:visible}
+.ord.rastet{outline:2px solid rgba(var(--orr),.9);outline-offset:2px;box-shadow:0 0 22px rgba(var(--orr),.35)}
 .einb{margin-top:6px;min-height:32px;padding:4px 12px;border-radius:99px;border:1px solid rgba(255,159,10,.55);background:rgba(255,159,10,.12);color:#ffb340;font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .einb.ok{border-color:rgba(52,199,89,.5);background:rgba(52,199,89,.13);color:#5fe07f}
 .chips button.on{background:rgba(var(--orr),.15);border-color:rgba(var(--orr),.5);color:var(--or)}
@@ -841,16 +842,24 @@ function ziehEnde(e) { const z = zieh; if (!z || e.pointerId !== z.id) return;
   zieh = null; cancelAnimationFrame(z.raf); z.el.classList.remove('zieht'); z.el.style.transform = '';
   if (z.bewegt && z.el.parentNode) { ordVon(z.el); ordSetzen([...z.el.parentNode.children].map(c => c.dataset.k).filter(Boolean)); render(); } }
 document.addEventListener('pointerup', ziehEnde); document.addEventListener('pointercancel', ziehEnde);
+/* Einrasten beim Größe-Ziehen: Höhen, bei denen die Unterkante mit der Unterkante einer anderen Kachel in einer Linie liegt, bis zur Kachel darunter reicht (Lücke gefüllt, noch nichts verschoben) oder genau den Inhalt umfasst. Wer weiterzieht, überwindet das Einrasten. Gemessen beim Anfassen. */
+const GR_RAST = 22;
+function grZiele(el) { const r = el.getBoundingClientRect(), Z = new Set(); const mh = el.style.minHeight; el.style.minHeight = ''; Z.add(el.offsetHeight); el.style.minHeight = mh;
+  [...el.parentNode.children].forEach(c => { if (c === el) return; const u = c.getBoundingClientRect(); if (u.bottom > r.top + 40) Z.add(Math.round(u.bottom - r.top));
+    if (u.top >= r.bottom - 1 && u.left < r.right - 1 && r.left < u.right - 1) Z.add(Math.round(u.top - r.top - 14)); });
+  return [...Z].filter(h => h > 0); }
 /* Größe ziehen (Maus und Finger): an der Ecke unten rechts. Breite rastet auf ganze Spalten ein, Höhe ist frei, aber nie kleiner als der Inhalt. */
 let gross = null;
 document.addEventListener('pointerdown', e => { const gr = e.target.closest('.ordgr'); if (!gr || gross || zieh || e.button > 0) return;
-  const el = gr.closest('.ord'); e.preventDefault(); gross = {el, g:el.parentNode, id:e.pointerId, neu:false, h0:el.offsetHeight, ghAlt:+el.dataset.gh || 0, gsAlt:+el.dataset.gs || 0}; el.classList.add('gross'); try { gr.setPointerCapture(e.pointerId); } catch (x) {} });
+  const el = gr.closest('.ord'); e.preventDefault(); gross = {el, g:el.parentNode, id:e.pointerId, neu:false, h0:el.offsetHeight, ghAlt:+el.dataset.gh || 0, gsAlt:+el.dataset.gs || 0, ziele:grZiele(el)}; el.classList.add('gross'); try { gr.setPointerCapture(e.pointerId); } catch (x) {} });
 document.addEventListener('pointermove', e => { const z = gross; if (!z || e.pointerId !== z.id || !z.el.parentNode) return;
   const r = z.el.getBoundingClientRect(), sp = grCols(z.g), cw = (z.g.clientWidth - 14 * (sp - 1)) / sp;
-  const w = Math.max(1, Math.min(sp, Math.round((e.clientX - r.left + 14) / (cw + 14)))), h = Math.max(0, Math.round(e.clientY - r.top));
+  const w = Math.max(1, Math.min(sp, Math.round((e.clientX - r.left + 14) / (cw + 14)))); let h = Math.max(0, Math.round(e.clientY - r.top));
+  if (z.w0 == null) z.w0 = Math.max(1, Math.round((r.width + 14) / (cw + 14))); const rast = w === z.w0 ? z.ziele.reduce((b, t) => Math.abs(t - h) <= GR_RAST && (b == null || Math.abs(t - h) < Math.abs(b - h)) ? t : b, null) : null; if (rast != null) h = rast;
+  if ((rast != null) !== !!z.rastet) { z.rastet = rast != null; z.el.classList.toggle('rastet', z.rastet); if (z.rastet && navigator.vibrate) try { navigator.vibrate(8); } catch (x) {} }
   if (+z.el.dataset.gw === w && +z.el.dataset.gh === h && z.neu) return;
   z.el.dataset.gw = w; if (Math.abs(h - z.h0) > 8) z.hNeu = true; z.el.dataset.gh = z.hNeu ? Math.max(1, h) : z.ghAlt; z.el.dataset.gs = z.hNeu ? sp : z.gsAlt || sp; z.sp = sp; z.neu = true; mauern(); });
-function grossEnde(e) { const z = gross; if (!z || e.pointerId !== z.id) return; gross = null; z.el.classList.remove('gross'); if (!z.neu || !z.el.parentNode) return;
+function grossEnde(e) { const z = gross; if (!z || e.pointerId !== z.id) return; gross = null; z.el.classList.remove('gross', 'rastet'); if (!z.neu || !z.el.parentNode) return;
   const el = z.el, h0 = +el.dataset.gh || 0, alt = el.style.minHeight; el.style.minHeight = ''; const nat = el.offsetHeight; el.style.minHeight = alt;
   ordVon(el); const G = grLies(); /* Höhe selbst gezogen: fest speichern (nie kleiner als der Inhalt), dann wird die Kachel nicht mehr automatisch verlängert, auch wenn ein Loch bleibt */
   G[el.dataset.k] = z.hNeu ? [+el.dataset.gw || 0, Math.max(h0, nat), z.sp] : [+el.dataset.gw || 0, z.ghAlt, z.gsAlt || z.sp]; setSetting(grKey(), JSON.stringify(G)); render(); }
