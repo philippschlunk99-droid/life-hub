@@ -986,9 +986,9 @@ function dayGroups(L, desc) {
     return `<div style="display:flex;justify-content:space-between;align-items:baseline;margin:16px 4px 6px"><p class="lbl" style="margin:0">${dayLbl(parseD(k))}</p><span class="small ${sum < 0 ? 'neg' : 'pos'}">${plus(sum)}</span></div>
     <div class="tile" style="padding:6px 18px">${R.map(occRow).join('')}</div>`; }).join('');
 }
-// Zeitpunkt: ein Stand gilt ab dem Speichern. Buchungen am Stichtag zählen nur, wenn sie nach dem Speichern angelegt wurden (Zeitstempel steckt am Anfang der ID).
+// Zeitpunkt: ein Stand gilt ab dem Speichern. Buchungen mit Datum in der Zukunft zählen erst ab ihrem Tag. Buchungen am Stichtag zählen nur, wenn sie nach dem Speichern angelegt wurden (Zeitstempel steckt am Anfang der ID).
 const erstelltMs = u => { const n = parseInt(String(u.id).slice(0, -5), 36); return isNaN(n) || n < 1e12 ? 0 : n; };
-const nachStand = (u, sd, ms) => { const x = parseD(u.datum); if (!x || !sd) return false; if (x > sd) return true; return x.getTime() === sd.getTime() && !!ms && erstelltMs(u) > ms; };
+const nachStand = (u, sd, ms) => { const x = parseD(u.datum); if (!x || !sd || x > today0()) return false; if (x > sd) return true; return x.getTime() === sd.getTime() && !!ms && erstelltMs(u) > ms; };
 // Konto: alles außer Barzahlungen. Abhebung (Geld vom Konto ins Bargeld) zieht vom Konto ab.
 function kontostand() { const v = String(S('kontostand') || ''); const [b, d, ts] = v.split('|'); if (b === '' || isNaN(+b)) return null;
   const sd = parseD(d), ms = +ts || 0, nach = sd ? DB.umsaetze.filter(u => u.kategorie !== 'Bargeld' && nachStand(u, sd, ms)).reduce((a, u) => a + (u.kategorie === 'Abhebung' ? -Math.abs(+u.betrag) : +u.betrag), 0) : 0;
