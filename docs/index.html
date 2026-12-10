@@ -324,7 +324,7 @@ const TITLE = Object.fromEntries(PAGES);
 
 /* Formulare: welche Felder hat welche Tabelle */
 const SCHEMA = {
-  posten: {title:'Posten', hint:'Einmal eintragen, erscheint jeden Monat überall.', fields:[
+  posten: {title:'Posten', hint:'Einmal eintragen, erscheint jeden Monat überall. Bei Einnahmen rechnet der Hub mit der letzten echten Zahlung, du kannst einzelne Monate anpassen.', fields:[
     ['name','Name','text',null,true],
     ['kategorie','Art','select',['Fixkosten','Abo','Versicherung','Einnahme']],
     ['betrag','Betrag in €','number',null,true],
@@ -383,6 +383,7 @@ function demoDB() {
     ['Döner Imbiss','Lieferando','Pizzeria'].forEach((s, i) => add(4 + i * 9, s, -(9 + rnd() * 14), 'Essen gehen / bestellen'));
     add(13, 'Kino', -(11 + rnd() * 6), 'Freizeit');
     add(19, 'Amazon', -(15 + rnd() * 45), 'Shopping');
+    add(28, 'Gehalt Firma', 1900 + rnd() * 500, 'Gehalt');
     add(8, 'Clips Auszahlung', 70 + rnd() * 160, 'Clips');
     if (rnd() > .4) add(22, 'Clips Auszahlung', 40 + rnd() * 90, 'Clips');
   }
@@ -526,9 +527,20 @@ function schuldRate(s, y, m) {
 // Schulden, die bei den Fixkosten mitzählen (Standard: alle; abwählbar im Formular)
 const fixOhne = () => { const L = jget('fixOhneSchuld', []); return Array.isArray(L) ? L : []; };
 const schuldFix = s => !fixOhne().includes(s.id);
+// Einnahmen schwanken: Monat von Hand (Gehaltsnachweis) > letzte echte Zahlung vor dem Monat > eingetragener Betrag
+const ymKey = (y, m) => y + '-' + String(m + 1).padStart(2, '0');
+const einMonate = () => { const L = jget('einMonat', {}); return L && typeof L === 'object' ? L : {}; };
+function einLetzte(p, vor) { let best = null;
+  for (const u of DB.umsaetze) { const b = zahl(u.betrag), d = parseD(u.datum); if (!(b > 0) || !d || d >= vor) continue; const pm = postenMatch(u.text, b); if (pm && pm.id === p.id && (!best || d > best.d)) best = {d, b}; }
+  return best; }
+function einBetrag(p, y, m) {
+  const h = (einMonate()[p.id] || {})[ymKey(y, m)]; if (zahl(h) > 0) return {b:zahl(h), quelle:'von dir eingetragen'};
+  const l = einLetzte(p, new Date(y, m, 1)); if (l) return {b:r2(l.b), quelle:'wie zuletzt (' + MON[l.d.getMonth()] + ')'};
+  return {b:zahl(p.betrag) || 0, quelle:'geschätzt'};
+}
 function occMonth(y, m) {
   const out = [];
-  for (const p of DB.posten) { const day = postenDay(p, y, m); if (day) out.push({d:new Date(y, m, day), name:p.name, betrag:p.kategorie === 'Einnahme' ? +p.betrag : -p.betrag, art:p.kategorie, t:'posten', id:p.id}); }
+  for (const p of DB.posten) { const day = postenDay(p, y, m); if (day) { const e = p.kategorie === 'Einnahme' ? einBetrag(p, y, m) : null; out.push({d:new Date(y, m, day), name:p.name, betrag:e ? e.b : -(zahl(p.betrag) || 0), art:e ? 'Einnahme · ' + e.quelle : p.kategorie, t:'posten', id:p.id}); } }
   for (const s of DB.schulden) { const r = schuldRate(s, y, m); if (r) out.push({d:new Date(y, m, r.day), name:s.glaeubiger + ' · Rate', betrag:-r.amt, art:'Rate', t:'schulden', id:s.id}); }
   return out.sort((a, b) => a.d - b.d || a.betrag - b.betrag);
 }
@@ -1596,7 +1608,7 @@ function pFixkosten() {
   DB.schulden.filter(schuldFix).map(schuldInfo).filter(x => x.offen).forEach(x => L.push({name:x.s.glaeubiger, art:'Schulden-Rate', tag:x.s.tag || (x.next ? x.next.getDate() : ''), mon:sRate(x.s), t:'schulden', id:x.s.id, rh:'monatlich', bk:'bez_schulden_' + x.s.id}));
   L.forEach(x => { if (!(x.mon > 0)) x.mon = 0; }); L.sort((a, b) => b.mon - a.mon || String(a.name).localeCompare(String(b.name)));
   const sum = L.reduce((a, x) => a + x.mon, 0), max = L.length ? L[0].mon : 1;
-  const ein = DB.posten.filter(p => p.kategorie === 'Einnahme').reduce((a, p) => a + proMonat(p), 0);
+  const tt = today0(), ein = DB.posten.filter(p => p.kategorie === 'Einnahme').reduce((a, p) => a + einBetrag(p, tt.getFullYear(), tt.getMonth()).b / (STEP[p.rhythmus] || 1), 0);
   const arten = ['Fixkosten', 'Abo', 'Versicherung', 'Schulden-Rate'].map(k => [k, L.filter(x => x.art === k).reduce((a, x) => a + x.mon, 0)]).filter(x => x[1] > 0);
   const nameArt = {Fixkosten:'Fixkosten', Abo:'Abos', Versicherung:'Versicherungen', 'Schulden-Rate':'Schulden-Raten'};
   return `${head('Fixkosten', 'Was jeden Monat fest weggeht', addBtn('posten', 'Neu'))}
@@ -2159,6 +2171,8 @@ function openForm(t, id, preset) {
   };
   $('#sheet').innerHTML = `<form id="frm"><h2>${row ? sc.title + ' ändern' : 'Neu: ' + sc.title}</h2>${sc.hint ? `<p class="small mute" style="margin:-8px 0 14px">${sc.hint}</p>` : ''}
     ${sc.fields.map(fld).join('')}
+    ${t === 'posten' && row && row.kategorie === 'Einnahme' ? (() => { const tt = today0(); return `<p class="small mute" style="margin:4px 0 8px">Betrag pro Monat (z. B. aus dem Gehaltsnachweis). Leer = wie zuletzt.</p>` + [0, 1, 2].map(i => { const dt = new Date(tt.getFullYear(), tt.getMonth() + i, 1), k = ymKey(dt.getFullYear(), dt.getMonth()), h = (einMonate()[row.id] || {})[k], e = einBetrag(row, dt.getFullYear(), dt.getMonth());
+      return `<label class="f"><span>${MON[dt.getMonth()]} ${dt.getFullYear()}</span><input name="einm_${k}" type="text" inputmode="decimal" value="${zahl(h) > 0 ? esc(String(h).replace('.', ',')) : ''}" placeholder="${esc(money(e.b))} · ${esc(e.quelle)}"></label>`; }).join(''); })() : ''}
     ${t === 'schulden' ? `<label class="check" style="margin:4px 0 8px"><input type="checkbox" name="fixzaehlt" ${!row || schuldFix(row) ? 'checked' : ''}><span>Zu den Fixkosten packen (Rate geht jeden Monat fest weg)</span></label>` : ''}
     ${t === 'umsaetze' && DB.schulden.length ? (() => { const L = schuldLinks(), cur = row ? (L[row.id] || '') : '', auto = row && !L[row.id] ? schuldVon(row) : null;
       return `<label class="f"><span>Gehört zu Schuld</span><select name="schuldlink"><option value="" ${cur === '' ? 'selected' : ''}>Automatisch${auto ? ` (erkannt: ${esc(auto.glaeubiger)})` : ''}</option>${DB.schulden.map(x => `<option value="${esc(x.id)}" ${cur === x.id ? 'selected' : ''}>${esc(x.glaeubiger)}</option>`).join('')}<option value="-" ${cur === '-' ? 'selected' : ''}>Keine Schuld</option></select></label>`; })() : ''}
@@ -2170,6 +2184,17 @@ function openForm(t, id, preset) {
     e.preventDefault(); const out = {id: frm.dataset.id || uid()};
     for (const [k, , type] of sc.fields) { let x = frm.elements[k].value.trim(); if (type === 'number' && x !== '') { x = parseFloat(x.replace(/\./g, '').replace(',', '.')); if (isNaN(x)) { toast('Bitte eine Zahl eintragen.'); return; } } out[k] = x; }
     if (row) for (const k in row) if (!(k in out)) out[k] = row[k];
+    // Abbuchungstag und Datum gehören zusammen: wer eins ändert, ändert das andere mit
+    const dk = t === 'posten' ? 'start' : t === 'schulden' ? 'ersteRate' : null;
+    if (dk && out.tag !== '' && out[dk]) { const dt = parseD(out[dk]), tg = Math.round(zahl(out.tag));
+      const datumNeu = row && iso(parseD(row[dk]) || new Date(0)) !== iso(dt), tagNeu = !row || String(zahl(row.tag)) !== String(tg);
+      if (dt && datumNeu && !tagNeu) out.tag = dt.getDate();
+      else if (dt && tg >= 1 && tg <= 31 && dt.getDate() !== tg) out[dk] = iso(new Date(dt.getFullYear(), dt.getMonth(), Math.min(tg, daysIn(dt.getFullYear(), dt.getMonth())))); }
+    if (t === 'posten' && row) { const E = {...einMonate()}, M = {...(E[row.id] || {})}; let neu = false;
+      for (const el of frm.querySelectorAll('[name^="einm_"]')) { const k = el.name.slice(5), v = el.value.trim(), x = v ? zahl(v) : NaN;
+        if (v && !(x > 0)) { toast('Bitte eine Zahl eintragen.'); return; }
+        if (x > 0 && M[k] !== x) { M[k] = x; neu = true; } else if (!v && k in M) { delete M[k]; neu = true; } }
+      if (neu) { E[row.id] = M; setSetting('einMonat', JSON.stringify(E)); } }
     if (t === 'umsaetze' && !out.quelle) out.quelle = 'manuell';
     if (t === 'todos' && out.erledigt === undefined) out.erledigt = '';
     if (t === 'schulden' && frm.elements.fixzaehlt) { const F = fixOhne().filter(x => x !== out.id); if (!frm.elements.fixzaehlt.checked) F.push(out.id); if (JSON.stringify(F) !== JSON.stringify(fixOhne())) setSetting('fixOhneSchuld', JSON.stringify(F)); }
@@ -2231,7 +2256,7 @@ function guessKat(text, b) {
 function postenMatch(text, b) {
   const s = String(text || '').toLowerCase(), a = Math.abs(b);
   const words = n => String(n).toLowerCase().split(/[^a-zäöüß0-9]+/).filter(w => w.length >= 4);
-  return DB.posten.find(p => p.name && (p.kategorie === 'Einnahme') === (b > 0) && (s.includes(String(p.name).toLowerCase()) || words(p.name).some(w => s.includes(w))) && Math.abs(a - +p.betrag) <= +p.betrag * .15);
+  return DB.posten.find(p => p.name && (p.kategorie === 'Einnahme') === (b > 0) && (s.includes(String(p.name).toLowerCase()) || words(p.name).some(w => s.includes(w))) && Math.abs(a - (zahl(p.betrag) || 0)) <= (zahl(p.betrag) || 0) * (b > 0 ? .5 : .15));
 }
 function matchPosten(text, b) {
   const s = text.toLowerCase(), a = Math.abs(b);
