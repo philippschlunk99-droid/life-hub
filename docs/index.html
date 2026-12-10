@@ -1440,7 +1440,7 @@ function pFinanzen() {
   const byKat = {}; vari.forEach(v => byKat[v.k] = (byKat[v.k] || 0) - v.betrag);
   const t = today0(), isCur = y === t.getFullYear() && m === t.getMonth();
   const bisher = isCur ? f.done.filter(o => o.d) : f.occ.filter(o => o.d);
-  const bis = new Date(t.getFullYear(), t.getMonth() + 3, 0), kommt = isCur ? [...f.open.filter(o => !(o.t === 'umsaetze' && o.betrag > 0)), ...upcoming(new Date(t.getFullYear(), t.getMonth() + 1, 1), bis)] : [];
+  const bis = new Date(t.getFullYear(), t.getMonth() + 3, 0), kommt = isCur ? [...f.open, ...upcoming(new Date(t.getFullYear(), t.getMonth() + 1, 1), bis)] : [];
   const ks = kontostand();
   const prog = [0, 1, 2].map(k => { const end = new Date(t.getFullYear(), t.getMonth() + k + 1, 0); const L = kommt.filter(o => o.d <= end);
     return {end, ein:L.filter(o => o.betrag > 0).reduce((a, o) => a + o.betrag, 0), aus:L.filter(o => o.betrag < 0).reduce((a, o) => a - o.betrag, 0)}; });
