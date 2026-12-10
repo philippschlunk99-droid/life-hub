@@ -2120,6 +2120,9 @@ document.addEventListener('pointermove', e => { const p = SBZ.get(e.pointerId), 
 ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, e => { if (SBZ.delete(e.pointerId) && !SBZ.size) state.sbZug = null; }));
 document.addEventListener('wheel', e => { const h = e.target.closest && e.target.closest('#sbfig'); if (!h) return; e.preventDefault(); const r = h.getBoundingClientRect(); sbZoom(Math.exp(-e.deltaY * .0015), (e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); }, {passive:false});
 document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#sbfig')) e.preventDefault(); });
+/* Farbfeld: schon beim Aussuchen die Figur umfärben (höchstens alle 120 ms, Haare neu bauen kostet Zeit). Gespeichert wird erst beim Bestätigen (change). */
+let sbFarbWart = null; const sbFarbNeu = {};
+document.addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.sbf; if (!f || !sbHex(e.target.value)) return; sbFarbNeu[f] = e.target.value; if (sbFarbWart) return; sbFarbWart = setTimeout(() => { sbFarbWart = null; Object.assign(sbOutfit(), sbFarbNeu); }, 120); });
 document.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.sbf; if (!f || !sbHex(e.target.value)) return; sbOutfit()[f] = e.target.value; sbSpeichern(); render(); });
 function sbKlick(a, el) {
   const o = sbOutfit(), merk = () => { const L = jget('outfits', []); return Array.isArray(L) ? L : []; };
