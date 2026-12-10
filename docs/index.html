@@ -1092,7 +1092,9 @@ const nachStand = (u, sd, ms, roh) => { const x = parseD(u.datum); if (!x || !sd
 // Konto: alles außer Barzahlungen. Abhebung (Geld vom Konto ins Bargeld) zieht vom Konto ab.
 function kontostand() { const v = String(S('kontostand') || ''); const [b, d, ts] = v.split('|'); if (b === '' || isNaN(+b)) return null;
   const sd = parseD(d), ms = +ts || 0, nach = sd ? DB.umsaetze.filter(u => u.kategorie !== 'Bargeld' && nachStand(u, sd, ms)).reduce((a, u) => a + (u.kategorie === 'Abhebung' ? -Math.abs(+u.betrag) : +u.betrag), 0) : 0;
-  return {b:r2(+b + nach), basis:+b, d:sd}; }
+  // Bei Fixkosten abgehakt, aber noch nicht im Kontoauszug: nach dem Stand-Datum vom Konto abziehen
+  const t = today0(), mk = sd ? fin(t.getFullYear(), t.getMonth()).done.filter(o => o.markiert && o.d > sd).reduce((a, o) => a + o.betrag, 0) : 0;
+  return {b:r2(+b + nach + mk), basis:+b, d:sd}; }
 // Bargeld zu Hause: Bar-Ausgaben ziehen ab, Abhebungen kommen dazu
 function bargeldStand() { const v = String(S('bargeld') || ''); const [b, d, ts] = v.split('|'); if (b === '' || isNaN(+b)) return null;
   const sd = parseD(d), ms = +ts || 0, nach = sd ? DB.umsaetze.filter(u => (u.kategorie === 'Bargeld' || u.kategorie === 'Abhebung') && nachStand(u, sd, ms)).reduce((a, u) => a + (u.kategorie === 'Abhebung' ? Math.abs(+u.betrag) : +u.betrag), 0) : 0;
