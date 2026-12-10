@@ -1045,7 +1045,7 @@ function pSachen() {
 }
 
 function pKalender() {
-  const t = today0(), y = state.calY, m = state.calM, fc = fin(y, m), occ = [...fc.done.filter(o => o.t !== 'umsaetze'), ...fc.open], ws = +S('warnschwelle') || 300;
+  const t = today0(), y = state.calY, m = state.calM, fc = fin(y, m), occ = [...fc.done.filter(o => o.t !== 'umsaetze' || o.betrag > 0), ...fc.open] /* Eingänge (Gehalt usw.) immer mit zeigen */, ws = +S('warnschwelle') || 300;
   const byDay = {}; occ.forEach(o => (byDay[o.d.getDate()] = byDay[o.d.getDate()] || []).push(o));
   const first = (new Date(y, m, 1).getDay() + 6) % 7, n = daysIn(y, m);
   let cells = PLAN_TAGE.map(w => `<div class="wd">${w}</div>`).join('');
