@@ -419,7 +419,6 @@ function demoDB() {
       {id:'x5', name:'Winterjacke', kategorie:'Kleidung', ort:'Schrank', gekauft:d(-2, 12), preis:129, garantieBis:'', beleg:'', notiz:''}
     ],
     posten: [
-      {id:'p1', name:'Gehalt', kategorie:'Einnahme', betrag:2150, rhythmus:'monatlich', tag:28, start:d(-12,28), ende:'', kuendbarBis:'', notiz:''},
       {id:'p2', name:'Miete', kategorie:'Fixkosten', betrag:360, rhythmus:'monatlich', tag:1, start:d(-12,1), ende:'', kuendbarBis:'', notiz:''},
       {id:'p3', name:'Strom', kategorie:'Fixkosten', betrag:58, rhythmus:'monatlich', tag:12, start:d(-12,12), ende:'', kuendbarBis:'', notiz:''},
       {id:'p4', name:'Internet', kategorie:'Fixkosten', betrag:34.99, rhythmus:'monatlich', tag:20, start:d(-12,20), ende:'', kuendbarBis:'', notiz:''},
@@ -466,7 +465,7 @@ function demoDB() {
   };
 }
 
-function saveLocal() { try { _sb.k = ''; } catch (e) {} try { localStorage.setItem(LS, JSON.stringify(DB)); } catch (e) {} }
+function saveLocal() { try { _sb.k = ''; _ga.k = ''; } catch (e) {} try { localStorage.setItem(LS, JSON.stringify(DB)); } catch (e) {} }
 async function gas(fn, ...args) {
   const r = await fetch(CFG.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({key:CFG.key, action:fn, args})});
   const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Fehler'); return j.data;
@@ -539,9 +538,21 @@ function einBetrag(p, y, m) {
   const l = einLetzte(p, new Date(y, m, 1)); if (l) return {b:r2(l.b), quelle:'wie zuletzt (' + MON[l.d.getMonth()] + ')'};
   return {b:zahl(p.betrag) || 0, quelle:'geschätzt'};
 }
+// Gehalt automatisch: Gibt es keinen Einnahme-Posten, wird aus den Buchungen mit Kategorie „Gehalt“ ein monatlicher Posten gebaut
+// (Tag und Name von der letzten Gehaltsbuchung, Betrag = letztes Gehalt vor dem Monat). Speichern im Formular macht daraus einen echten Posten.
+const _ga = {k:'', v:null, texte:new Set()};
+function gehaltAuto() { const key = DB.umsaetze.length + '|' + DB.posten.length; if (_ga.k !== key) { _ga.k = key; _ga.v = gehaltAuto0(); _ga.texte = new Set(DB.umsaetze.filter(u => u.kategorie === 'Gehalt').map(u => String(u.text) + '|' + zahl(u.betrag))); } return _ga.v; }
+function gehaltAuto0() {
+  if (DB.posten.some(p => p.kategorie === 'Einnahme')) return null;
+  const L = DB.umsaetze.filter(u => u.kategorie === 'Gehalt' && zahl(u.betrag) > 0 && parseD(u.datum)).sort((a, b) => parseD(a.datum) - parseD(b.datum));
+  if (!L.length) return null; const f = L[0], l = L[L.length - 1], ld = parseD(l.datum);
+  const name = String(l.text || 'Gehalt').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Gehalt';
+  return {id:'gehalt-auto', name, kategorie:'Einnahme', betrag:r2(zahl(l.betrag)), rhythmus:'monatlich', tag:ld.getDate(), start:f.datum, ende:'', kuendbarBis:'', notiz:'Automatisch aus deinen Gehaltsbuchungen', auto:true};
+}
+const postenAlle = () => { const g = gehaltAuto(); return g ? [...DB.posten, g] : DB.posten; };
 function occMonth(y, m) {
   const out = [];
-  for (const p of DB.posten) { const day = postenDay(p, y, m); if (day) { const e = p.kategorie === 'Einnahme' ? einBetrag(p, y, m) : null; out.push({d:new Date(y, m, day), name:p.name, betrag:e ? e.b : -(zahl(p.betrag) || 0), art:e ? 'Einnahme · ' + e.quelle : p.kategorie, t:'posten', id:p.id}); } }
+  for (const p of postenAlle()) { const day = postenDay(p, y, m); if (day) { const e = p.kategorie === 'Einnahme' ? einBetrag(p, y, m) : null; out.push({d:new Date(y, m, day), name:p.name, betrag:e ? e.b : -(zahl(p.betrag) || 0), art:e ? 'Einnahme · ' + e.quelle : p.kategorie, t:'posten', id:p.id}); } }
   for (const s of DB.schulden) { const r = schuldRate(s, y, m); if (r) out.push({d:new Date(y, m, r.day), name:s.glaeubiger + ' · Rate', betrag:-r.amt, art:'Rate', t:'schulden', id:s.id}); }
   return out.sort((a, b) => a.d - b.d || a.betrag - b.betrag);
 }
@@ -1429,7 +1440,7 @@ function pFinanzen() {
   const byKat = {}; vari.forEach(v => byKat[v.k] = (byKat[v.k] || 0) - v.betrag);
   const t = today0(), isCur = y === t.getFullYear() && m === t.getMonth();
   const bisher = isCur ? f.done.filter(o => o.d) : f.occ.filter(o => o.d);
-  const bis = new Date(t.getFullYear(), t.getMonth() + 3, 0), kommt = isCur ? [...f.open, ...upcoming(new Date(t.getFullYear(), t.getMonth() + 1, 1), bis)] : [];
+  const bis = new Date(t.getFullYear(), t.getMonth() + 3, 0), kommt = isCur ? [...f.open.filter(o => !(o.t === 'umsaetze' && o.betrag > 0)), ...upcoming(new Date(t.getFullYear(), t.getMonth() + 1, 1), bis)] : [];
   const ks = kontostand();
   const prog = [0, 1, 2].map(k => { const end = new Date(t.getFullYear(), t.getMonth() + k + 1, 0); const L = kommt.filter(o => o.d <= end);
     return {end, ein:L.filter(o => o.betrag > 0).reduce((a, o) => a + o.betrag, 0), aus:L.filter(o => o.betrag < 0).reduce((a, o) => a - o.betrag, 0)}; });
@@ -1621,7 +1632,7 @@ function pFixkosten() {
   DB.schulden.filter(schuldFix).map(schuldInfo).filter(x => x.offen).forEach(x => L.push({name:x.s.glaeubiger, art:'Schulden-Rate', tag:x.s.tag || (x.next ? x.next.getDate() : ''), mon:sRate(x.s), t:'schulden', id:x.s.id, rh:'monatlich', bk:'bez_schulden_' + x.s.id}));
   L.forEach(x => { if (!(x.mon > 0)) x.mon = 0; }); L.sort((a, b) => b.mon - a.mon || String(a.name).localeCompare(String(b.name)));
   const sum = L.reduce((a, x) => a + x.mon, 0), max = L.length ? L[0].mon : 1;
-  const tt = today0(), ein = DB.posten.filter(p => p.kategorie === 'Einnahme').reduce((a, p) => a + einBetrag(p, tt.getFullYear(), tt.getMonth()).b / (STEP[p.rhythmus] || 1), 0);
+  const tt = today0(), ein = postenAlle().filter(p => p.kategorie === 'Einnahme').reduce((a, p) => a + einBetrag(p, tt.getFullYear(), tt.getMonth()).b / (STEP[p.rhythmus] || 1), 0);
   const arten = ['Fixkosten', 'Abo', 'Versicherung', 'Schulden-Rate'].map(k => [k, L.filter(x => x.art === k).reduce((a, x) => a + x.mon, 0)]).filter(x => x[1] > 0);
   const nameArt = {Fixkosten:'Fixkosten', Abo:'Abos', Versicherung:'Versicherungen', 'Schulden-Rate':'Schulden-Raten'};
   return `${head('Fixkosten', 'Was jeden Monat fest weggeht', addBtn('posten', 'Neu'))}
@@ -2175,7 +2186,7 @@ function go(p) { if (!RENDER[p]) p = 'heute'; if (state.page !== p) state.idea =
 /* ============ Formular-Fenster ============ */
 function openForm(t, id, preset) {
   const sc = SCHEMA[t]; if (!sc) return;
-  const row = id ? DB[t].find(r => r.id === id) : null, v = row || preset || {};
+  const row = id ? (t === 'posten' ? postenAlle() : DB[t]).find(r => r.id === id) || null : null, v = row || preset || {};
   const fld = ([k, l, type, opts, req]) => {
     const val = v[k] ?? (type === 'date' && req ? iso(today0()) : '');
     if (type === 'select') return `<label class="f"><span>${l}</span><select name="${k}">${opts.map(o => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
@@ -2197,6 +2208,7 @@ function openForm(t, id, preset) {
     e.preventDefault(); const out = {id: frm.dataset.id || uid()};
     for (const [k, , type] of sc.fields) { let x = frm.elements[k].value.trim(); if (type === 'number' && x !== '') { x = parseFloat(x.replace(/\./g, '').replace(',', '.')); if (isNaN(x)) { toast('Bitte eine Zahl eintragen.'); return; } } out[k] = x; }
     if (row) for (const k in row) if (!(k in out)) out[k] = row[k];
+    delete out.auto;
     // Abbuchungstag und Datum gehören zusammen: wer eins ändert, ändert das andere mit
     const dk = t === 'posten' ? 'start' : t === 'schulden' ? 'ersteRate' : null;
     if (dk && out.tag !== '' && out[dk]) { const dt = parseD(out[dk]), tg = Math.round(zahl(out.tag));
@@ -2269,8 +2281,9 @@ function guessKat(text, b) {
 }
 function postenMatch(text, b) {
   const s = String(text || '').toLowerCase(), a = Math.abs(b);
+  const g = b > 0 && gehaltAuto(); if (g && _ga.texte.has(String(text) + '|' + b)) return g;
   const words = n => String(n).toLowerCase().split(/[^a-zäöüß0-9]+/).filter(w => w.length >= 4);
-  return DB.posten.find(p => p.name && (p.kategorie === 'Einnahme') === (b > 0) && (s.includes(String(p.name).toLowerCase()) || words(p.name).some(w => s.includes(w))) && Math.abs(a - (zahl(p.betrag) || 0)) <= (zahl(p.betrag) || 0) * (b > 0 ? .5 : .15));
+  return postenAlle().find(p => p.name && (p.kategorie === 'Einnahme') === (b > 0) && (s.includes(String(p.name).toLowerCase()) || words(p.name).some(w => s.includes(w))) && Math.abs(a - (zahl(p.betrag) || 0)) <= (zahl(p.betrag) || 0) * (b > 0 ? .5 : .15));
 }
 function matchPosten(text, b) {
   const s = text.toLowerCase(), a = Math.abs(b);
