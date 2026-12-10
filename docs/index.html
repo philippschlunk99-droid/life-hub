@@ -435,7 +435,7 @@ function demoDB() {
       {id:'s1', glaeubiger:'Ratenkauf Handy', gesamt:480, rate:20, tag:15, ersteRate:d(-9,15), notiz:''},
       {id:'s2', glaeubiger:'Klarna', gesamt:300, rate:50, tag:3, ersteRate:d(-2,3), notiz:''},
       {id:'s3', glaeubiger:'Kreditkarte', gesamt:1200, rate:100, tag:25, ersteRate:d(-4,25), notiz:''},
-      {id:'s4', glaeubiger:'XYZ Inkasso', gesamt:'', rate:'60,00', tag:'', ersteRate:'', notiz:'Beispiel: Raten aus Buchungen erkannt'}
+      {id:'s4', glaeubiger:'XYZ Inkasso', gesamt:'', rate:'-60', tag:'', ersteRate:'', notiz:'Beispiel: Raten aus Buchungen erkannt'}
     ],
     umsaetze: um, steuer: st,
     gerichte: [
@@ -491,7 +491,8 @@ function postenDay(p, y, m) {
 }
 // Zahl auch aus Text wie "60,00" oder "60 €" lesen (aus der Tabelle kommt manchmal Text)
 const zahl = v => { if (typeof v === 'number') return v; const x = String(v ?? '').replace(/[^\d,.\-]/g, ''); if (!x) return NaN; return parseFloat(/,/.test(x) ? x.replace(/\./g, '').replace(',', '.') : x); };
-const sRate = s => zahl(s.rate) > 0 ? zahl(s.rate) : 0, sGes = s => zahl(s.gesamt) > 0 ? zahl(s.gesamt) : 0;
+// Minus egal: -60 und 60 heißen beide 60 € Rate
+const sRate = s => Math.abs(zahl(s.rate)) || 0, sGes = s => Math.abs(zahl(s.gesamt)) || 0;
 const schuldOffen = s => !sGes(s); // Gesamtbetrag unbekannt
 function schuldN(s) { return sRate(s) ? (schuldOffen(s) ? 240 : Math.ceil(sGes(s) / sRate(s) - 1e-9)) : 0; }
 function schuldWorte(s) { return String(s.glaeubiger || '').toLowerCase().split(/[^a-zäöüß0-9]+/).filter(w => w.length >= 3 && !['finanzen','gmbh','bank','schulden','und','der','die','das','von','rate','co'].includes(w)); }
@@ -2195,6 +2196,7 @@ function openForm(t, id, preset) {
         if (v && !(x > 0)) { toast('Bitte eine Zahl eintragen.'); return; }
         if (x > 0 && M[k] !== x) { M[k] = x; neu = true; } else if (!v && k in M) { delete M[k]; neu = true; } }
       if (neu) { E[row.id] = M; setSetting('einMonat', JSON.stringify(E)); } }
+    if (t === 'schulden') ['rate', 'gesamt'].forEach(k => { if (typeof out[k] === 'number') out[k] = Math.abs(out[k]); });
     if (t === 'umsaetze' && !out.quelle) out.quelle = 'manuell';
     if (t === 'todos' && out.erledigt === undefined) out.erledigt = '';
     if (t === 'schulden' && frm.elements.fixzaehlt) { const F = fixOhne().filter(x => x !== out.id); if (!frm.elements.fixzaehlt.checked) F.push(out.id); if (JSON.stringify(F) !== JSON.stringify(fixOhne())) setSetting('fixOhneSchuld', JSON.stringify(F)); }
