@@ -1776,7 +1776,9 @@ function pBackup() {
 const SB_FARBEN = ['#f5f5f7', '#111114', '#6b7280', '#1e3a5f', '#3d8bff', '#0b8043', '#f6bf26', '#ff8a1f', '#d50000', '#8e24aa', '#7b4a2b', '#e8d5b0'];
 const SB_HAUT = ['#f3d2b8', '#e0b08c', '#c68e63', '#9a6a45', '#6b4429'], SB_HAAR = ['#e8d28a', '#a8743c', '#5a3a22', '#3a2a1c', '#111114', '#b0b0b8'];
 const SB_TEILE = [['top', 'Oberteil', ['T-Shirt', 'Langarm', 'Hoodie', 'Jacke', 'Tanktop', 'Ohne']], ['hose', 'Hose', ['Jeans', 'Jogger', 'Shorts']], ['schuh', 'Schuhe', ['Sneaker', 'Stiefel']], ['kopf', 'Kopf', ['Nichts', 'Cap', 'Mütze']]];
-const SB_AUSSEHEN = [['frisur', 'Frisur', ['Kurz', 'Locken', 'Glatze']], ['bart', 'Bart', ['Kein', 'Stoppeln', 'Vollbart']], ['gesicht', 'Gesicht', ['Kantig', 'Weich', 'Rund']], ['augen', 'Augen', ['Braun', 'Blau', 'Grün', 'Grau']], ['brille', 'Brille', ['Keine', 'Schwarz', 'Silber']], ['kette', 'Kette', ['Keine', 'Silber', 'Gold']], ['statur', 'Statur', ['Schmal', 'Normal', 'Sportlich', 'Kräftig']]];
+const SB_AUSSEHEN = [['frisur', 'Frisur', ['Kurz', 'Locken', 'Glatze']], ['bart', 'Bart', ['Kein', 'Stoppeln', 'Vollbart']], ['gesicht', 'Gesicht', ['Kantig', 'Weich', 'Rund']], ['augen', 'Augen', ['Dunkelbraun', 'Braun', 'Haselnuss', 'Bernstein', 'Grün', 'Blau', 'Hellblau', 'Grau']], ['brille', 'Brille', ['Keine', 'Schwarz', 'Silber']], ['kette', 'Kette', ['Keine', 'Silber', 'Gold']], ['statur', 'Statur', ['Schmal', 'Normal', 'Sportlich', 'Kräftig']]];
+const SB_AUGEN_X = ['Rot', 'Lila', 'Wolf', 'Weiß', 'Schwarz'];
+const SB_AUGEN = {Dunkelbraun:[.24, .14, .07], Braun:[.46, .31, .19], Haselnuss:[.5, .4, .2], Bernstein:[.72, .48, .14], Grün:[.3, .52, .26], Blau:[.3, .5, .72], Hellblau:[.55, .76, .93], Grau:[.5, .51, .52], Rot:[.78, .06, .06], Lila:[.5, .24, .72], Wolf:[.98, .74, .1], Weiß:[.93, .94, .96], Schwarz:[.03, .03, .03]};
 const SB_STD = {frisur:'Kurz', bart:'Kein', gesicht:'Kantig', augen:'Braun', brille:'Keine', kette:'Keine', statur:'Normal', top:'T-Shirt', topF:'#f5f5f7', hose:'Jeans', hoseF:'#1e3a5f', schuh:'Sneaker', schuhF:'#f5f5f7', kopf:'Nichts', kopfF:'#111114', haut:'#e0b08c', haar:'#3a2a1c'};
 const sbHex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null;
 const sbDaten = () => { const d = jget('steckbrief', null); return d && typeof d === 'object' ? d : (IS_GAS ? {} : {geb:'1995-05-15', cm:180, kg:78}); };
@@ -2040,9 +2042,9 @@ function sbKleid(gl) {
   const o = sbOutfit(), key = JSON.stringify(o); if (SBG.kleid === key) return;
   const M = SBG.meta, I = SBG.idx, P = SBG.P, NN = SBG.N, n = SBG.n, hex = (v, std) => { const z = parseInt((sbHex(v) || std).slice(1), 16); return [(z >> 16 & 255) / 255, (z >> 8 & 255) / 255, (z & 255) / 255].map(x => Math.pow(x, 1.15)); };
   const haut = hex(o.haut, SB_STD.haut), haar = hex(o.haar, SB_STD.haar), C = new Uint8Array(n * 3);
-  const iris = {Blau:[.3, .5, .72], Grün:[.32, .5, .3], Grau:[.5, .55, .6]}[o.augen] || [.46, .31, .19], bartS = o.bart === 'Stoppeln' ? .55 : o.bart === 'Vollbart' ? 1 : 0, hr = [0, 1, 2].map(c => Math.min(1, haar[c] / haut[c]) * .8);
+  const iris = sbHex(o.augen) ? hex(o.augen) : (SB_AUGEN[o.augen] || SB_AUGEN.Braun), bartS = o.bart === 'Stoppeln' ? .55 : o.bart === 'Vollbart' ? 1 : 0, hr = [0, 1, 2].map(c => Math.min(1, haar[c] / haut[c]) * .8);
   for (let i = 0; i < n; i++) { let r = 1, g = 1, b = 1; const netz = M[i * 6], zo = M[i * 6 + 1], p = M[i * 6 + 2];
-    if (netz === 3) { if (zo === 21) { r = iris[0]; g = iris[1]; b = iris[2]; } else if (zo === 22) r = g = b = .06; }
+    if (netz === 3) { if (zo === 21) { r = iris[0]; g = iris[1]; b = iris[2]; } else if (zo === 22) r = g = b = .06; else if (o.augen === 'Schwarz') r = g = b = .05; }
     else if (netz === 0) { r = g = b = M[i * 6 + 3] / 255;
       if (p >= 128) { }
       else if (p > 0) { const s = p / 127 * .45; r = r * (1 - s) + s * hr[0]; g = g * (1 - s) + s * hr[1]; b = b * (1 - s) + s * hr[2]; }
@@ -2157,7 +2159,7 @@ function pSteckbrief() {
       <div class="btns" style="margin-top:10px"><button class="btn sm pri" data-act="sb-merk">Dieses Outfit merken</button></div></section>
     <section class="tile"><p class="lbl"><span class="dot"></span>Kleiderschrank</p>${teile}
       <p class="lbl" style="margin-top:14px">Haut</p>${sw('haut', SB_HAUT)}<p class="lbl" style="margin-top:14px">Haare</p>${sw('haar', SB_HAAR)}</section>
-    <section class="tile"><p class="lbl"><span class="dot"></span>Aussehen</p>${SB_AUSSEHEN.map(([k, name, typen], nr) => `<p class="lbl" style="margin-top:${nr ? 14 : 0}px">${name}</p><div class="chips" style="margin:0 0 8px">${typen.map(v => `<button data-act="sb-typ" data-k="${k}" data-v="${v}" class="${o[k] === v ? 'on' : ''}">${v}</button>`).join('')}</div>`).join('')}</section>
+    <section class="tile"><p class="lbl"><span class="dot"></span>Aussehen</p>${SB_AUSSEHEN.map(([k, name, typen], nr) => `<p class="lbl" style="margin-top:${nr ? 14 : 0}px">${name}</p><div class="chips" style="margin:0 0 8px">${typen.map(v => `<button data-act="sb-typ" data-k="${k}" data-v="${v}" class="${o[k] === v ? 'on' : ''}">${v}</button>`).join('')}</div>${k === 'augen' ? `<p class="small mute" style="margin:0 0 6px">Besonders, wie Kontaktlinsen</p><div class="chips" style="margin:0 0 8px">${SB_AUGEN_X.map(v => `<button data-act="sb-typ" data-k="augen" data-v="${v}" class="${o.augen === v ? 'on' : ''}">${v}</button>`).join('')}</div><div class="sbsw" style="margin:0 0 8px"><input type="color" class="sbcol" data-sbf="augen" value="${sbHex(o.augen) || '#6b4a2b'}" aria-label="Eigene Augenfarbe"${sbHex(o.augen) ? ' style="box-shadow:0 0 0 2px var(--or)"' : ''}><span class="small mute">${sbHex(o.augen) ? 'Eigene Farbe (gewählt)' : 'Eigene Farbe'}</span></div>` : ''}`).join('')}</section>
   `)}`;
 }
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-form="steckbrief"]'); if (!f) return; e.preventDefault();
