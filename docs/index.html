@@ -1957,31 +1957,75 @@ function sbBrille(P, M, n, SP, SC, SI, teile, farbe) {
     if (sx > 0) { const xi = cx - rx; sbRohr(SP, SC, SI, [[xi, y + ry * .3, bog(xi)], [0, y + ry * .45, bog(0) + .001], [-xi, y + ry * .3, bog(xi)]], .001, false, [0, 0, 1], null, 8); } });
   teile.push({s:s0, n:SI.length - s0, farbe, sp:.45, stoff:true, haut:0});
 }
-/* Kette: liegt um den Hals auf Haut oder Oberteil, vorn ein runder Anhänger mit Dreiflügel-Muster */
+/* Kette: fällt wie eine echte Kette. Der Körper (Haut oder Oberteil) wird als Tabelle um die Halsachse erfasst, dann hängt die Kette mit Schwerkraft daran: hinten am Nacken, vorn ein freier Bogen, der Anhänger zieht nach unten. Vorn ein runder Anhänger mit Dreiflügel-Muster. */
 function sbKette(P, M, n, stoff, SP, SC, SI, teile, farbe) {
-  const pk = []; for (let i = 0; i < n; i++) if (M[i * 6] === 0 && (M[i * 6 + 1] === 1 || M[i * 6 + 1] === 2)) pk.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
-  const nHaut = pk.length; if (stoff) for (let k = 0; k < stoff.length; k++) pk.push(stoff[k]);
-  const rand = (x, y, vorn, eng) => { for (const rr of eng ? [.00005, .00016] : [.00016]) { let z = vorn ? -9 : 9; for (let k = 0; k < pk.length; k += 3) { const dx = pk[k] - x, dy = pk[k + 1] - y; if (dx * dx + dy * dy < rr) z = vorn ? Math.max(z, pk[k + 2]) : Math.min(z, pk[k + 2]); } if (Math.abs(z) < 8) return z; } return vorn ? -9 : 9; };
-  const s0 = SI.length, yO = .868, yU = .748, hw = .0285, N = 72, vorn = [];
-  for (let j = 0; j <= N; j++) { const s = -1 + 2 * j / N, x = hw * s, y = yU + (yO - yU) * Math.pow(Math.abs(s), 1.6); let z = rand(x, y, true, Math.abs(s) > .82); if (z < -8) z = vorn.length ? vorn[vorn.length - 1][2] : .05; vorn.push([x, y, z + .004]); }
-  for (let it = 0; it < 5; it++) for (let j = 1; j < N; j++) vorn[j][2] = Math.max(vorn[j][2] * .5 + (vorn[j - 1][2] + vorn[j + 1][2]) / 4, vorn[j][2] - .0015);
-  const glied = j => j % 2 ? 255 : 175; sbRohr(SP, SC, SI, vorn, .0015, false, [0, 0, 1], glied);
-  const zA = (vorn[0][2] + vorn[N][2]) / 2; let zH = rand(0, yO + .004, false); if (zH > 8) zH = zA - .05; const tief = zA - zH + .004, hinten = [];
-  const zc = zA - tief / 2, aA = Math.atan2(zA - zc, hw), rE = Math.hypot(hw, zA - zc), KB = 30, rad = [];
-  for (let j = 0; j <= KB; j++) { const an = aA - (Math.PI + 2 * aA) * j / KB, y = yO + .012 * Math.sin(Math.PI * j / KB); let r = 0;
-    for (let k = 0; k < nHaut; k += 3) { if (Math.abs(pk[k + 1] - y) > .007) continue; const pz = pk[k + 2] - zc, pr = Math.hypot(pk[k], pz); if (pr < .005 || pr > .06) continue; let da = Math.atan2(pz, pk[k]) - an; da -= Math.round(da / 6.283185) * 6.283185; if (Math.abs(da) < .22) r = Math.max(r, pr); }
-    rad.push(r || rE); }
-  for (let j = 0; j <= KB; j++) { const t = j / KB, an = aA - (Math.PI + 2 * aA) * t, bl = sbStufe(0, .12, Math.min(t, 1 - t)), r = rE + (((rad[Math.max(0, j - 1)] + 2 * rad[j] + rad[Math.min(KB, j + 1)]) / 4) + .0025 - rE) * bl;
-    hinten.push(j === 0 ? vorn[N].slice() : j === KB ? vorn[0].slice() : [r * Math.cos(an), yO + .012 * Math.sin(Math.PI * t), zc + r * Math.sin(an)]); }
-  sbRohr(SP, SC, SI, hinten, .0015, false, [0, 1, 0], glied);
-  /* Anhänger */
-  const m = vorn[N / 2], R = .0105, cy = m[1] - R - .0045, cz = m[2] + .002, basis = SP.length / 3, RI = 14, SE = 72;
-  for (let seite = 0; seite < 2; seite++) for (let r = 0; r <= RI; r++) for (let k = 0; k < SE; k++) { const rho = r / RI, phi = 2 * Math.PI * k / SE; SP.push(R * rho * Math.cos(phi), cy + R * rho * Math.sin(phi), cz - seite * .003);
+  /* Die Rechnung dauert etwas: Ergebnis merken, neu nur wenn sich Körper oder Oberteil ändern (nicht bei Farben) */
+  const Y0 = .66, DY = .0025, NY = 104, A = 64, TAU = 2 * Math.PI, fp = a => { if (!a) return 0; let s = a.length; for (let k = 0; k < a.length; k += 97) s = (s * 31 + Math.round(a[k] * 1e5)) % 1000000007; return s; }, key = n + "|" + fp(P) + "|" + fp(stoff);
+  const lies = R => (y, an) => { const fy = Math.min(NY - 1.001, Math.max(0, (y - Y0) / DY - .5)), yb = fy | 0, ty = fy - yb, fa = ((an / TAU + 1) % 1) * A - .5 + A, a0 = (fa | 0) % A, ta = fa - Math.floor(fa), a1 = (a0 + 1) % A;
+    return (R[yb * A + a0] * (1 - ta) + R[yb * A + a1] * ta) * (1 - ty) + (R[(yb + 1) * A + a0] * (1 - ta) + R[(yb + 1) * A + a1] * ta) * ty; };
+  if (!SBG.ketteC || SBG.ketteC.key !== key) {
+  /* Halsachse: Mitte der Halspunkte */
+  let zs = 0, zn = 0; for (let i = 0; i < n; i++) if (M[i * 6] === 0 && M[i * 6 + 1] === 1 && P[i * 3 + 1] > .85 && P[i * 3 + 1] < .88) { zs += P[i * 3 + 2]; zn++; }
+  const zc = zn ? zs / zn : .01;
+  /* Je Höhe und Richtung um die Halsachse der äußerste Punkt. Erst Hals und Rumpf (Zonen 1, 2, 15, ohne Arme und Kopf), dann das Oberteil, aber nur nah am Rumpf (keine Ärmel). */
+  const ein = (R, x, y, z, ok) => { if (y < Y0 || y >= Y0 + NY * DY) return; const an = Math.atan2(x, z - zc), r = Math.hypot(x, z - zc); if (ok && !ok(y, an, r)) return; const yb = (y - Y0) / DY | 0, ab = ((an / TAU + 1) % 1 * A | 0) % A; if (r > R[yb * A + ab]) R[yb * A + ab] = r; };
+  const fuell = (R, max) => { /* Leere Felder aus den Nachbarn (oben, unten, links, rechts) auffüllen */
+    for (let rd = 0; rd < (max || 80); rd++) { const T = R.slice(); let leer = 0; for (let yb = 0; yb < NY; yb++) for (let a = 0; a < A; a++) { if (T[yb * A + a]) continue; let s = 0, c = 0;
+        for (let d = -1; d <= 1; d++) { const y2 = yb + d; if (y2 < 0 || y2 >= NY) continue; for (let e = -1; e <= 1; e++) { const v = T[y2 * A + (a + e + A) % A]; if (v) { s += v; c++; } } } if (c) R[yb * A + a] = s / c; else leer++; } if (!leer) break; }
+    /* Etwas glätten, damit die Kette nicht an einzelnen Punkten hängen bleibt */
+    const T = R.slice(); for (let yb = 0; yb < NY; yb++) for (let a = 0; a < A; a++) { let s = 0, c = 0; for (let d = -1; d <= 1; d++) { const y2 = yb + d; if (y2 < 0 || y2 >= NY) continue; for (let e = -1; e <= 1; e++) { s += T[y2 * A + (a + e + A) % A]; c++; } } R[yb * A + a] = Math.max(s / c, T[yb * A + a] * .985); } };
+  /* Haut: jedes Dreieck von Hals und Rumpf fein abtasten, damit keine Lücken bleiben */
+  const RH = new Float32Array(NY * A), I = SBG.idx, rumpf = i => { const zo = M[i * 6 + 1]; return M[i * 6] === 0 && (zo === 1 || zo === 2 || zo === 15); };
+  for (let k = 0; k < I.length; k += 3) { const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3; if (!rumpf(I[k]) || !rumpf(I[k + 1]) || !rumpf(I[k + 2])) continue; if (Math.max(P[a + 1], P[b + 1], P[c + 1]) < Y0 || Math.min(P[a + 1], P[b + 1], P[c + 1]) > Y0 + NY * DY) continue;
+    const e = Math.max(Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]), Math.hypot(P[a] - P[c], P[a + 1] - P[c + 1], P[a + 2] - P[c + 2]), Math.hypot(P[b] - P[c], P[b + 1] - P[c + 1], P[b + 2] - P[c + 2])), s = Math.max(1, Math.ceil(e / .0012));
+    for (let u = 0; u <= s; u++) for (let v = 0; u + v <= s; v++) { const wu = u / s, wv = v / s, wa = 1 - wu - wv; ein(RH, P[a] * wa + P[b] * wu + P[c] * wv, P[a + 1] * wa + P[b + 1] * wu + P[c + 1] * wv, P[a + 2] * wa + P[b + 2] * wu + P[c + 2] * wv); } }
+  fuell(RH);
+  /* Oberteil: nur der Abstand zur Haut wird aus den Stoff-Punkten genommen und weich verteilt (keine Ärmel) */
+  let R = RH; if (stoff) { const rh = lies(RH), OS = new Float32Array(NY * A); for (let k = 0; k < stoff.length; k += 3) { const x = stoff[k], y = stoff[k + 1], z = stoff[k + 2]; if (y < Y0 || y >= Y0 + NY * DY) continue;
+      const an = Math.atan2(x, z - zc), d = Math.hypot(x, z - zc) - rh(y, an); if (d < -.004 || d > .055) continue; const i = ((y - Y0) / DY | 0) * A + ((an / TAU + 1) % 1 * A | 0) % A; OS[i] = Math.max(OS[i], Math.max(.0005, d)); }
+    fuell(OS, 3); R = RH.map((v, i) => v + OS[i]); }
+  const rk = lies(R);
+  /* Kette fallen lassen: Glieder mit fester Länge, Schwerkraft, Körper schiebt nach außen, Reibung hält sie fest */
+  const N = 90, L = .465, d0 = L / N, gap = .0021, p = [], q = [], w = [];
+  /* Startform: Ring am Hals, vorn so weit abgesenkt, dass die Länge schon passt (sonst staucht und verknotet sich die Kette) */
+  const start = D => { const s = []; for (let j = 0; j < N; j++) { const ph = TAU * j / N, y = .878 - D * Math.pow(Math.max(0, Math.cos(ph)), 2), r = rk(y, ph) + gap; s.push([r * Math.sin(ph), y, zc + r * Math.cos(ph)]); } return s; };
+  const lang = s => s.reduce((a, v, j) => { const b = s[(j + 1) % N]; return a + Math.hypot(b[0] - v[0], b[1] - v[1], b[2] - v[2]); }, 0);
+  let lo = 0, hi = .2; for (let k = 0; k < 24; k++) { const mi = (lo + hi) / 2; if (lang(start(mi)) < L) lo = mi; else hi = mi; }
+  start(lo).forEach((v, j) => { p.push(v); q.push(v.slice()); w.push(j ? 1 : 1 / 6); });
+  /* Körper schiebt die Glieder entlang der Oberflächen-Richtung hinaus (auf der Schulter also nach oben, nicht nur zur Seite) */
+  const stoss = (j, reib) => { const v = p[j], dz = v[2] - zc, r = Math.hypot(v[0], dz) || 1e-6, an = Math.atan2(v[0], dz), f = r - rk(v[1], an) - gap; if (f >= 0) return;
+    const ry = (rk(v[1] + .002, an) - rk(v[1] - .002, an)) / .004, ra = (rk(v[1], an + .04) - rk(v[1], an - .04)) / .08 / r, g2 = 1 + ry * ry + ra * ra, sx = v[0] / r, sz = dz / r;
+    v[0] -= f * (sx - ra * sz) / g2; v[2] -= f * (sz + ra * sx) / g2; v[1] -= f * -ry / g2; if (!reib || !j) return; const u = q[j]; for (let c = 0; c < 3; c++) u[c] = u[c] * .97 + v[c] * .03; };
+  for (let st = 0; st < 1000; st++) { const daempf = st < 700 ? .97 : .9;
+    for (let j = 0; j < N; j++) { const v = p[j], u = q[j]; for (let c = 0; c < 3; c++) { const vv = (v[c] - u[c]) * daempf; u[c] = v[c]; v[c] += vv; } v[1] -= .00001; } p[0][0] *= .95;
+    for (let it = 0; it < 10; it++) { for (let j = 0; j < N; j++) { const a = p[j], b = p[(j + 1) % N], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz) || 1e-6, wa = w[j], wb = w[(j + 1) % N], k = (d - d0) / d / (wa + wb);
+        a[0] += dx * k * wa; a[1] += dy * k * wa; a[2] += dz * k * wa; b[0] -= dx * k * wb; b[1] -= dy * k * wb; b[2] -= dz * k * wb; }
+      /* Glieder können nicht scharf zurückknicken: Abstand über zwei Glieder bleibt mindestens 1,6 Glieder lang (nicht am Anhänger, dort bildet sie ein V) */
+      for (let j = 0; j < N - 1; j++) { const a = p[j], b = p[(j + 2) % N], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz) || 1e-6; if (d >= 1.6 * d0) continue; const wa = w[j], wb = w[(j + 2) % N], k = (d - 1.6 * d0) / d / (wa + wb);
+        a[0] += dx * k * wa; a[1] += dy * k * wa; a[2] += dz * k * wa; b[0] -= dx * k * wb; b[1] -= dy * k * wb; b[2] -= dz * k * wb; }
+      if (it % 2) for (let j = 0; j < N; j++) stoss(j, it === 9); } }
+  SBG.ketteC = {key, zc, p, R}; }
+  const {zc, p} = SBG.ketteC, rk = lies(SBG.ketteC.R), N = p.length;
+  /* Zum Zeichnen weich nachziehen (doppelt so viele Punkte) */
+  const pts = [], cr = (a, b, c, d, t) => [0, 1, 2].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t));
+  for (let j = 0; j < N; j++) { const a = p[(j + N - 1) % N], b = p[j], c = p[(j + 1) % N], d = p[(j + 2) % N]; pts.push(b.slice(), cr(a, b, c, d, .5)); }
+  /* Rohr entlang der Kette, Richtung wird von Punkt zu Punkt mitgeführt (kein Verdrehen) */
+  const s0 = SI.length, K = 8, rad = .0014, m = pts.length, basis = SP.length / 3, norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  let u = [0, 1, 0];
+  for (let j = 0; j < m; j++) { const a = pts[(j + m - 1) % m], b = pts[(j + 1) % m], t = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), dd = u[0] * t[0] + u[1] * t[1] + u[2] * t[2];
+    u = norm([u[0] - t[0] * dd, u[1] - t[1] * dd, u[2] - t[2] * dd]); const v = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]], h = j % 2 ? 255 : 175;
+    for (let k = 0; k < K; k++) { const an = TAU * k / K, c = Math.cos(an) * rad, s = Math.sin(an) * rad; SP.push(pts[j][0] + u[0] * c + v[0] * s, pts[j][1] + u[1] * c + v[1] * s, pts[j][2] + u[2] * c + v[2] * s); SC.push(h, h, h); } }
+  for (let j = 0; j < m; j++) for (let k = 0; k < K; k++) { const a = basis + j * K + k, b = basis + j * K + (k + 1) % K, c = basis + ((j + 1) % m) * K + k, e = basis + ((j + 1) % m) * K + (k + 1) % K; SI.push(a, c, b, b, c, e); }
+  /* Anhänger: hängt senkrecht unter dem tiefsten Glied, liegt nur dort auf, wo die Brust ihn nach vorn drückt */
+  const bail = p[0], RP = .0105, yT = bail[1] - .0045, cy = yT - RP, vorn = y => zc + rk(y, 0) + .0042;
+  const zT = Math.max(bail[2], vorn(yT)); let zB = zT; for (let s = 1; s <= 8; s++) { const y = yT - 2 * RP * s / 8; zB = Math.max(zB, zT + (vorn(y) - zT) / (s / 8)); }
+  const zAt = y => zT + (zB - zT) * (yT - y) / (2 * RP), pb = SP.length / 3, RI = 14, SE = 72;
+  for (let seite = 0; seite < 2; seite++) for (let r = 0; r <= RI; r++) for (let k = 0; k < SE; k++) { const rho = r / RI, phi = 2 * Math.PI * k / SE, y = cy + RP * rho * Math.sin(phi); SP.push(bail[0] + RP * rho * Math.cos(phi), y, zAt(y) - seite * .003);
     let h = 150; if (!seite) { const fl = (((phi - rho * 1.1) / (2 * Math.PI / 3)) % 1 + 1) % 1, stein = (r + k) % 2 ? 255 : 190; const saw = (((phi + .5) / (2 * Math.PI / 3)) % 1 + 1) % 1, rin = .5 + .32 * saw; h = rho > .9 ? 245 : rho > rin ? stein : rho < .17 ? stein : rho < .26 ? 22 : (fl > .42 && fl < .9 && rho < rin - .06) ? stein : 22; } SC.push(h, h, h); }
-  const ix = (seite, r, k) => basis + seite * (RI + 1) * SE + r * SE + k % SE;
+  const ix = (seite, r, k) => pb + seite * (RI + 1) * SE + r * SE + k % SE;
   for (let seite = 0; seite < 2; seite++) for (let r = 0; r < RI; r++) for (let k = 0; k < SE; k++) SI.push(ix(seite, r, k), ix(seite, r + 1, k), ix(seite, r, k + 1), ix(seite, r, k + 1), ix(seite, r + 1, k), ix(seite, r + 1, k + 1));
   for (let k = 0; k < SE; k++) SI.push(ix(0, RI, k), ix(1, RI, k), ix(0, RI, k + 1), ix(0, RI, k + 1), ix(1, RI, k), ix(1, RI, k + 1));
-  sbRohr(SP, SC, SI, [[0, m[1] + .001, m[2]], [0, cy + R - .001, cz - .0015]], .0021, false, [1, 0, 0]);
+  sbRohr(SP, SC, SI, [[bail[0], bail[1] + .001, bail[2]], [bail[0], yT + .0008, zT - .0015]], .0021, false, [1, 0, 0]);
   teile.push({s:s0, n:SI.length - s0, farbe, sp:.7, stoff:true, haut:0});
 }
 /* Haare als einzelne Strähnen: Locken oder kurzes Deckhaar, kurze Seiten, Brauen und Bart. Jede Strähne ist ein schmales Band, das sich zur Kamera dreht. */
