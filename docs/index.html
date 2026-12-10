@@ -1987,10 +1987,13 @@ function sbKette(P, M, n, stoff, SP, SC, SI, teile, farbe) {
 /* Haare als einzelne Strähnen: Locken oder kurzes Deckhaar, kurze Seiten, Brauen und Bart. Jede Strähne ist ein schmales Band, das sich zur Kamera dreht. */
 const sbStufe = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* Wo am Kopf Haare wachsen: [Dichte 0 bis 1, Anteil langes Deckhaar, Höhe über dem unteren Haaransatz] */
-function sbHaarFeld(x, y, z) {
+function sbHaarFeld(x, y, z, fade) {
   const G = [[.918, .036], [.928, .041], [.94, .045], [.95, .051], [.96, .063], [.972, .079], [.985, .12]]; let zF = y >= .985 ? .2 : G[0][1];
   for (let k = 1; k < G.length; k++) if (y > G[k - 1][0] && y <= G[k][0]) zF = G[k - 1][1] + (G[k][1] - G[k - 1][1]) * (y - G[k - 1][0]) / (G[k][0] - G[k - 1][0]);
-  const yB = .893 + .03 * sbStufe(-.005, .014, z) + .023 * sbStufe(.014, .02, z) - .024 * sbStufe(.033, .038, z), h = y - yB;
+  const yB = .893 + .03 * sbStufe(-.005, .014, z) + .023 * sbStufe(.014, .02, z) - .024 * sbStufe(.033, .038, z); let h = y - yB;
+  if (fade) { const yF = .893 + .029 * sbStufe(.03, .04, z); h = y - yF; const oy = (y - .92) / .025, oz = (z - .021) / .016, ohr = Math.abs(x) > .038 ? 1 - sbStufe(.85, 1.1, Math.hypot(oy, oz)) : 0; if (ohr > .98) return [0, 0, h, 0];
+    const thr = .955 - .004 * sbStufe(.02, -.015, z), tw = sbStufe(thr, thr + .012, y), u = sbStufe(0, 1, h / Math.max(.012, thr - yF));
+    return [(1 - ohr) * sbStufe(-.004, .004, zF - z) * sbStufe(-.002, .004, h), tw, h, u]; }
   if (Math.abs(x) > .0435 && y < .948) return [0, 0, h];
   const thr = .953 - .022 * sbStufe(.02, -.015, z);
   const tw = sbStufe(thr, thr + .016, y);
@@ -1999,14 +2002,14 @@ function sbHaarFeld(x, y, z) {
 function sbHaare(gl) {
   const o = sbOutfit(), key = [SBG.form, o.frisur, o.bart, o.kopf, o.haar].join('|'); if (SBG.haarKey === key) return; SBG.haarKey = key;
   (SBG.haarTeile || []).forEach(t => { gl.deleteBuffer(t.v); gl.deleteBuffer(t.i); }); SBG.haarTeile = [];
-  const P = SBG.P, NN = SBG.N, M = SBG.meta, I = SBG.idx, n = SBG.n, S = sbStufe;
+  const P = SBG.P, NN = SBG.N, M = SBG.meta, I = SBG.idx, n = SBG.n, S = sbStufe, fade = o.frisur === 'Locken';
   let sz = 20261207; const rnd = () => { sz |= 0; sz = sz + 0x6D2B79F5 | 0; let t = Math.imul(sz ^ sz >>> 15, 1 | sz); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const fein = (window.innerWidth < 760 || (navigator.deviceMemory || 8) < 4) ? .55 : 1;
   const zh = parseInt((sbHex(o.haar) || SB_STD.haar).slice(1), 16), haar = [zh >> 16 & 255, zh >> 8 & 255, zh & 255].map(x => Math.pow(x / 255, 1.15));
   const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], eng = x => Math.min(1, Math.max(0, x));
   /* Dreiecke am Kopf und das Haar-Feld je Punkt */
   const KTk = [], KT = KTk, WT = [], F = new Float32Array(n * 3), amKopf = i => M[i * 6] === 0 && M[i * 6 + 1] === 0;
-  for (let i = 0; i < n; i++) if (amKopf(i)) { const f = sbHaarFeld(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); F[i * 3] = f[0]; F[i * 3 + 1] = f[1]; F[i * 3 + 2] = f[2]; }
+  for (let i = 0; i < n; i++) if (amKopf(i)) { const f = sbHaarFeld(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], fade); F[i * 3] = f[0]; F[i * 3 + 1] = f[1]; F[i * 3 + 2] = f[2]; }
   for (let k = 0; k < I.length; k += 3) { if (amKopf(I[k]) && amKopf(I[k + 1]) && amKopf(I[k + 2])) KT.push(I[k], I[k + 1], I[k + 2]); else if (M[I[k] * 6] === 4) WT.push(I[k], I[k + 1], I[k + 2]); }
   /* Zufällige Punkte auf der Kopfhaut, verteilt nach Fläche mal Gewicht: [x, y, z, nx, ny, nz, Gewicht] */
   const streu = (gew, anz, KT0) => { const KT = KT0 || KTk, cum = [], tr = []; let sum = 0;
@@ -2059,10 +2062,11 @@ function sbHaare(gl) {
     }
     /* Kurze Haare an Seiten und Nacken: liegen an und werden zum Haaransatz hin kürzer */
     G.fertig(); const G2 = gruppe(haar, .00013, .6), kw = i => F[i * 3] * (o.kopf === 'Nichts' ? 1 - .9 * F[i * 3 + 1] : 1);
-    for (const k of streu(kw, Math.round(22000 * fein))) { if (bedeckt(k[0], k[1], k[2])) continue; const nn = [k[3], k[4], k[5]], h = sbHaarFeld(k[0], k[1], k[2])[2];
+    /* Taper Fade (bei Locken): unten fast nur Haut mit Stoppeln, nach oben dichter und länger bis zum Deckhaar */
+    for (const k of streu(kw, Math.round((fade ? 34000 : 22000) * fein))) { if (bedeckt(k[0], k[1], k[2])) continue; const nn = [k[3], k[4], k[5]], hf = sbHaarFeld(k[0], k[1], k[2], fade), h = hf[2], u = fade ? hf[3] : 1; if (fade && rnd() > .18 + .82 * u) continue;
       const d = norm([nn[0] * nn[1] + nn[0] * .4 + (rnd() - .5) * .3, nn[1] * nn[1] - 1 + nn[1] * .4 + (rnd() - .5) * .3, nn[2] * nn[1] + nn[2] * .4 - .15 - .9 * S(.03, .07, k[2]) + (rnd() - .5) * .3]);
-      const len = (.0008 + .004 * eng(h / .035)) * (.7 + .6 * rnd()) * (.4 + .6 * k[6]);
-      G2.strang([k[0], k[1], k[2], k[0] + d[0] * len * .5, k[1] + d[1] * len * .5, k[2] + d[2] * len * .5, k[0] + (d[0] - nn[0] * .15) * len, k[1] + (d[1] - nn[1] * .15 - .1) * len, k[2] + (d[2] - nn[2] * .15) * len], .25 + .5 * rnd(), [.45, .7, .9], nn, .12 + .7 * k[6] * k[6]); }
+      const len = fade ? (.00025 + .0034 * Math.pow(u, 1.5)) * (.75 + .5 * rnd()) : (.0008 + .004 * eng(h / .035)) * (.7 + .6 * rnd()) * (.4 + .6 * k[6]);
+      G2.strang([k[0], k[1], k[2], k[0] + d[0] * len * .5, k[1] + d[1] * len * .5, k[2] + d[2] * len * .5, k[0] + (d[0] - nn[0] * .15) * len, k[1] + (d[1] - nn[1] * .15 - .1) * len, k[2] + (d[2] - nn[2] * .15) * len], .25 + .5 * rnd(), [.45, .7, .9], nn, (.12 + .7 * k[6] * k[6]) * (fade ? .45 + .55 * u : 1)); }
     G2.fertig();
   }
   /* Augenbrauen: innen stehen die Härchen eher nach oben, außen legen sie sich nach unten */
@@ -2109,7 +2113,7 @@ function sbKleid(gl) {
     else if (netz === 0) { r = g = b = M[i * 6 + 3] / 255;
       if (p >= 128) { }
       else if (p > 0) { const s = p / 127 * .45; r = r * (1 - s) + s * hr[0]; g = g * (1 - s) + s * hr[1]; b = b * (1 - s) + s * hr[2]; }
-      if (zo === 0 && o.frisur !== 'Glatze') { const f = sbHaarFeld(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), s = f[0] * f[0] * (.42 + .5 * f[1]); if (s > 0) { r = r * (1 - s) + s * hr[0] * .55; g = g * (1 - s) + s * hr[1] * .55; b = b * (1 - s) + s * hr[2] * .55; } } }
+      if (zo === 0 && o.frisur !== 'Glatze') { const fd = o.frisur === 'Locken', f = sbHaarFeld(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], fd), s = f[0] * f[0] * (.42 + .5 * f[1]) * (fd ? f[1] + (1 - f[1]) * (.08 + .92 * Math.pow(f[3], 1.3)) : 1); if (s > 0) { r = r * (1 - s) + s * hr[0] * .55; g = g * (1 - s) + s * hr[1] * .55; b = b * (1 - s) + s * hr[2] * .55; } } }
     C[i * 3] = r * 255; C[i * 3 + 1] = g * 255; C[i * 3 + 2] = b * 255; }
   gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bC); gl.bufferData(gl.ARRAY_BUFFER, C, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bB); gl.bufferData(gl.ARRAY_BUFFER, SBG.bartB, gl.STATIC_DRAW); SBG.bart = [haar[0] * .5, haar[1] * .5, haar[2] * .5, bartS]; SBG.bartV = o.bart === 'Vollbart' ? 1 : 0;
