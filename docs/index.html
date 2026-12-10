@@ -1815,23 +1815,50 @@ function sbGL() {
   if (!gl) { SBG.keinGL = true; return null; }
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
   const pr = gl.createProgram();
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 aP,aN,aC;attribute vec2 aT;varying vec2 vT;uniform vec2 uR;uniform float uS,uF,uAsp,uD,uCy,uCx;varying vec3 vN,vC,vO;varying float vB;attribute float aB;
-    void main(){vO=aP;vB=aB;vT=aT;vec3 p=aP*uS;vec3 q=vec3(uR.x*p.x+uR.y*p.z-uCx,p.y-uCy,-uR.y*p.x+uR.x*p.z-uD);vN=vec3(uR.x*aN.x+uR.y*aN.z,aN.y,-uR.y*aN.x+uR.x*aN.z);vC=aC;
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 aP,aN,aC;attribute vec2 aT;varying vec2 vT;uniform vec2 uR;uniform float uS,uF,uAsp,uD,uCy,uCx;varying vec3 vN,vC,vO,vV;varying float vB,vA,vZ;varying vec2 vR;attribute float aB,aA;
+    void main(){vO=aP;vB=aB;vA=aA;vT=aT;vR=uR;vec3 p=aP*uS;vec3 q=vec3(uR.x*p.x+uR.y*p.z-uCx,p.y-uCy,-uR.y*p.x+uR.x*p.z-uD);vN=vec3(uR.x*aN.x+uR.y*aN.z,aN.y,-uR.y*aN.x+uR.x*aN.z);vC=aC;vV=-q;vZ=-q.z;
     gl_Position=vec4(uF/uAsp*q.x,uF*q.y,(-q.z*10.02-.2)/9.98,-q.z);}`));
   gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec3 vN,vC,vO;varying float vB;varying vec2 vT;uniform sampler2D uTex;uniform float uTx;uniform vec3 uC;uniform vec4 uBart;uniform float uSp,uHaut,uBartV;
-    void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 L=normalize(vec3(.45,.55,.7)),L2=normalize(vec3(-.7,.2,.4));
-    float d=max(dot(n,L),0.)*.62+max(dot(n,L2),0.)*.2,hem=.5+.5*n.y;vec3 al=uC*vC;if(uTx>.5)al*=texture2D(uTex,vT).rgb;if(uBart.a>0.&&vB>0.){al=mix(al,uBart.rgb,clamp(vB*uBart.a*mix(.42,.88,uBartV),0.,1.));}vec3 c=al*(.26+.2*hem+d);c+=uHaut*al*vec3(.1,.02,.0)*(1.-d);
-    float rim=pow(1.-max(n.z,0.),3.);c+=rim*vec3(1.,.55,.2)*.14;c+=pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),28.)*uSp;
+varying vec3 vN,vC,vO,vV;varying float vB,vA,vZ;varying vec2 vT,vR;uniform sampler2D uTex;uniform float uTx;uniform vec3 uC;uniform vec4 uBart;uniform float uSp,uHaut,uBartV,uAug,uIr,uPu;uniform vec3 uE1,uE2,uX1,uX2,uIris,uSkl;
+    /* Licht: warmes Hauptlicht, kühles Fülllicht, Gegenlicht von hinten. Haut: weicher Licht-Übergang ins Rötliche, feine Poren, Glanz je nach Blickwinkel. Augen: Iris, Pupille und Glanz pro Bildpunkt. */
+    float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+    float vn3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1.,0.,0.)),f.x),mix(h3(i+vec3(0.,1.,0.)),h3(i+vec3(1.,1.,0.)),f.x),f.y),mix(mix(h3(i+vec3(0.,0.,1.)),h3(i+vec3(1.,0.,1.)),f.x),mix(h3(i+vec3(0.,1.,1.)),h3(i+vec3(1.,1.,1.)),f.x),f.y),f.z);}
+    vec3 dreh(vec3 g){return vec3(vR.x*g.x+vR.y*g.z,g.y,-vR.y*g.x+vR.x*g.z);}
+    vec3 grad(vec3 p){float a=vn3(p),e=.3;return vec3(vn3(p+vec3(e,0.,0.))-a,vn3(p+vec3(0.,e,0.))-a,vn3(p+vec3(0.,0.,e))-a)/e;}
+    void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 V=normalize(vV),L=normalize(vec3(.45,.55,.7)),L2=normalize(vec3(-.7,.2,.4)),L3=normalize(vec3(-.3,.45,-.85));
+    vec3 KC=vec3(1.05,1.,.93),FC=vec3(.82,.9,1.08);float hem=.5+.5*n.y,ao=vA,nv=max(dot(n,V),0.),F=.04+.96*pow(1.-nv,5.);vec3 amb=mix(vec3(.24,.2,.18),vec3(.29,.3,.33),hem),c;
+    if(uAug>.5){vec3 ce=vO.x<0.?uE1:uE2,ax=vO.x<0.?uX1:uX2,d=normalize(vO-ce);float r=acos(clamp(dot(d,ax),-1.,1.))/uIr;
+      vec3 up=normalize(vec3(0.,1.,0.)-ax*ax.y),rt=cross(up,ax);vec2 q2=vec2(dot(d,rt),dot(d,up));vec2 cs=q2/(length(q2)+1e-5);
+      float fib=vn3(vec3(cs*7.,r*2.))*.55+vn3(vec3(cs*24.,r*4.))*.45;vec3 ic=uIris*(.5+.9*fib)*(1.+.4*smoothstep(.6,.42,r)*smoothstep(.28,.4,r));ic*=mix(1.,.28,smoothstep(.74,1.,r));
+      float rp=uPu/uIr;ic=mix(ic,vec3(.012),smoothstep(rp+.035,rp-.015,r));vec3 sk=uSkl*mix(vec3(.8,.77,.74),vec3(.72,.55,.52),smoothstep(1.4,2.6,r));
+      vec3 al=mix(ic,sk,smoothstep(.97,1.05,r));float sh=(1.-.55*smoothstep(.02,.5,q2.y))*(1.-.35*smoothstep(1.5,2.6,r));vec3 nS=dreh(d);
+      c=al*sh*(amb*1.05+max(dot(nS,L)*.5+.5,0.)*.62*KC);vec3 R=reflect(-V,nS);c+=(pow(max(dot(R,L),0.),260.)*1.8*KC+pow(max(dot(R,L2),0.),90.)*.25*FC+F*.12*amb)*sh;}
+    else if(uHaut>.5){float pr=0.,fd=0.;
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+      fd=smoothstep(1.4,.5,vZ);if(fd>0.){vec3 g=grad(vO*850.)*.045+grad(vO*2300.)*.06;pr=vn3(vO*2300.);g=dreh(g)*fd;n=normalize(n-(g-n*dot(g,n)));}
+#endif
+      vec3 al=uC*vC;if(uTx>.5)al*=texture2D(uTex,vT).rgb;
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+      al*=mix(vec3(1.),vec3(1.04,.95,.94),vn3(vO*140.)*.8);
+#endif
+      if(uBart.a>0.&&vB>0.){al=mix(al,uBart.rgb,clamp(vB*uBart.a*mix(.42,.88,uBartV),0.,1.));}
+      float nl=dot(n,L);vec3 w=vec3(.4,.2,.13),dk=clamp((vec3(nl)+w)/(1.+w),0.,1.);dk*=mix(vec3(1.),vec3(1.,.9,.85),1.-clamp(nl,0.,1.));
+      float f2=clamp(dot(n,L2)*.75+.25,0.,1.);vec3 H=normalize(L+V);float nh=max(dot(n,H),0.);
+      c=al*(amb*ao*.9+dk*.64*KC*mix(1.,ao,.5)+f2*.16*FC*ao);
+      c+=((pow(nh,60.)*.22+pow(nh,14.)*.045)*(.5+F)*smoothstep(-.05,.3,nl)*mix(1.,.5,pr*fd)*KC+F*.16*amb)*ao;
+      c+=pow(1.-nv,2.5)*max(dot(n,L3),0.)*vec3(1.,.78,.6)*.22*al/max(al.r,.2)+pow(1.-max(n.z,0.),3.)*vec3(1.,.55,.2)*.05;}
+    else{vec3 al=uC*vC;if(uTx>.5)al*=texture2D(uTex,vT).rgb;
+      c=al*(amb*ao+max(dot(n,L),0.)*.62*KC+max(dot(n,L2),0.)*.2*FC);c+=pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),28.)*uSp;
+      c+=pow(1.-max(n.z,0.),3.)*(vec3(1.,.55,.2)*.1+max(dot(n,L3),0.)*vec3(1.,.85,.7)*.12);}
     gl_FragColor=vec4(pow(c,vec3(.9)),1.);}`));
   gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { SBG.keinGL = true; return null; }
-  gl.useProgram(pr); SBG.u = {}; ['uR', 'uS', 'uF', 'uAsp', 'uD', 'uCy', 'uC', 'uSp', 'uHaut', 'uBart', 'uBartV', 'uCx', 'uTex', 'uTx'].forEach(k => SBG.u[k] = gl.getUniformLocation(pr, k));
-  SBG.a = {P:gl.getAttribLocation(pr, 'aP'), N:gl.getAttribLocation(pr, 'aN'), C:gl.getAttribLocation(pr, 'aC'), B:gl.getAttribLocation(pr, 'aB'), T:gl.getAttribLocation(pr, 'aT')};
-  ['bP', 'bN', 'bC', 'bI', 'bSP', 'bSN', 'bSC', 'bB', 'bT'].forEach(k => SBG[k] = gl.createBuffer());
+  gl.useProgram(pr); SBG.u = {}; ['uR', 'uS', 'uF', 'uAsp', 'uD', 'uCy', 'uC', 'uSp', 'uHaut', 'uBart', 'uBartV', 'uCx', 'uTex', 'uTx', 'uAug', 'uIr', 'uPu', 'uE1', 'uE2', 'uX1', 'uX2', 'uIris', 'uSkl'].forEach(k => SBG.u[k] = gl.getUniformLocation(pr, k));
+  SBG.a = {P:gl.getAttribLocation(pr, 'aP'), N:gl.getAttribLocation(pr, 'aN'), C:gl.getAttribLocation(pr, 'aC'), B:gl.getAttribLocation(pr, 'aB'), T:gl.getAttribLocation(pr, 'aT'), A:gl.getAttribLocation(pr, 'aA')};
+  ['bP', 'bN', 'bC', 'bI', 'bSP', 'bSN', 'bSC', 'bB', 'bT', 'bA'].forEach(k => SBG[k] = gl.createBuffer());
   gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
   /* Zweites Programm nur für Haar-Strähnen: Bänder drehen sich zur Kamera, Glanz läuft quer zur Haar-Richtung */
   const hp = gl.createProgram();
@@ -1930,9 +1957,27 @@ function sbForm(gl) {
   const S = SBG.skel, J = new Float32Array(S.j.length); for (let i = 0; i < J.length; i++) J[i] = (S.j[i] + f * S.jF[i] + t * S.jT[i] + mu * S.jM[i] + ge * S.jG[i]) / q;
   sbHaltung(P, J, n);
   const N = sbNormalen(P, SBG.idx, n); for (let i = 0; i < n; i++) { const c = SBG.canon[i]; if (c !== i) { N[i * 3] = N[c * 3]; N[i * 3 + 1] = N[c * 3 + 1]; N[i * 3 + 2] = N[c * 3 + 2]; } }
+  gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bA); gl.bufferData(gl.ARRAY_BUFFER, sbSchatten(P, N, n), gl.STATIC_DRAW); sbAugen(P, n);
   gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bT); gl.bufferData(gl.ARRAY_BUFFER, SBG.uv, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bP); gl.bufferData(gl.ARRAY_BUFFER, P, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bN); gl.bufferData(gl.ARRAY_BUFFER, N, gl.STATIC_DRAW);
   SBG.P = P; SBG.N = N; SBG.form = key; SBG.kleid = null;
+}
+/* Schatten in Vertiefungen (Augenhöhlen, Nasenflügel, Mundwinkel, Ohren, unter dem Kinn): Die Haut wird mehrmals geglättet. Liegt die geglättete Fläche vor dem Punkt, sitzt er in einer Mulde und wird dunkler. Naht-Punkte zählen als ein Punkt. */
+function sbSchatten(P, N, n) {
+  const st = SBG.nbS, nb = SBG.nb, M = SBG.meta, cn = SBG.canon, A = new Float32Array(n), S = new Float32Array(n * 3), Z = new Float32Array(n); let X = new Float32Array(P);
+  const stufen = {2:75, 8:40, 30:18};
+  for (let it = 1; it <= 30; it++) { S.fill(0); Z.fill(0);
+    for (let i = 0; i < n; i++) { const c = cn[i]; for (let e = st[i]; e < st[i + 1]; e++) { const j = cn[nb[e]]; S[c * 3] += X[j * 3]; S[c * 3 + 1] += X[j * 3 + 1]; S[c * 3 + 2] += X[j * 3 + 2]; Z[c]++; } }
+    const Y = new Float32Array(X); for (let i = 0; i < n; i++) { if (cn[i] !== i || !Z[i]) continue; for (let k = 0; k < 3; k++) Y[i * 3 + k] = X[i * 3 + k] * .4 + S[i * 3 + k] / Z[i] * .6; }
+    for (let i = 0; i < n; i++) { const c = cn[i]; if (c !== i) for (let k = 0; k < 3; k++) Y[i * 3 + k] = Y[c * 3 + k]; } X = Y;
+    if (stufen[it]) for (let i = 0; i < n; i++) { const d = (X[i * 3] - P[i * 3]) * N[i * 3] + (X[i * 3 + 1] - P[i * 3 + 1]) * N[i * 3 + 1] + (X[i * 3 + 2] - P[i * 3 + 2]) * N[i * 3 + 2]; A[i] += Math.max(0, d) * stufen[it]; } }
+  for (let i = 0; i < n; i++) A[i] = M[i * 6] === 0 ? Math.max(.42, 1 - A[i]) : 1; return A;
+}
+/* Augen: Mittelpunkt und Blickrichtung je Auge, damit der Shader Iris und Pupille pro Bildpunkt malen kann */
+function sbAugen(P, n) {
+  const M = SBG.meta, c = [[0, 0, 0, 0], [0, 0, 0, 0]], p = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  for (let i = 0; i < n; i++) { if (M[i * 6] !== 3) continue; const s = P[i * 3] > 0 ? 1 : 0; for (let k = 0; k < 3; k++) c[s][k] += P[i * 3 + k]; c[s][3]++; if (M[i * 6 + 1] === 22) { for (let k = 0; k < 3; k++) p[s][k] += P[i * 3 + k]; p[s][3]++; } }
+  SBG.auge = [0, 1].map(s => { const m = [0, 1, 2].map(k => c[s][k] / (c[s][3] || 1)), a = [0, 1, 2].map(k => (p[s][3] ? p[s][k] / p[s][3] : m[k] + (k === 2 ? 1 : 0)) - m[k]), l = Math.hypot(a[0], a[1], a[2]) || 1, b = [a[0] / l, a[1] / l - .1, a[2] / l], lb = Math.hypot(b[0], b[1], b[2]); return [m, b.map(v => v / lb)]; });
 }
 /* Rohr entlang einer Punktfolge (für Brille und Kette). auf = Richtung, die quer zum Verlauf steht. */
 function sbRohr(SP, SC, SI, pts, r, zu, auf, hell, seiten) {
@@ -2114,7 +2159,7 @@ function sbHaare(gl) {
     G2.fertig();
   }
   /* Augenbrauen: innen stehen die Härchen eher nach oben, außen legen sie sich nach unten */
-  { const B = gruppe(haar.map(x => Math.min(1, x * 1.4)), .00009, .4, .42), bw = i => { const p = M[i * 6 + 2]; return p > 0 && p < 128 ? p / 127 : 0; };
+  { const B = gruppe(haar.map(x => Math.min(1, x * .9)), .00009, .4, .42), bw = i => { const p = M[i * 6 + 2]; return p > 0 && p < 128 ? p / 127 : 0; };
     for (const k of streu(bw, 2600)) { if (rnd() > k[6] * 3) continue; const nn = [k[3], k[4], k[5]], s = k[0] < 0 ? -1 : 1, a = eng((Math.abs(k[0]) - .006) / .026);
       let d = [s, .45 - .85 * a + (rnd() - .5) * .3, 0]; const dn = d[0] * nn[0] + d[1] * nn[1]; d = norm([d[0] - nn[0] * dn, d[1] - nn[1] * dn, -nn[2] * dn]);
       const len = (.003 + .002 * rnd()) * (.6 + .4 * k[6]), hb = .00025;
@@ -2156,7 +2201,7 @@ function sbKleid(gl) {
     if (netz === 3) { if (zo === 21) { r = iris[0]; g = iris[1]; b = iris[2]; } else if (zo === 22) r = g = b = .06; else if (o.augen === 'Schwarz') r = g = b = .05; }
     else if (netz === 0) { r = g = b = M[i * 6 + 3] / 255;
       if (p >= 128) { }
-      else if (p > 0) { const s = p / 127 * .45; r = r * (1 - s) + s * hr[0]; g = g * (1 - s) + s * hr[1]; b = b * (1 - s) + s * hr[2]; }
+      else if (p > 0) { const s = p / 127 * .7; r = r * (1 - s) + s * hr[0]; g = g * (1 - s) + s * hr[1]; b = b * (1 - s) + s * hr[2]; }
       if (zo === 0 && o.frisur !== 'Glatze') { const fd = o.frisur === 'Locken', f = sbHaarFeld(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], fd), s = f[0] * f[0] * (.42 + .5 * f[1]) * (fd ? f[1] + (1 - f[1]) * (.08 + .92 * Math.pow(f[3], 1.3)) : 1); if (s > 0) { r = r * (1 - s) + s * hr[0] * .55; g = g * (1 - s) + s * hr[1] * .55; b = b * (1 - s) + s * hr[2] * .55; } } }
     C[i * 3] = r * 255; C[i * 3 + 1] = g * 255; C[i * 3 + 2] = b * 255; }
   gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bC); gl.bufferData(gl.ARRAY_BUFFER, C, gl.STATIC_DRAW);
@@ -2176,6 +2221,7 @@ function sbKleid(gl) {
   const zone = (...z) => i => z.includes(M[i * 6 + 1]);
   { const s = alle.length, zr = parseInt((sbHex(o.haut) || SB_STD.haut).slice(1), 16), T2 = SBG.idxT; for (let k = 0; k < T2.length; k++) alle.push(T2[k]);
     teile.push({s, n:T2.length, farbe:haut, sp:.08, haut:1, tex:true, ftex:[(zr >> 16 & 255) / 255 / .9, (zr >> 8 & 255) / 255 / .74, (zr & 255) / 255 / .62].map(x => Math.min(1.3, x))}); } add(3, [1.22, 1.22, 1.24], .6);
+  { const ta = teile[teile.length - 1]; if (ta && !ta.tex) ta.auge = 1; SBG.iris = iris; SBG.skl = o.augen === 'Schwarz' ? [.06, .06, .065] : [1, 1, 1]; }
   const H = {Jeans:[.007, 2], Jogger:[.015, 7], Shorts:[.014, 6]}[o.hose] || [.007, 2];
   huelle(1, zone(...(o.hose === 'Shorts' ? [3, 15, 9, 10] : [3, 15, 9, 10, 11, 12])), H[0], H[1], hex(o.hoseF, SB_STD.hoseF), .03);
   const T = {'T-Shirt':[.013, 6, [2, 15, 4]], 'Langarm':[.012, 5, [2, 15, 4, 5, 6, 7]], 'Hoodie':[.02, 9, [1, 2, 15, 4, 5, 6, 7]], 'Jacke':[.023, 7, [1, 2, 15, 4, 5, 6, 7]], 'Tanktop':[.01, 3, [2, 15]]}[o.top];
@@ -2207,11 +2253,12 @@ function sbZeichnen() {
   if (SBG.texBild && !SBG.tex) { SBG.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, SBG.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, SBG.texBild); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.uniform1i(u.uTex, 0); }
   gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.uniform2f(u.uR, Math.cos(a), Math.sin(a)); gl.uniform1f(u.uS, SBG.s); gl.uniform1f(u.uF, F); gl.uniform1f(u.uAsp, W / H); gl.uniform1f(u.uD, .6 * F / c.z); gl.uniform1f(u.uCy, c.y); gl.uniform1f(u.uCx, c.x);
-  const binde = (bp, bn, bc, bb, bt) => { if (bt) { gl.bindBuffer(gl.ARRAY_BUFFER, bt); gl.enableVertexAttribArray(SBG.a.T); gl.vertexAttribPointer(SBG.a.T, 2, gl.UNSIGNED_SHORT, true, 0, 0); } else gl.disableVertexAttribArray(SBG.a.T); if (bb) { gl.bindBuffer(gl.ARRAY_BUFFER, bb); gl.enableVertexAttribArray(SBG.a.B); gl.vertexAttribPointer(SBG.a.B, 1, gl.UNSIGNED_BYTE, true, 0, 0); } else { gl.disableVertexAttribArray(SBG.a.B); gl.vertexAttrib1f(SBG.a.B, 0); } gl.bindBuffer(gl.ARRAY_BUFFER, bp); gl.enableVertexAttribArray(SBG.a.P); gl.vertexAttribPointer(SBG.a.P, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, bn); gl.enableVertexAttribArray(SBG.a.N); gl.vertexAttribPointer(SBG.a.N, 3, gl.FLOAT, false, 0, 0);
+  const binde = (bp, bn, bc, bb, bt, ba) => { if (ba) { gl.bindBuffer(gl.ARRAY_BUFFER, ba); gl.enableVertexAttribArray(SBG.a.A); gl.vertexAttribPointer(SBG.a.A, 1, gl.FLOAT, false, 0, 0); } else { gl.disableVertexAttribArray(SBG.a.A); gl.vertexAttrib1f(SBG.a.A, 1); } if (bt) { gl.bindBuffer(gl.ARRAY_BUFFER, bt); gl.enableVertexAttribArray(SBG.a.T); gl.vertexAttribPointer(SBG.a.T, 2, gl.UNSIGNED_SHORT, true, 0, 0); } else gl.disableVertexAttribArray(SBG.a.T); if (bb) { gl.bindBuffer(gl.ARRAY_BUFFER, bb); gl.enableVertexAttribArray(SBG.a.B); gl.vertexAttribPointer(SBG.a.B, 1, gl.UNSIGNED_BYTE, true, 0, 0); } else { gl.disableVertexAttribArray(SBG.a.B); gl.vertexAttrib1f(SBG.a.B, 0); } gl.bindBuffer(gl.ARRAY_BUFFER, bp); gl.enableVertexAttribArray(SBG.a.P); gl.vertexAttribPointer(SBG.a.P, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, bn); gl.enableVertexAttribArray(SBG.a.N); gl.vertexAttribPointer(SBG.a.N, 3, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, bc); gl.enableVertexAttribArray(SBG.a.C); gl.vertexAttribPointer(SBG.a.C, 3, gl.UNSIGNED_BYTE, true, 0, 0); };
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, SBG.bI);
-  [false, true].forEach(stoff => { binde(stoff ? SBG.bSP : SBG.bP, stoff ? SBG.bSN : SBG.bN, stoff ? SBG.bSC : SBG.bC, stoff ? null : SBG.bB, stoff ? null : SBG.bT);
-    SBG.teile.forEach(t => { if (!!t.stoff !== stoff) return; gl.uniform3fv(u.uC, t.tex && SBG.tex ? t.ftex : t.farbe); gl.uniform1f(u.uTx, t.tex && SBG.tex ? 1 : 0); gl.uniform1f(u.uSp, t.sp); gl.uniform1f(u.uHaut, t.haut); gl.uniform4fv(u.uBart, t.haut ? SBG.bart : [0, 0, 0, 0]); gl.uniform1f(u.uBartV, SBG.bartV); gl.drawElements(gl.TRIANGLES, t.n, gl.UNSIGNED_SHORT, t.s * 2); }); });
+  if (SBG.auge) { gl.uniform3fv(u.uE1, SBG.auge[0][0]); gl.uniform3fv(u.uE2, SBG.auge[1][0]); gl.uniform3fv(u.uX1, SBG.auge[0][1]); gl.uniform3fv(u.uX2, SBG.auge[1][1]); } gl.uniform1f(u.uIr, .52); gl.uniform1f(u.uPu, .17); gl.uniform3fv(u.uIris, SBG.iris || [.46, .31, .19]); gl.uniform3fv(u.uSkl, SBG.skl || [1, 1, 1]);
+  [false, true].forEach(stoff => { binde(stoff ? SBG.bSP : SBG.bP, stoff ? SBG.bSN : SBG.bN, stoff ? SBG.bSC : SBG.bC, stoff ? null : SBG.bB, stoff ? null : SBG.bT, stoff ? null : SBG.bA);
+    SBG.teile.forEach(t => { if (!!t.stoff !== stoff) return; gl.uniform3fv(u.uC, t.tex && SBG.tex ? t.ftex : t.farbe); gl.uniform1f(u.uTx, t.tex && SBG.tex ? 1 : 0); gl.uniform1f(u.uSp, t.sp); gl.uniform1f(u.uHaut, t.haut); gl.uniform4fv(u.uBart, t.haut ? SBG.bart : [0, 0, 0, 0]); gl.uniform1f(u.uBartV, SBG.bartV); gl.uniform1f(u.uAug, t.auge ? 1 : 0); gl.drawElements(gl.TRIANGLES, t.n, gl.UNSIGNED_SHORT, t.s * 2); }); });
   sbHaarZeichnen(gl, cv, a, F, c, W, H);
 }
 function sbLauf() { if (state.sbRaf) return; const tick = () => { state.sbRaf = 0; if (!document.getElementById('sbfig') || state.page !== 'steckbrief') return; if (state.sbDreh !== false && !state.sbZug && !(SBG.ziel && SBG.ziel.z > 1.15)) { state.sbW = (state.sbW == null ? .45 : state.sbW) + .008; } sbZeichnen(); state.sbRaf = requestAnimationFrame(tick); }; state.sbRaf = requestAnimationFrame(tick); }
