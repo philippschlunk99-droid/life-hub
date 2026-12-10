@@ -1776,10 +1776,10 @@ function pBackup() {
 const SB_FARBEN = ['#f5f5f7', '#111114', '#6b7280', '#1e3a5f', '#3d8bff', '#0b8043', '#f6bf26', '#ff8a1f', '#d50000', '#8e24aa', '#7b4a2b', '#e8d5b0'];
 const SB_HAUT = ['#f3d2b8', '#e0b08c', '#c68e63', '#9a6a45', '#6b4429'], SB_HAAR = ['#e8d28a', '#a8743c', '#5a3a22', '#3a2a1c', '#111114', '#b0b0b8'];
 const SB_TEILE = [['top', 'Oberteil', ['T-Shirt', 'Langarm', 'Hoodie', 'Jacke', 'Tanktop', 'Ohne']], ['hose', 'Hose', ['Jeans', 'Jogger', 'Shorts']], ['schuh', 'Schuhe', ['Sneaker', 'Stiefel']], ['kopf', 'Kopf', ['Nichts', 'Cap', 'Mütze']]];
-const SB_AUSSEHEN = [['frisur', 'Frisur', ['Kurz', 'Locken', 'Glatze']], ['bart', 'Bart', ['Kein', 'Stoppeln', 'Vollbart']], ['gesicht', 'Gesicht', ['Kantig', 'Weich', 'Rund']], ['augen', 'Augen', ['Dunkelbraun', 'Braun', 'Haselnuss', 'Bernstein', 'Grün', 'Blau', 'Hellblau', 'Grau']], ['brille', 'Brille', ['Keine', 'Schwarz', 'Silber']], ['kette', 'Kette', ['Keine', 'Silber', 'Gold']], ['statur', 'Statur', ['Schmal', 'Normal', 'Sportlich', 'Kräftig']]];
+const SB_AUSSEHEN = [['frisur', 'Frisur', ['Kurz', 'Locken', 'Glatze']], ['bart', 'Bart', ['Kein', 'Stoppeln', 'Vollbart']], ['gesicht', 'Gesicht', ['Kantig', 'Weich', 'Rund']], ['wangen', 'Wangen', ['Schmal', 'Normal', 'Voll']], ['lippen', 'Lippen', ['Schmal', 'Normal', 'Voll']], ['kinn', 'Kinn', ['Schmal', 'Normal', 'Breit']], ['augen', 'Augen', ['Dunkelbraun', 'Braun', 'Haselnuss', 'Bernstein', 'Grün', 'Blau', 'Hellblau', 'Grau']], ['brille', 'Brille', ['Keine', 'Schwarz', 'Silber']], ['kette', 'Kette', ['Keine', 'Silber', 'Gold']], ['statur', 'Statur', ['Schmal', 'Normal', 'Sportlich', 'Kräftig']]];
 const SB_AUGEN_X = ['Rot', 'Lila', 'Wolf', 'Weiß', 'Schwarz'];
 const SB_AUGEN = {Dunkelbraun:[.24, .14, .07], Braun:[.46, .31, .19], Haselnuss:[.5, .4, .2], Bernstein:[.72, .48, .14], Grün:[.3, .52, .26], Blau:[.3, .5, .72], Hellblau:[.55, .76, .93], Grau:[.5, .51, .52], Rot:[.78, .06, .06], Lila:[.5, .24, .72], Wolf:[.98, .74, .1], Weiß:[.93, .94, .96], Schwarz:[.03, .03, .03]};
-const SB_STD = {frisur:'Kurz', bart:'Kein', gesicht:'Kantig', augen:'Braun', brille:'Keine', kette:'Keine', statur:'Normal', top:'T-Shirt', topF:'#f5f5f7', hose:'Jeans', hoseF:'#1e3a5f', schuh:'Sneaker', schuhF:'#f5f5f7', kopf:'Nichts', kopfF:'#111114', haut:'#e0b08c', haar:'#3a2a1c'};
+const SB_STD = {frisur:'Kurz', bart:'Kein', gesicht:'Kantig', wangen:'Normal', lippen:'Normal', kinn:'Normal', augen:'Braun', brille:'Keine', kette:'Keine', statur:'Normal', top:'T-Shirt', topF:'#f5f5f7', hose:'Jeans', hoseF:'#1e3a5f', schuh:'Sneaker', schuhF:'#f5f5f7', kopf:'Nichts', kopfF:'#111114', haut:'#e0b08c', haar:'#3a2a1c'};
 const sbHex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null;
 const sbDaten = () => { const d = jget('steckbrief', null); return d && typeof d === 'object' ? d : (IS_GAS ? {} : {geb:'1995-05-15', cm:180, kg:78}); };
 function sbOutfit() { if (!state.sbO) { const o = jget('outfit', {}); state.sbO = Object.assign({}, SB_STD, o && typeof o === 'object' ? o : {}); } return state.sbO; }
@@ -1789,13 +1789,15 @@ function sbSpeichern() { setSetting('outfit', JSON.stringify(sbOutfit())); }
 const SBG = {};
 function sbLaden() {
   if (SBG.p) return; const bild = new Image(); bild.onload = () => { SBG.texBild = bild; }; bild.src = 'figur-haut.jpg';
-  SBG.p = fetch('figur.bin?6').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => {
+  SBG.p = fetch('figur.bin?7').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => {
     const h = new Uint32Array(b, 0, 6), n = h[1], nt = h[2], ntT = h[4]; let o = 24; const al = k => { const s = o; o += k + (4 - k % 4) % 4; return s; };
-    if (h[0] !== 0x36474946) throw 0;
+    if (h[0] !== 0x37474946) throw 0;
     SBG.q = h[3]; SBG.pos = new Int16Array(b, al(n * 6), n * 3); SBG.dF = new Int16Array(b, al(n * 6), n * 3); SBG.dT = new Int16Array(b, al(n * 6), n * 3); SBG.dM = new Int16Array(b, al(n * 6), n * 3); SBG.dG = new Int16Array(b, al(n * 6), n * 3);
     SBG.meta = new Uint8Array(b, al(n * 6), n * 6); SBG.idx = new Uint16Array(b, al(nt * 6), nt * 3); SBG.uv = new Uint16Array(b, al(n * 4), n * 2); SBG.canon = new Uint16Array(b, al(n * 2), n); SBG.idxT = new Uint16Array(b, al(ntT * 6), ntT * 3);
     /* Skelett: je Punkt bis zu 4 Knochen mit Gewicht, dazu Gelenkpunkte je Körperform */
-    const skI = new Uint8Array(b, al(n * 4), n * 4), skW = new Uint8Array(b, al(n * 4), n * 4); SBG.skel = JSON.parse(new TextDecoder().decode(new Uint8Array(b, o, h[5])));
+    const skI = new Uint8Array(b, al(n * 4), n * 4), skW = new Uint8Array(b, al(n * 4), n * 4); SBG.skel = JSON.parse(new TextDecoder().decode(new Uint8Array(b, o, h[5]))); al(h[5]);
+    /* Gesichts-Regler (Wangen, Lippen, Kinn): nur die betroffenen Punkte, je Regler eine Verschiebung */
+    const rn = new Uint32Array(b, al(4), 1)[0]; SBG.regK = new Uint32Array(b, al(rn * 4), rn); SBG.regD = [0, 1, 2].map(() => new Int16Array(b, al(rn * 6), rn * 3));
     ['j', 'jF', 'jT', 'jM', 'jG'].forEach(k => SBG.skel[k] = new Float32Array(SBG.skel[k]));
     /* Schirm für die Cap: kleiner Bogen vor der Stirn, wird hier dazugebaut */
     const K = 9, q = h[3], gross = (alt, m) => { const x = new alt.constructor(alt.length + 2 * K * m); x.set(alt); return x; }, pos = gross(SBG.pos, 3), meta = gross(SBG.meta, 6), idx = new Uint16Array(SBG.idx.length + (K - 1) * 6);
@@ -1949,11 +1951,12 @@ function sbHaltung(P, J, n) {
 /* Körperform aus Größe und Gewicht: f = kräftiger, t = schmaler */
 function sbForm(gl) {
   const d = sbDaten(), m = Math.min(2.2, Math.max(1.4, (+d.cm || 180) / 100)), bmi = (+d.kg || 75) / (m * m);
-  const st = sbOutfit().statur, mu = st === 'Sportlich' ? .55 : st === 'Kräftig' ? 1.15 : 0, ge = {Weich:.6, Rund:1.1}[sbOutfit().gesicht] || 0;
-  const f = Math.min(2.5, Math.max(0, (bmi - 22.5) / 6)), t = Math.min(1.6, Math.max(0, (22.5 - bmi) / 4.5) + (st === 'Schmal' ? .6 : 0)), key = f.toFixed(3) + '|' + t.toFixed(3) + '|' + mu + '|' + ge;
+  const GR = {Schmal:-.5, Voll:.45, Breit:.5}, rw = [sbOutfit().wangen, sbOutfit().lippen, sbOutfit().kinn].map(v => GR[v] || 0), st = sbOutfit().statur, mu = st === 'Sportlich' ? .55 : st === 'Kräftig' ? 1.15 : 0, ge = {Weich:.6, Rund:1.1}[sbOutfit().gesicht] || 0;
+  const f = Math.min(2.5, Math.max(0, (bmi - 22.5) / 6)), t = Math.min(1.6, Math.max(0, (22.5 - bmi) / 4.5) + (st === 'Schmal' ? .6 : 0)), key = f.toFixed(3) + '|' + t.toFixed(3) + '|' + mu + '|' + ge + '|' + rw;
   SBG.s = Math.min(1.1, Math.max(.86, m / 1.8)); if (SBG.form === key) return;
   const n = SBG.n, q = SBG.q, P = new Float32Array(n * 3);
   for (let i = 0; i < n * 3; i++) P[i] = (SBG.pos[i] + f * SBG.dF[i] + t * SBG.dT[i] + mu * SBG.dM[i] + ge * SBG.dG[i]) / q;
+  if (SBG.regK) rw.forEach((w, g) => { if (!w) return; const D = SBG.regD[g], K = SBG.regK; for (let j = 0; j < K.length; j++) for (let c = 0; c < 3; c++) P[K[j] * 3 + c] += w * D[j * 3 + c] / q; });
   const S = SBG.skel, J = new Float32Array(S.j.length); for (let i = 0; i < J.length; i++) J[i] = (S.j[i] + f * S.jF[i] + t * S.jT[i] + mu * S.jM[i] + ge * S.jG[i]) / q;
   sbHaltung(P, J, n);
   const N = sbNormalen(P, SBG.idx, n); for (let i = 0; i < n; i++) { const c = SBG.canon[i]; if (c !== i) { N[i * 3] = N[c * 3]; N[i * 3 + 1] = N[c * 3 + 1]; N[i * 3 + 2] = N[c * 3 + 2]; } }
