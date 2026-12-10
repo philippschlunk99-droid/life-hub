@@ -386,6 +386,8 @@ function demoDB() {
     add(8, 'Clips Auszahlung', 70 + rnd() * 160, 'Clips');
     if (rnd() > .4) add(22, 'Clips Auszahlung', 40 + rnd() * 90, 'Clips');
   }
+  [d(-2, 10), d(-1, 10)].forEach(x => um.push({id:uid(), datum:x, text:'XYZ Inkasso GmbH Rate', betrag:-60, kategorie:'Schulden', quelle:'Beispiel'}));
+  um.push({id:uid(), datum:iso(t), text:'XYZ', betrag:-60, kategorie:'Schulden', quelle:'manuell'});
   const st = [];
   um.filter(u => u.kategorie === 'Clips').forEach(u => st.push({id:uid(), datum:u.datum, art:'Clips', beschreibung:'Clips Auszahlung', betrag:u.betrag, coin:'USDT', menge:r2(u.betrag * 1.07), kosten:1.5, beleg:'Drive/Steuer/Clips'}));
   st.push({id:uid(), datum:d(-4, 9), art:'Arbeitsmittel', beschreibung:'Monitor 27 Zoll', betrag:189, coin:'', menge:'', kosten:'', beleg:'Drive/Rechnungen/Monitor.pdf'});
@@ -431,7 +433,8 @@ function demoDB() {
     schulden: [
       {id:'s1', glaeubiger:'Ratenkauf Handy', gesamt:480, rate:20, tag:15, ersteRate:d(-9,15), notiz:''},
       {id:'s2', glaeubiger:'Klarna', gesamt:300, rate:50, tag:3, ersteRate:d(-2,3), notiz:''},
-      {id:'s3', glaeubiger:'Kreditkarte', gesamt:1200, rate:100, tag:25, ersteRate:d(-4,25), notiz:''}
+      {id:'s3', glaeubiger:'Kreditkarte', gesamt:1200, rate:100, tag:25, ersteRate:d(-4,25), notiz:''},
+      {id:'s4', glaeubiger:'XYZ Inkasso', gesamt:'', rate:'60,00', tag:'', ersteRate:'', notiz:'Beispiel: Raten aus Buchungen erkannt'}
     ],
     umsaetze: um, steuer: st,
     gerichte: [
@@ -462,7 +465,7 @@ function demoDB() {
   };
 }
 
-function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(DB)); } catch (e) {} }
+function saveLocal() { try { _sb.k = ''; } catch (e) {} try { localStorage.setItem(LS, JSON.stringify(DB)); } catch (e) {} }
 async function gas(fn, ...args) {
   const r = await fetch(CFG.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({key:CFG.key, action:fn, args})});
   const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Fehler'); return j.data;
@@ -485,19 +488,44 @@ function postenDay(p, y, m) {
   if (diff % (STEP[p.rhythmus] || 1)) return 0;
   return Math.min(+p.tag || s.getDate(), daysIn(y, m));
 }
-const schuldOffen = s => !(+s.gesamt > 0); // Gesamtbetrag unbekannt
-function schuldN(s) { return +s.rate > 0 ? (schuldOffen(s) ? 240 : Math.ceil(+s.gesamt / +s.rate - 1e-9)) : 0; }
-function schuldWorte(s) { return String(s.glaeubiger || '').toLowerCase().split(/[^a-zäöüß0-9]+/).filter(w => w.length >= 4 && !['finanzen','gmbh','bank','schulden'].includes(w)); }
-function schuldMatch(text, b) { if (b >= 0) return null; const t = String(text || '').toLowerCase(), a = Math.abs(b);
-  return DB.schulden.find(s => { const w = schuldWorte(s); return w.length && w.some(x => t.includes(x)) && Math.abs(a - +s.rate) <= +s.rate * .4; }) || null; }
-function schuldBezahlt(s) { const w = schuldWorte(s); if (!w.length) return {sum:0, n:0};
-  const L = DB.umsaetze.filter(u => +u.betrag < 0 && w.some(x => String(u.text || '').toLowerCase().includes(x)));
-  return {sum:r2(L.reduce((a, u) => a - u.betrag, 0)), n:L.length}; }
-function schuldRate(s, y, m) {
-  const f = parseD(s.ersteRate), n = schuldN(s); if (!f || !n) return null;
-  const k = (y - f.getFullYear()) * 12 + m - f.getMonth(); if (k < 0 || k >= n) return null;
-  return {k, day:Math.min(+s.tag || f.getDate(), daysIn(y, m)), amt: !schuldOffen(s) && k === n - 1 ? r2(+s.gesamt - +s.rate * (n - 1)) : +s.rate};
+// Zahl auch aus Text wie "60,00" oder "60 €" lesen (aus der Tabelle kommt manchmal Text)
+const zahl = v => { if (typeof v === 'number') return v; const x = String(v ?? '').replace(/[^\d,.\-]/g, ''); if (!x) return NaN; return parseFloat(/,/.test(x) ? x.replace(/\./g, '').replace(',', '.') : x); };
+const sRate = s => zahl(s.rate) > 0 ? zahl(s.rate) : 0, sGes = s => zahl(s.gesamt) > 0 ? zahl(s.gesamt) : 0;
+const schuldOffen = s => !sGes(s); // Gesamtbetrag unbekannt
+function schuldN(s) { return sRate(s) ? (schuldOffen(s) ? 240 : Math.ceil(sGes(s) / sRate(s) - 1e-9)) : 0; }
+function schuldWorte(s) { return String(s.glaeubiger || '').toLowerCase().split(/[^a-zäöüß0-9]+/).filter(w => w.length >= 3 && !['finanzen','gmbh','bank','schulden','und','der','die','das','von','rate','co'].includes(w)); }
+const wortIn = (t, w) => w.length >= 4 ? t.includes(w) : new RegExp('(^|[^a-zäöüß0-9])' + w + '($|[^a-zäöüß0-9])').test(t);
+// Zu welcher Schuld gehört eine Buchung? Erst von Hand verbunden, dann Name, dann Kategorie "Schulden" + passende Rate
+const schuldLinks = () => { const L = jget('schuldLink', {}); return L && typeof L === 'object' ? L : {}; };
+function schuldVon(u) {
+  const b = zahl(u.betrag); if (!(b < 0)) return null; const a = -b, L = schuldLinks();
+  if (L[u.id]) return L[u.id] === '-' ? null : DB.schulden.find(s => s.id === L[u.id]) || null;
+  const t = String(u.text || '').toLowerCase() + ' ' + String(u.zweck || '').toLowerCase();
+  const nah = (s, f) => sRate(s) && Math.abs(a - sRate(s)) <= sRate(s) * f;
+  const n = DB.schulden.find(s => { const w = schuldWorte(s); return w.length && w.some(x => wortIn(t, x)) && nah(s, .4); });
+  if (n) return n;
+  if (u.kategorie === 'Schulden') { const K = DB.schulden.filter(s => nah(s, .05)); if (K.length === 1) return K[0]; }
+  return null;
 }
+function schuldMatch(text, b, u) { if (b >= 0) return null; return schuldVon(u || {text, betrag:b}); }
+const _sb = {k:'', m:new Map()};
+function schuldBezahlt(s) {
+  const key = DB.umsaetze.length + '|' + (S('schuldLink') || '') + '|' + DB.schulden.map(x => x.id + x.glaeubiger + x.rate).join(',');
+  if (_sb.k !== key) { _sb.k = key; _sb.m = new Map(); }
+  if (!_sb.m.has(s.id)) _sb.m.set(s.id, schuldBezahlt0(s)); return _sb.m.get(s.id); }
+function schuldBezahlt0(s) {
+  const L = DB.umsaetze.filter(u => { const x = schuldVon(u); return x && x.id === s.id; }).map(u => ({d:parseD(u.datum), b:-zahl(u.betrag)})).filter(x => x.d).sort((a, b) => a.d - b.d);
+  return {sum:r2(L.reduce((a, x) => a + x.b, 0)), n:L.length, first:L.length ? L[0].d : null}; }
+// Start der Raten: eingetragen, sonst erste echte Zahlung, sonst dieser Monat
+function schuldStart(s) { const f = parseD(s.ersteRate); if (f) return f; const b = schuldBezahlt(s).first; if (b) return b; const t = today0(); return new Date(t.getFullYear(), t.getMonth(), Math.min(zahl(s.tag) || 1, daysIn(t.getFullYear(), t.getMonth()))); }
+function schuldRate(s, y, m) {
+  const f = schuldStart(s), n = schuldN(s); if (!f || !n) return null;
+  const k = (y - f.getFullYear()) * 12 + m - f.getMonth(); if (k < 0 || k >= n) return null;
+  return {k, day:Math.min(zahl(s.tag) || f.getDate(), daysIn(y, m)), amt: !schuldOffen(s) && k === n - 1 ? r2(sGes(s) - sRate(s) * (n - 1)) : sRate(s)};
+}
+// Schulden, die bei den Fixkosten mitzählen (Standard: alle; abwählbar im Formular)
+const fixOhne = () => { const L = jget('fixOhneSchuld', []); return Array.isArray(L) ? L : []; };
+const schuldFix = s => !fixOhne().includes(s.id);
 function occMonth(y, m) {
   const out = [];
   for (const p of DB.posten) { const day = postenDay(p, y, m); if (day) out.push({d:new Date(y, m, day), name:p.name, betrag:p.kategorie === 'Einnahme' ? +p.betrag : -p.betrag, art:p.kategorie, t:'posten', id:p.id}); }
@@ -511,17 +539,18 @@ function upcoming(from, to) {
 }
 function nextOf(p) { const t = today0(); for (let k = 0; k < 25; k++) { const dt = new Date(t.getFullYear(), t.getMonth() + k, 1); const day = postenDay(p, dt.getFullYear(), dt.getMonth()); if (day) { const x = new Date(dt.getFullYear(), dt.getMonth(), day); if (x >= t) return x; } } return null; }
 function schuldInfo(s) {
-  if (schuldOffen(s)) { const b = schuldBezahlt(s), f = parseD(s.ersteRate), t = today0(); let next = null;
-    for (let k = 0; f && k < 240 && !next; k++) { const dt = new Date(f.getFullYear(), f.getMonth() + k, 1), r = schuldRate(s, dt.getFullYear(), dt.getMonth()); const x = r && new Date(dt.getFullYear(), dt.getMonth(), r.day); if (x && x > t) next = x; }
-    return {s, n:null, cnt:b.n, paid:b.sum, rest:null, offen:true, unbekannt:true, next, end:null, pct:0}; }
-  const f = parseD(s.ersteRate), n = schuldN(s), t = today0(); let paid = 0, cnt = 0, next = null, end = null;
+  const b = schuldBezahlt(s), f = schuldStart(s), t = today0(), n = schuldN(s); let paid = 0, cnt = 0, next = null, end = null;
   for (let k = 0; f && k < n; k++) {
-    const dt = new Date(f.getFullYear(), f.getMonth() + k, 1); const r = schuldRate(s, dt.getFullYear(), dt.getMonth());
+    const dt = new Date(f.getFullYear(), f.getMonth() + k, 1), r = schuldRate(s, dt.getFullYear(), dt.getMonth());
     const x = new Date(dt.getFullYear(), dt.getMonth(), r.day);
     if (x <= t) { paid += r.amt; cnt++; } else if (!next) next = x;
+    if (schuldOffen(s) && next) break;
     end = x;
   }
-  return {s, n, cnt, paid:r2(paid), rest:r2(+s.gesamt - paid), offen:+s.gesamt - paid > 0, next, end, pct: +s.gesamt ? Math.min(100, paid / s.gesamt * 100) : 0};
+  // Echte Buchungen zählen mit: wer früher oder extra zahlt, sieht das sofort
+  cnt = Math.max(cnt, b.n); paid = r2(Math.max(paid, b.sum));
+  if (schuldOffen(s)) return {s, n:null, cnt, paid, rest:null, offen:true, unbekannt:true, next, end:null, pct:0};
+  return {s, n, cnt:Math.min(cnt, n), paid, rest:r2(Math.max(0, sGes(s) - paid)), offen:sGes(s) - paid > 0, next, end, pct:Math.min(100, paid / sGes(s) * 100)};
 }
 const inMonth = (u, y, m) => { const d = parseD(u.datum); return d && d.getFullYear() === y && d.getMonth() === m; };
 const ALLG = /debitkarte|paypal|norisbank|klarna|amazon payments/;
@@ -533,7 +562,7 @@ function fin(y, m) {
   const finde = (o, allg) => { let best = null, bd = 1e15; const a = Math.abs(o.betrag);
     for (const u of L) { if (used.has(u.id)) continue; const b = +u.betrag; if ((b > 0) !== (o.betrag > 0)) continue;
       let ok; if (allg) ok = ALLG.test(String(u.text || '').toLowerCase()) && Math.abs(Math.abs(b) - a) < .005;
-      else { const pm = o.t === 'posten' ? postenMatch(u.text, b) : schuldMatch(u.text, b); ok = pm && pm.id === o.id; }
+      else { const pm = o.t === 'posten' ? postenMatch(u.text, b) : schuldMatch(u.text, b, u); ok = pm && pm.id === o.id; }
       if (!ok) continue; const dd = Math.abs(parseD(u.datum) - o.d); if (dd < bd) { bd = dd; best = u; } }
     if (best) { used.add(best.id); hit.set(o, best); } };
   occ.forEach(o => finde(o, false)); occ.filter(o => !hit.has(o)).forEach(o => finde(o, true));
@@ -1412,7 +1441,7 @@ function pFinanzen() {
 
 function pAbos() {
   const t = today0(), abos = DB.posten.filter(p => p.kategorie === 'Abo' || p.kategorie === 'Versicherung' || p.kategorie === 'Fixkosten');
-  const proMonat = p => +p.betrag / (STEP[p.rhythmus] || 1);
+  const proMonat = p => (zahl(p.betrag) || 0) / (STEP[p.rhythmus] || 1);
   const nurAbos = abos.filter(p => p.kategorie === 'Abo'), sm = nurAbos.reduce((a, p) => a + proMonat(p), 0);
   const card = p => { const n = nextOf(p), k = parseD(p.kuendbarBis), kd = k ? dayDiff(t, k) : null;
     return `<section class="tile" data-act="edit" data-t="posten" data-id="${esc(p.id)}">
@@ -1421,10 +1450,15 @@ function pAbos() {
       <p class="small" style="margin-top:8px">Nächste Abbuchung: <b>${n ? `${fmtS(n)} (${rel(dayDiff(t, n))})` : '–'}</b></p>
       ${k ? `<p style="margin-top:8px"><span class="badge ${kd >= 0 && kd <= 21 ? 'red' : 'or'}">Kündigen bis ${fmtD(k)}${kd >= 0 ? ' · ' + rel(kd) : ' · vorbei'}</span></p>` : ''}
       ${p.notiz ? `<p class="small mute" style="margin-top:6px">${esc(p.notiz)}</p>` : ''}</section>`; };
-  const grp = k => abos.filter(p => p.kategorie === k);
+  const grp = k => abos.filter(p => p.kategorie === k).sort((a, b) => proMonat(b) - proMonat(a) || String(a.name).localeCompare(String(b.name)));
+  const sCard = x => `<section class="tile" data-act="edit" data-t="schulden" data-id="${esc(x.s.id)}">
+      <div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(x.s.glaeubiger)}</h3><span class="neg" style="white-space:nowrap">${money(sRate(x.s))}</span></div>
+      <p class="small mute">Schulden-Rate · monatlich${x.next ? ` · am ${x.next.getDate()}.` : ''} · ${x.cnt}${x.n ? ` von ${x.n}` : ''} Raten bezahlt</p>
+      <p class="small" style="margin-top:8px">Nächste Abbuchung: <b>${x.next ? `${fmtS(x.next)} (${rel(dayDiff(t, x.next))})` : '–'}</b></p></section>`;
+  const fixAlle = () => [...grp('Fixkosten').map(p => ({w:proMonat(p), h:card(p)})), ...DB.schulden.filter(schuldFix).map(schuldInfo).filter(x => x.offen).map(x => ({w:sRate(x.s), h:sCard(x)}))].sort((a, b) => b.w - a.w).map(x => x.h);
   return `${head('Abos & feste Kosten', `Abos zusammen ${money(sm)} im Monat · ${money(sm * 12)} im Jahr`, addBtn('posten', 'Neu'))}
   <h2 style="margin-top:0">Abos</h2><div class="grid">${grp('Abo').map(card).join('') || '<p class="empty">Noch keine Abos.</p>'}</div>
-  <h2>Fixkosten</h2><div class="grid">${grp('Fixkosten').map(card).join('') || '<p class="empty">Keine.</p>'}</div>
+  <h2>Fixkosten · größte zuerst</h2><div class="grid">${fixAlle().join('') || '<p class="empty">Keine.</p>'}</div>
   <h2>Versicherungen</h2><div class="grid">${grp('Versicherung').map(card).join('') || '<p class="empty">Keine.</p>'}</div>`;
 }
 
@@ -1556,11 +1590,11 @@ const bezAuto = x => { const t = today0(), tag = Math.min(+x.tag, new Date(t.get
 const bezVonHand = x => { const w = String(S(x.bk) || ''), ym = bezYM(); return w === 'N' + ym ? 'N' : (w === 'J' + ym || w.slice(0, 7) === ym) ? 'J' : ''; };
 const bezAn = x => { const h = bezVonHand(x); return h ? h === 'J' : bezAuto(x); };
 function pFixkosten() {
-  const proMonat = p => +p.betrag / (STEP[p.rhythmus] || 1);
+  const proMonat = p => (zahl(p.betrag) || 0) / (STEP[p.rhythmus] || 1);
   const L = DB.posten.filter(p => p.kategorie !== 'Einnahme' && (!parseD(p.ende) || parseD(p.ende) >= today0()))
     .map(p => ({name:p.name, art:p.kategorie || 'Fixkosten', tag:p.tag, mon:proMonat(p), t:'posten', id:p.id, rh:p.rhythmus || 'monatlich', bk:'bez_posten_' + p.id}));
-  DB.schulden.map(schuldInfo).filter(x => x.offen).forEach(x => L.push({name:x.s.glaeubiger, art:'Schulden-Rate', tag:x.s.tag, mon:+x.s.rate, t:'schulden', id:x.s.id, rh:'monatlich', bk:'bez_schulden_' + x.s.id}));
-  L.sort((a, b) => b.mon - a.mon);
+  DB.schulden.filter(schuldFix).map(schuldInfo).filter(x => x.offen).forEach(x => L.push({name:x.s.glaeubiger, art:'Schulden-Rate', tag:x.s.tag || (x.next ? x.next.getDate() : ''), mon:sRate(x.s), t:'schulden', id:x.s.id, rh:'monatlich', bk:'bez_schulden_' + x.s.id}));
+  L.forEach(x => { if (!(x.mon > 0)) x.mon = 0; }); L.sort((a, b) => b.mon - a.mon || String(a.name).localeCompare(String(b.name)));
   const sum = L.reduce((a, x) => a + x.mon, 0), max = L.length ? L[0].mon : 1;
   const ein = DB.posten.filter(p => p.kategorie === 'Einnahme').reduce((a, p) => a + proMonat(p), 0);
   const arten = ['Fixkosten', 'Abo', 'Versicherung', 'Schulden-Rate'].map(k => [k, L.filter(x => x.art === k).reduce((a, x) => a + x.mon, 0)]).filter(x => x[1] > 0);
@@ -1589,7 +1623,7 @@ function pFixkosten() {
 }
 
 function pSchulden() {
-  const L = DB.schulden.map(schuldInfo), rest = L.reduce((a, x) => a + (x.rest || 0), 0), rate = L.filter(x => x.offen).reduce((a, x) => a + +x.s.rate, 0);
+  const L = DB.schulden.map(schuldInfo), rest = L.reduce((a, x) => a + (x.rest || 0), 0), rate = L.filter(x => x.offen).reduce((a, x) => a + sRate(x.s), 0);
   const unb = L.filter(x => x.unbekannt), end = unb.length ? null : L.filter(x => x.offen).map(x => x.end).sort((a, b) => b - a)[0];
   const bez = L.reduce((a, x) => a + x.paid, 0);
   return `${head('Schulden', `${money(rate)} Raten im Monat · ${money(bez)} schon bezahlt`, addBtn('schulden', 'Neu'))}
@@ -1597,14 +1631,14 @@ function pSchulden() {
   ${rest > 0 ? `<section class="tile rd" style="margin-bottom:14px"><p class="lbl"><span class="dot"></span>Bekannte Restschuld</p><p class="num m neg">${money(rest)}</p></section>` : ''}
   ${end ? `<section class="tile" style="margin-bottom:14px"><p class="lbl">Schuldenfrei am</p><p class="num m acc">${fmtD(end)}</p><p class="small mute">wenn alle Raten so weiterlaufen</p></section>` : ''}
   <div class="grid">${L.map(x => x.unbekannt ? `<section class="tile rd" data-act="edit" data-t="schulden" data-id="${esc(x.s.id)}">
-    <div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(x.s.glaeubiger)}</h3><span class="small mute">${x.cnt} Zahlungen</span></div>
+    <div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(x.s.glaeubiger)}</h3><span class="small mute">${x.cnt} ${x.cnt === 1 ? 'Rate' : 'Raten'} bezahlt</span></div>
     <p class="small" style="margin-top:8px"><span class="pos">${money(x.paid)} schon bezahlt</span> (laut Konto)</p>
     <p class="small acc" style="margin-top:4px">Restschuld unbekannt · antippen und Gesamtbetrag eintragen</p>
-    <p class="small mute" style="margin-top:6px">${money(x.s.rate)} am ${esc(x.s.tag)}. · nächste Rate ${x.next ? fmtD(x.next) : '–'}</p></section>` : `<section class="tile" data-act="edit" data-t="schulden" data-id="${esc(x.s.id)}">
+    <p class="small mute" style="margin-top:6px">${money(sRate(x.s))} am ${esc(x.s.tag || (x.next ? x.next.getDate() : '–'))}. · nächste Rate ${x.next ? fmtD(x.next) : '–'}${schuldFix(x.s) ? ' · steht bei Fixkosten' : ''}</p></section>` : `<section class="tile" data-act="edit" data-t="schulden" data-id="${esc(x.s.id)}">
     <div style="display:flex;justify-content:space-between;gap:8px"><h3>${esc(x.s.glaeubiger)}</h3><span class="small mute">${x.cnt} von ${x.n} Raten</span></div>
     <div class="prog"><i style="width:${x.pct}%"></i></div>
-    <p class="small"><span class="pos">${money(x.paid)} bezahlt</span> · <span class="neg">${money(x.rest)} offen</span> von ${money(x.s.gesamt)}</p>
-    <p class="small mute" style="margin-top:6px">${money(x.s.rate)} am ${esc(x.s.tag)}. · ${x.rest > 0 ? `nächste Rate ${x.next ? fmtD(x.next) : '–'} · fertig am ${x.end ? fmtD(x.end) : '–'}` : 'abbezahlt'}</p>
+    <p class="small"><span class="pos">${money(x.paid)} bezahlt</span> · <span class="neg">${money(x.rest)} offen</span> von ${money(sGes(x.s))}</p>
+    <p class="small mute" style="margin-top:6px">${money(sRate(x.s))} am ${esc(x.s.tag || (x.next ? x.next.getDate() : '–'))}. · ${x.rest > 0 ? `nächste Rate ${x.next ? fmtD(x.next) : '–'} · fertig am ${x.end ? fmtD(x.end) : '–'}` : 'abbezahlt'}</p>
   </section>`).join('') || '<p class="empty">Keine Schulden eingetragen.</p>'}</div>`;
 }
 
@@ -2125,6 +2159,9 @@ function openForm(t, id, preset) {
   };
   $('#sheet').innerHTML = `<form id="frm"><h2>${row ? sc.title + ' ändern' : 'Neu: ' + sc.title}</h2>${sc.hint ? `<p class="small mute" style="margin:-8px 0 14px">${sc.hint}</p>` : ''}
     ${sc.fields.map(fld).join('')}
+    ${t === 'schulden' ? `<label class="check" style="margin:4px 0 8px"><input type="checkbox" name="fixzaehlt" ${!row || schuldFix(row) ? 'checked' : ''}><span>Zu den Fixkosten packen (Rate geht jeden Monat fest weg)</span></label>` : ''}
+    ${t === 'umsaetze' && DB.schulden.length ? (() => { const L = schuldLinks(), cur = row ? (L[row.id] || '') : '', auto = row && !L[row.id] ? schuldVon(row) : null;
+      return `<label class="f"><span>Gehört zu Schuld</span><select name="schuldlink"><option value="" ${cur === '' ? 'selected' : ''}>Automatisch${auto ? ` (erkannt: ${esc(auto.glaeubiger)})` : ''}</option>${DB.schulden.map(x => `<option value="${esc(x.id)}" ${cur === x.id ? 'selected' : ''}>${esc(x.glaeubiger)}</option>`).join('')}<option value="-" ${cur === '-' ? 'selected' : ''}>Keine Schuld</option></select></label>`; })() : ''}
     ${t === 'schulden' ? `<label class="check" style="margin:4px 0 12px"><input type="checkbox" name="bonzaehlt" ${row && bonSchuldIds().includes(row.id) ? 'checked' : ''}><span>Steht in der SCHUFA: zählt für „Bessere Bonität“</span></label>` : ''}
     <div class="btns" style="margin-top:8px"><button class="btn pri" type="submit">Speichern</button><button class="btn" type="button" data-act="close">Abbrechen</button>${row ? '<button class="btn del" type="button" data-act="del">Löschen</button>' : ''}</div></form>`;
   $('#ov').classList.add('open');
@@ -2135,6 +2172,8 @@ function openForm(t, id, preset) {
     if (row) for (const k in row) if (!(k in out)) out[k] = row[k];
     if (t === 'umsaetze' && !out.quelle) out.quelle = 'manuell';
     if (t === 'todos' && out.erledigt === undefined) out.erledigt = '';
+    if (t === 'schulden' && frm.elements.fixzaehlt) { const F = fixOhne().filter(x => x !== out.id); if (!frm.elements.fixzaehlt.checked) F.push(out.id); if (JSON.stringify(F) !== JSON.stringify(fixOhne())) setSetting('fixOhneSchuld', JSON.stringify(F)); }
+    if (t === 'umsaetze' && frm.elements.schuldlink) { const L = {...schuldLinks()}, v = frm.elements.schuldlink.value; if (v) L[out.id] = v; else delete L[out.id]; if (JSON.stringify(L) !== JSON.stringify(schuldLinks())) setSetting('schuldLink', JSON.stringify(L)); }
     if (t === 'schulden' && frm.elements.bonzaehlt) { const B = bonSchuldIds().filter(x => x !== out.id); if (frm.elements.bonzaehlt.checked) B.push(out.id); setSetting('bonSchulden', JSON.stringify(B)); }
     closeForm(); upsert(t, out); toast('Gespeichert');
   });
@@ -2197,7 +2236,7 @@ function postenMatch(text, b) {
 function matchPosten(text, b) {
   const s = text.toLowerCase(), a = Math.abs(b);
   return !!postenMatch(text, b)
-      || DB.schulden.some(x => x.glaeubiger && s.includes(String(x.glaeubiger).toLowerCase()) && Math.abs(a - +x.rate) <= +x.rate * .15);
+      || DB.schulden.some(x => x.glaeubiger && s.includes(String(x.glaeubiger).toLowerCase()) && Math.abs(a - sRate(x)) <= sRate(x) * .15);
 }
 // Schwärzt Kontonummern, Kartennummern, Kunden-/Mandats-/Referenznummern im Verwendungszweck
 function schwaerzen(v) {
