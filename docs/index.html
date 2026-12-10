@@ -1789,17 +1789,21 @@ function sbSpeichern() { setSetting('outfit', JSON.stringify(sbOutfit())); }
 const SBG = {};
 function sbLaden() {
   if (SBG.p) return; const bild = new Image(); bild.onload = () => { SBG.texBild = bild; }; bild.src = 'figur-haut.jpg';
-  SBG.p = fetch('figur.bin?5').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => {
+  SBG.p = fetch('figur.bin?6').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => {
     const h = new Uint32Array(b, 0, 6), n = h[1], nt = h[2], ntT = h[4]; let o = 24; const al = k => { const s = o; o += k + (4 - k % 4) % 4; return s; };
-    if (h[0] !== 0x35474946) throw 0;
+    if (h[0] !== 0x36474946) throw 0;
     SBG.q = h[3]; SBG.pos = new Int16Array(b, al(n * 6), n * 3); SBG.dF = new Int16Array(b, al(n * 6), n * 3); SBG.dT = new Int16Array(b, al(n * 6), n * 3); SBG.dM = new Int16Array(b, al(n * 6), n * 3); SBG.dG = new Int16Array(b, al(n * 6), n * 3);
     SBG.meta = new Uint8Array(b, al(n * 6), n * 6); SBG.idx = new Uint16Array(b, al(nt * 6), nt * 3); SBG.uv = new Uint16Array(b, al(n * 4), n * 2); SBG.canon = new Uint16Array(b, al(n * 2), n); SBG.idxT = new Uint16Array(b, al(ntT * 6), ntT * 3);
+    /* Skelett: je Punkt bis zu 4 Knochen mit Gewicht, dazu Gelenkpunkte je Körperform */
+    const skI = new Uint8Array(b, al(n * 4), n * 4), skW = new Uint8Array(b, al(n * 4), n * 4); SBG.skel = JSON.parse(new TextDecoder().decode(new Uint8Array(b, o, h[5])));
+    ['j', 'jF', 'jT', 'jM', 'jG'].forEach(k => SBG.skel[k] = new Float32Array(SBG.skel[k]));
     /* Schirm für die Cap: kleiner Bogen vor der Stirn, wird hier dazugebaut */
     const K = 9, q = h[3], gross = (alt, m) => { const x = new alt.constructor(alt.length + 2 * K * m); x.set(alt); return x; }, pos = gross(SBG.pos, 3), meta = gross(SBG.meta, 6), idx = new Uint16Array(SBG.idx.length + (K - 1) * 6);
     idx.set(SBG.idx); for (let k = 0; k < K; k++) { const w = Math.PI * k / (K - 1), c = Math.cos(w), s = Math.sin(w), i = n + k * 2;
       pos.set([.041 * c * q, .973 * q, (.04 + .042 * s) * q, .053 * c * q, (.972 - .014 * s) * q, (.04 + .112 * s) * q].map(Math.round), i * 3); meta.set([5, 0, 0, 255, 0, 0, 5, 0, 0, 255, 0, 0], i * 6);
       if (k < K - 1) idx.set([i, i + 1, i + 2, i + 1, i + 3, i + 2], SBG.idx.length + k * 6); }
-    const N = n + 2 * K; SBG.uv = gross(SBG.uv, 2); SBG.canon = gross(SBG.canon, 1); for (let i = n; i < N; i++) SBG.canon[i] = i; SBG.pos = pos; SBG.dF = gross(SBG.dF, 3); SBG.dT = gross(SBG.dT, 3); SBG.dM = gross(SBG.dM, 3); SBG.dG = gross(SBG.dG, 3); SBG.bartB = new Uint8Array(N); for (let i = 0; i < N; i++) SBG.bartB[i] = meta[i * 6 + 4]; SBG.meta = meta; SBG.idx = idx; SBG.n = N;
+    const N = n + 2 * K; SBG.uv = gross(SBG.uv, 2); SBG.canon = gross(SBG.canon, 1); for (let i = n; i < N; i++) SBG.canon[i] = i; SBG.pos = pos; SBG.dF = gross(SBG.dF, 3); SBG.dT = gross(SBG.dT, 3); SBG.dM = gross(SBG.dM, 3); SBG.dG = gross(SBG.dG, 3); SBG.bartB = new Uint8Array(N); for (let i = 0; i < N; i++) SBG.bartB[i] = meta[i * 6 + 4];
+    SBG.skI = new Uint8Array(N * 4); SBG.skI.set(skI); SBG.skW = new Uint8Array(N * 4); SBG.skW.set(skW); const kopfK = SBG.skel.namen.indexOf('head'); for (let i = n; i < N; i++) { SBG.skI[i * 4] = kopfK; SBG.skW[i * 4] = 255; } SBG.meta = meta; SBG.idx = idx; SBG.n = N;
     /* Nachbarn je Punkt (zum Glätten von Stoff und Haaren) */
     const st = new Uint32Array(N + 1); for (let k = 0; k < idx.length; k++) st[idx[k] + 1] += 2; for (let i = 0; i < N; i++) st[i + 1] += st[i];
     const nb = new Uint16Array(st[N]), fl = st.slice(0, N); for (let k = 0; k < idx.length; k += 3) for (let c = 0; c < 3; c++) { const v = idx[k + c]; nb[fl[v]++] = idx[k + (c + 1) % 3]; nb[fl[v]++] = idx[k + (c + 2) % 3]; }
@@ -1860,6 +1864,61 @@ function sbNormalen(P, I, n) {
   for (let i = 0; i < n * 3; i += 3) { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; }
   return N;
 }
+/* Haltung über das Skelett: Jeder Knochen dreht sich um sein Gelenk, die Kinder drehen mit, die Haut folgt nach Gewicht.
+   Winkel in Grad: arm = Oberarm weg vom Körper, vor = Oberarm nach vorn, ell = Ellbogen, dreh = Unterarm eindrehen, hand = Handgelenk, bein = Fußabstand. */
+const SB_HALT = {arm:8, vor:3, ell:16, dreh:15, hand:-6, finger:.5, zusammen:.6, daumen:.45, bein:.0713};
+function sbAchse(a, w) { const l = Math.hypot(a[0], a[1], a[2]) || 1, x = a[0] / l, y = a[1] / l, z = a[2] / l, c = Math.cos(w), s = Math.sin(w), t = 1 - c;
+  return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; }
+function sbHaltung(P, J, n) {
+  const S = SBG.skel, B = S.namen.length, G = new Float64Array(B * 12), H = SB_HALT, rad = Math.PI / 180, ix = {}; S.namen.forEach((nm, i) => ix[nm] = i);
+  const EINS = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], gv = b => b < 0 ? EINS : G.subarray(b * 12, b * 12 + 12);
+  const an = (g, x, y, z) => [g[0] * x + g[1] * y + g[2] * z + g[9], g[3] * x + g[4] * y + g[5] * z + g[10], g[6] * x + g[7] * y + g[8] * z + g[11]];
+  const kopf = (b, k) => an(gv(k == null ? b : k), J[b * 6], J[b * 6 + 1], J[b * 6 + 2]), ende = (b, k) => an(gv(k == null ? b : k), J[b * 6 + 3], J[b * 6 + 4], J[b * 6 + 5]);
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], kr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const nm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, pk = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const zu = (d, z, anteil) => { d = nm(d); z = nm(z); return [kr(d, z), Math.acos(Math.max(-1, Math.min(1, pk(d, z)))) * (anteil || 1)]; };
+  const R = {};
+  for (const sd of ['L', 'R']) {
+    const k = x => ix[x + '.' + sd], sx = Math.sign(J[k('upperarm01') * 6]) || 1, ziel = [sx * Math.sin(H.arm * rad), -Math.cos(H.arm * rad), Math.sin(H.vor * rad)];
+    const hand = () => { const w = k('wrist'), w0 = kopf(w, w), i = kopf(k('finger2-1'), w), p = kopf(k('finger5-1'), w); let pn = nm(kr(sub(i, w0), sub(p, w0))); if (pn[0] * -sx < 0) pn = pn.map(x => -x); return {w0, pn, hd:nm(sub([(i[0] + p[0]) / 2, (i[1] + p[1]) / 2, (i[2] + p[2]) / 2], w0))}; };
+    R[k('shoulder01')] = b => zu(sub(kopf(k('lowerarm01'), b), kopf(k('upperarm01'), b)), ziel, .12);
+    R[k('upperarm01')] = b => zu(sub(kopf(k('lowerarm01'), b), kopf(b)), ziel);
+    /* Ellbogen: Unterarm zeigt um ell Grad weiter nach vorn als der Oberarm (das Grundmodell ist schon gebeugt, darum Zielrichtung statt Zusatz-Winkel) */
+    R[k('lowerarm01')] = b => { const o = nm(sub(kopf(b), kopf(k('upperarm01'), b))), v0 = [-o[0] * o[2], -o[1] * o[2], 1 - o[2] * o[2]], v = nm(v0), e = H.ell * rad;
+      return zu(sub(kopf(k('wrist'), b), kopf(b)), [o[0] * Math.cos(e) + v[0] * Math.sin(e), o[1] * Math.cos(e) + v[1] * Math.sin(e), o[2] * Math.cos(e) + v[2] * Math.sin(e)]); };
+    /* Unterarm eindrehen: Daumen zeigt nach vorn, um dreh Grad zum Körper hin (Handfläche zum Oberschenkel) */
+    R[k('lowerarm02')] = b => { const a = nm(sub(kopf(k('wrist'), b), kopf(b))), v = sub(kopf(k('finger1-1'), b), kopf(k('wrist'), b)), d = H.dreh * rad, z = [-sx * Math.sin(d), 0, Math.cos(d)];
+      const fl = x => { const s = pk(x, a); return nm([x[0] - a[0] * s, x[1] - a[1] * s, x[2] - a[2] * s]); }, p = fl(v), q = fl(z);
+      return [a, Math.atan2(pk(kr(p, q), a), pk(p, q))]; };
+    R[k('wrist')] = () => { const h = hand(); return [kr(h.hd, h.pn), H.hand * rad]; };
+    /* Finger locker gekrümmt, zum kleinen Finger hin stärker */
+    const KRUMM = {2:[12, 20, 10], 3:[17, 26, 12], 4:[22, 32, 15], 5:[27, 36, 17]};
+    for (const f in KRUMM) for (let g = 1; g <= 3; g++) R[k('finger' + f + '-' + g)] = b => { const fd = sub(ende(b), kopf(b)), pn = hand().pn, krumm = [kr(fd, pn), KRUMM[f][g - 1] * H.finger * rad];
+      if (g > 1 || f === '3') return krumm;
+      /* Finger näher zusammen: Richtung in der Handebene zum Mittelfinger hin drehen */
+      const m = k('finger3-1'), md = sub(ende(m, k('wrist')), kopf(m, k('wrist'))), fl = x => { const s = pk(x, pn); return nm([x[0] - pn[0] * s, x[1] - pn[1] * s, x[2] - pn[2] * s]); }, p = fl(fd), q = fl(md);
+      return [[pn, Math.atan2(pk(kr(p, q), pn), pk(p, q)) * H.zusammen], krumm]; };
+    /* Daumen an den Zeigefinger heranholen, leicht zur Handfläche */
+    R[k('finger1-1')] = b => { const td = sub(ende(b), kopf(b)), i = k('finger2-1'), id = sub(ende(i, k('wrist')), kopf(i, k('wrist'))), z = zu(td, id, H.daumen); return [z, [kr(td, hand().pn), 10 * H.finger * rad]]; };
+    R[k('finger1-2')] = b => [kr(sub(ende(b), kopf(b)), hand().pn), 12 * H.finger * rad];
+    R[k('finger1-3')] = b => [kr(sub(ende(b), kopf(b)), hand().pn), 10 * H.finger * rad];
+    /* Beine enger stellen, Füße bleiben flach */
+    let da = 0;
+    R[k('upperleg01')] = b => { const h = kopf(b), a = kopf(k('foot'), b), dx = a[0] - h[0], dy = a[1] - h[1], len = Math.hypot(dx, dy), s = Math.sign(h[0]) || 1;
+      da = Math.asin(Math.max(-1, Math.min(1, (s * H.bein - h[0]) / len))) - Math.atan2(dx, -dy); return [[0, 0, 1], da]; };
+    R[k('foot')] = () => [[0, 0, 1], -da];
+  }
+  for (let b = 0; b < B; b++) {
+    const gp = gv(S.eltern[b]), g = G.subarray(b * 12, b * 12 + 12); g.set(gp); const r = R[b]; if (!r) continue;
+    const rr = r(b), c = kopf(b); for (const [ax, w] of typeof rr[1] === 'number' ? [rr] : rr) { if (!w || Math.hypot(ax[0], ax[1], ax[2]) < 1e-9) continue;
+    const M = sbAchse(ax, w), a = Array.from(g), t = [a[9] - c[0], a[10] - c[1], a[11] - c[2]];
+    for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) g[i * 3 + j] = M[i * 3] * a[j] + M[i * 3 + 1] * a[3 + j] + M[i * 3 + 2] * a[6 + j]; g[9 + i] = M[i * 3] * t[0] + M[i * 3 + 1] * t[1] + M[i * 3 + 2] * t[2] + c[i]; } }
+  }
+  const I4 = SBG.skI, W4 = SBG.skW;
+  for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let ox = 0, oy = 0, oz = 0, ws = 0;
+    for (let c = 0; c < 4; c++) { const w = W4[i * 4 + c]; if (!w) continue; const o = I4[i * 4 + c] * 12; ws += w; ox += w * (G[o] * x + G[o + 1] * y + G[o + 2] * z + G[o + 9]); oy += w * (G[o + 3] * x + G[o + 4] * y + G[o + 5] * z + G[o + 10]); oz += w * (G[o + 6] * x + G[o + 7] * y + G[o + 8] * z + G[o + 11]); }
+    if (ws) { P[i * 3] = ox / ws; P[i * 3 + 1] = oy / ws; P[i * 3 + 2] = oz / ws; } }
+}
 /* Körperform aus Größe und Gewicht: f = kräftiger, t = schmaler */
 function sbForm(gl) {
   const d = sbDaten(), m = Math.min(2.2, Math.max(1.4, (+d.cm || 180) / 100)), bmi = (+d.kg || 75) / (m * m);
@@ -1868,6 +1927,8 @@ function sbForm(gl) {
   SBG.s = Math.min(1.1, Math.max(.86, m / 1.8)); if (SBG.form === key) return;
   const n = SBG.n, q = SBG.q, P = new Float32Array(n * 3);
   for (let i = 0; i < n * 3; i++) P[i] = (SBG.pos[i] + f * SBG.dF[i] + t * SBG.dT[i] + mu * SBG.dM[i] + ge * SBG.dG[i]) / q;
+  const S = SBG.skel, J = new Float32Array(S.j.length); for (let i = 0; i < J.length; i++) J[i] = (S.j[i] + f * S.jF[i] + t * S.jT[i] + mu * S.jM[i] + ge * S.jG[i]) / q;
+  sbHaltung(P, J, n);
   const N = sbNormalen(P, SBG.idx, n); for (let i = 0; i < n; i++) { const c = SBG.canon[i]; if (c !== i) { N[i * 3] = N[c * 3]; N[i * 3 + 1] = N[c * 3 + 1]; N[i * 3 + 2] = N[c * 3 + 2]; } }
   gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bT); gl.bufferData(gl.ARRAY_BUFFER, SBG.uv, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bP); gl.bufferData(gl.ARRAY_BUFFER, P, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, SBG.bN); gl.bufferData(gl.ARRAY_BUFFER, N, gl.STATIC_DRAW);
