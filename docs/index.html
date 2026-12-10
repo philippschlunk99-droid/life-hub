@@ -569,6 +569,11 @@ const inMonth = (u, y, m) => { const d = parseD(u.datum); return d && d.getFullY
 const ALLG = /debitkarte|paypal|norisbank|klarna|amazon payments/;
 function lastBuchung() { let x = null; DB.umsaetze.forEach(u => { const d = parseD(u.datum); if (d && (!x || d > x)) x = d; }); return x; }
 // Live: geplante Posten/Raten werden durch die echte Buchung aus der CSV ersetzt (echtes Datum, echter Betrag)
+// Bei Fixkosten als bezahlt abgehakt (gilt für den laufenden Monat) = zählt als abgebucht, auch ohne Kontoauszug
+function occBezahlt(o) { const t = today0(); if (o.betrag >= 0 || o.d.getFullYear() !== t.getFullYear() || o.d.getMonth() !== t.getMonth()) return false;
+  if (o.t === 'posten') { const p = DB.posten.find(x => x.id === o.id); return !!p && bezAn({tag:p.tag, rh:p.rhythmus || 'monatlich', bk:'bez_posten_' + p.id}); }
+  if (o.t === 'schulden') { const x = DB.schulden.find(z => z.id === o.id); return !!x && schuldFix(x) && bezAn({tag:o.d.getDate(), rh:'monatlich', bk:'bez_schulden_' + x.id}); }
+  return false; }
 function fin(y, m) {
   const occ = occMonth(y, m), t = today0(), lastD = lastBuchung(), curStart = new Date(t.getFullYear(), t.getMonth(), 1);
   const L = DB.umsaetze.filter(u => inMonth(u, y, m) && !NICHT_ZAEHLEN.includes(u.kategorie) && !isNaN(+u.betrag)), used = new Set(), hit = new Map();
@@ -583,6 +588,7 @@ function fin(y, m) {
   occ.forEach(o => { const u = hit.get(o);
     if (u && einOffen(u)) open.push({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id, kat:u.kategorie || 'Offen', zweck:u.zweck, faellig:parseD(u.datum) <= t});
     else if (u) done.push({...o, d:parseD(u.datum), betrag:+u.betrag, echt:true, zweck:u.zweck});
+    else if (occBezahlt(o)) done.push({...o, echt:true, markiert:true});
     else if (o.d >= curStart || (lastD && o.d > lastD)) open.push({...o, faellig:o.d <= t}); });
   const um = L.filter(u => !used.has(u.id));
   um.forEach(u => (einOffen(u) ? open : done).push({d:parseD(u.datum), name:u.text, betrag:+u.betrag, t:'umsaetze', id:u.id, kat:u.kategorie || 'Offen', zweck:u.zweck, faellig:parseD(u.datum) <= t}));
@@ -627,7 +633,7 @@ const amt = b => `<span class="a ${b < 0 ? 'neg' : 'pos'}">${plus(b)}</span>`;
 const dateBox = d => `<div class="date">${WD[d.getDay()]}<b>${d.getDate()}</b></div>`;
 const einKnopf = o => { if (o.t !== 'umsaetze' || !(o.betrag > 0)) return ''; const u = DB.umsaetze.find(x => String(x.id) === String(o.id)); if (!einPrueft(u)) return ''; const ok = einOkSet().has(String(u.id));
   return `<br><button class="einb ${ok ? 'ok' : ''}" data-act="ein-ok" data-id="${esc(u.id)}">${ok ? '✓ Angekommen' : 'Noch nicht da'}</button>`; };
-const occRow = o => `<div class="row" data-act="edit" data-t="${o.t}" data-id="${esc(o.id)}">${dateBox(o.d)}<span class="t">${esc(o.name)}${einKnopf(o)}${o.zweck ? `<br><span class="small mute" style="opacity:.8">${esc(o.zweck)}</span>` : ''}${o.kat ? `<br><span class="small ${o.kat === 'Offen' ? 'acc' : 'mute'}">${esc(o.kat === 'Offen' ? 'Kategorie fehlt' : o.kat)}</span>` : o.art ? `<br><span class="small ${o.faellig ? 'acc' : 'mute'}">${esc(o.art === 'Rate' ? 'Schulden-Rate' : o.art)} · ${o.echt ? (o.betrag > 0 ? 'eingegangen' : 'abgebucht') : o.faellig ? (o.betrag > 0 ? 'noch nicht da' : 'noch nicht abgebucht') : 'kommt automatisch'}</span>` : ''}</span>${amt(o.betrag)}</div>`;
+const occRow = o => `<div class="row" data-act="edit" data-t="${o.t}" data-id="${esc(o.id)}">${dateBox(o.d)}<span class="t">${esc(o.name)}${einKnopf(o)}${o.zweck ? `<br><span class="small mute" style="opacity:.8">${esc(o.zweck)}</span>` : ''}${o.kat ? `<br><span class="small ${o.kat === 'Offen' ? 'acc' : 'mute'}">${esc(o.kat === 'Offen' ? 'Kategorie fehlt' : o.kat)}</span>` : o.art ? `<br><span class="small ${o.faellig ? 'acc' : 'mute'}">${esc(o.art === 'Rate' ? 'Schulden-Rate' : o.art)} · ${o.echt ? (o.betrag > 0 ? 'eingegangen' : o.markiert ? 'abgebucht (abgehakt)' : 'abgebucht') : o.faellig ? (o.betrag > 0 ? 'noch nicht da' : 'noch nicht abgebucht') : 'kommt automatisch'}</span>` : ''}</span>${amt(o.betrag)}</div>`;
 const chips = () => GROUP(state.page) ? `<div class="chips">${GROUP(state.page).map(p => `<button data-act="nav" data-p="${p}"${SEITE_FA[p] ? ` data-fa="${SEITE_FA[p]}"` : ''} class="${state.page === p ? 'on' : ''}">${TITLE[p]}</button>`).join('')}</div>` : '';
 const head = (title, sub, right = '') => `<button class="mlogo" data-act="home" aria-label="Neu laden und zu Heute"><img class="lg" src="logo-klein.png" alt="">Life Hub</button>${chips()}<header class="hd"><div>${sub ? `<p class="mute">${sub}</p>` : ''}<h1>${title}</h1></div>${right}</header>`;
 const addBtn = (t, label) => `<button class="btn pri" data-act="add" data-t="${t}">${ico('plus')}${label}</button>`;
